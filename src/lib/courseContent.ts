@@ -337,6 +337,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   if (isECO21Formation(formationIntitule)) return ECO21_VIDEOS;
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : vidéos du preset, avant les banques « recrutement » / « RH » / « management »
   if (isREC30Formation(formationIntitule)) return REC30_VIDEOS;
+  // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : vidéos du preset, avant les banques « esthétique » / « beauté »
+  if (isCIL45Formation(formationIntitule)) return CIL45_VIDEOS;
   // Intelligence artificielle en entreprise – 67 h : vidéos du preset, avant les banques « intelligence artificielle » / « IA générative »
   if (isIAE67Formation(formationIntitule)) return IAE67_VIDEOS;
   if (isGMA70Formation(formationIntitule)) return GMA70_VIDEOS;
@@ -527,6 +529,9 @@ import { ECO21_VIDEOS } from "./ecommerce21hPreset";
 import { getRecrutement30hChapters } from "./courseContentRecrutement30h";
 import { isREC30Formation } from "./recrutement30hHumanized";
 import { REC30_VIDEOS } from "./recrutement30hPreset";
+import { getCils45hChapters } from "./courseContentCils45h";
+import { isCIL45Formation } from "./cils45hHumanized";
+import { CIL45_VIDEOS } from "./cils45hPreset";
 import { getIAEntreprise67hChapters } from "./courseContentIAEntreprise67h";
 import { isIAE67Formation } from "./iaEntreprise67hHumanized";
 import { IAE67_VIDEOS } from "./iaEntreprise67hPreset";
@@ -616,6 +621,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (isECO21Formation(formationIntitule)) return getEcommerce21hChapters();
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : support propre, avant les règles « recrutement » / « RH » / « management »
   if (isREC30Formation(formationIntitule)) return getRecrutement30hChapters();
+  // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h (présentiel) : support propre, avant les règles « esthétique » / « maquillage » / « beauté »
+  if (isCIL45Formation(formationIntitule)) return getCils45hChapters();
   // Intelligence artificielle en entreprise – 67 h (non certifiante) : support propre, avant les règles IA 21 h / « intelligence artificielle » / « IA générative »
   if (isIAE67Formation(formationIntitule)) return getIAEntreprise67hChapters();
   if (isGMA70Formation(formationIntitule)) return getProjecteursGrandMA70hChapters();
