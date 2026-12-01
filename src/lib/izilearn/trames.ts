@@ -652,20 +652,28 @@ export function emargement(c: Ctx): { html: string; reel: boolean } {
 // ───────────────────────── temps de connexion ─────────────────────────
 
 const IP_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b|\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{0,4}\b/gi;
-const CLES_IP = /^(ip|ips|adresseip|adressesip|adresse_ip|adresses_ip|ip_address|ipaddress|ip_adresse|ipadresse|ipv4|ipv6|remote_ip|remoteip|client_ip|clientip)$/i;
+/** Clé d'adresse IP, quel que soit son nom (ip, ipAddress, lastIp, ip_connexion, x_forwarded_for…). */
+function estCleIp(k: string): boolean {
+  const n = k.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return /^ips?$|^ipv[46]$|^ip|ip$|ips$|adresseip|ipaddress|forwardedfor|realip/.test(n);
+}
 
-/** Extrait les adresses IP d'une connexion IZILearn, quel que soit le nom du champ utilisé. */
-export function extraireIps(x: unknown): string[] {
+/** Extrait les adresses IP d'une connexion IZILearn, quel que soit le nom du champ ou sa profondeur. */
+export function extraireIps(x: unknown, profondeur = 0): string[] {
+  if (profondeur > 6) return [];
   if (typeof x === "string") return x.match(IP_RE) || [];
-  if (Array.isArray(x)) return x.flatMap(extraireIps);
+  if (Array.isArray(x)) return x.flatMap((v) => extraireIps(v, profondeur + 1));
   if (!x || typeof x !== "object") return [];
-  return Object.entries(x as Record<string, unknown>).filter(([k]) => CLES_IP.test(k)).flatMap(([, v]) => extraireIps(v));
+  return Object.entries(x as Record<string, unknown>).flatMap(([k, v]) =>
+    estCleIp(k) ? extraireIps(v, profondeur + 1)
+      : v && typeof v === "object" ? extraireIps(v, profondeur + 1) : []);
 }
 
 /** IP(s) habituelle(s) transmises au niveau de l'apprenant (toutes sessions confondues). */
 function ipsApprenant(a: unknown): string[] {
   const o = (a || {}) as Record<string, unknown>;
-  return [o.ipHabituelle, o.ip_habituelle, o.ipPrincipale, o.derniereIp, o.derniere_ip, o.ip, o.adresseIp, o.adresse_ip, o.ips].flatMap(extraireIps);
+  // Toute IP relevée pour l'apprenant (champs directs, signatures, connexions, réponses…).
+  return extraireIps(o);
 }
 
 /**
@@ -698,7 +706,7 @@ export function tempsConnexion(c: Ctx): { html: string; reel: boolean } {
   }).sort((x, y) => (d(x.debut)?.getTime() || 0) - (d(y.debut)?.getTime() || 0));
   const nomOF = c.o.nom || "Classe virtuelle";
   // Adresses IP : uniquement celles réellement relevées par IZILearn pour cet apprenant.
-  const ipsDe = (xs: unknown[]) => [...new Set(xs.flatMap(extraireIps))];
+  const ipsDe = (xs: unknown[]) => [...new Set(xs.flatMap((x) => extraireIps(x)))];
   const freq = new Map<string, number>();
   for (const x of cx) for (const ip of ipsDe([x])) freq.set(ip, (freq.get(ip) || 0) + 1);
   // IP la plus souvent utilisée (cette session, sinon celle relevée par IZILearn sur ses autres sessions).
