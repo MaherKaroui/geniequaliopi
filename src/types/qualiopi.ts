@@ -214,6 +214,13 @@ export interface ReferentielAnalyse {
   modalitesEvaluation: string;
 }
 
+/** Journée type d'une session : blocs horaires (« 09h00 – 12h30 »), heures par jour, journées inégales. */
+export interface HorairesSession {
+  blocs: { label: string; horaire: string }[];
+  heuresParJour: number;
+  variable?: boolean;
+}
+
 export interface FormationInfo {
   intitule: string;
   objectifs: string;
@@ -221,6 +228,8 @@ export interface FormationInfo {
   duree: string;
   /** Reprendre la durée saisie telle quelle, sans la déduire des dates. */
   dureeSaisiePrioritaire?: boolean;
+  /** Horaires réels de la session (IZILearn) : remplacent le 09h00–12h30 / 13h30–17h00 par défaut. */
+  horairesSession?: HorairesSession;
   modalites: string;
   tarif: string;
   programme: string;

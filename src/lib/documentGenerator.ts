@@ -40,7 +40,7 @@ import { genObjectifsMethodesSequence, genDossierStagiaire, genDescriptifMoyensM
 import { buildDocument, setDocFormation, htmlWrap, orgHeader, formationInfoBlock, formationInfoBlockStagiaire, tableHTML, signatureBlock3, signatureBlock2, footer, section, formatDate, infoGrid, getDocStyle, subtractBusinessDays, getDateAnalyseBesoins, getStagiaireDateDebut, getStagiaireDateFin, getStagiaireTarif, getStagiaireDuree, applyGender, g, getDisplayDuree, linkUrl, optSiteWeb, isFormationTerminee, isStagiaireFormationTerminee, isBilanFroidDisponible, getModaliteContent, hasDistanciel, hasPresentiel, isMixte, isFacebookPage, getSiteWebLabel, buildEcheancierPaiement, signatureDirigeantHtml, cachetDirigeantHtml } from "./docBuilder";
 import { FormateurInfo, SAMPLE_FORMATIONS, SAMPLE_STAGIAIRES, SAMPLE_FORMATEURS, SAMPLE_ORGANISME, EVAL_SCORES, SATISFACTION_SCORES, CONNECTION_TIMES, getFormationDays, formationIncludesSaturday, mergeOrganisme, organismeALaDate, mergeStagiaires, getConnectionTimes, parseDuree } from "./sampleData";
 import { estJourFormation, estFormationHebdo, texteHorairesHebdo } from "./joursFeries";
-import { horairesSessionTexte, horairesSessionLigne, tarifNetDeTaxe, tarifMentionneTva, estDistancielPur, joursSessionLabel } from "./sessionTextes";
+import { horairesSessionTexte, horairesSessionLigne, tarifNetDeTaxe, tarifMentionneTva, estDistancielPur, joursSessionLabel, plagesHoraires, suffixeHeuresJour } from "./sessionTextes";
 import { buildFullCatalog } from "./docCatalog";
 import { generateBookQualiopi } from "./bookQualiopi";
 import { getEvalContent, generateStagiaireAnswers, computeQCMScore, getQuestionsOuvertes, generateStagiaireOpenAnswers, QuestionOuverte, QCMQuestion, noteTestOuvert, estQuestionOpinion } from "./evalContent";
@@ -177,12 +177,21 @@ export function isECSRFormation(f: FormationInfo): boolean {
 
 /** Retourne la chaîne d'horaires d'affichage selon le jour de semaine (0=dim, 6=sam).
  * Règle globale : journée 09h00–12h30 / 13h30–17h00 (7 h/jour) du lundi au vendredi. */
-export function getHorairesLabel(_f: FormationInfo, _dow?: number): string {
-  return "09h00 – 12h30 / 13h30 – 17h00";
+export function getHorairesLabel(f: FormationInfo, _dow?: number): string {
+  return plagesHoraires(f, true).replace(/–/g, " – ");
+}
+
+/** Horaires des fiches d'accueil : horaires réels de la session (IZILearn), sinon journée standard. */
+function horairesAccueil(f: FormationInfo): string {
+  const b = f.horairesSession?.blocs || [];
+  const fin = b[0]?.horaire.split(" – ")[1], reprise = b[1]?.horaire.split(" – ")[0];
+  const pause = b.length ? (b.length > 1 && fin && reprise ? `${fin} – ${reprise}` : "") : "12h30 – 13h30";
+  return `<strong>Du lundi au vendredi :</strong> ${plagesHoraires(f)} ${suffixeHeuresJour(f)}${pause ? `<br>Pause déjeuner : ${pause}` : ""}`;
 }
 
 /** Renvoie les blocs d'émargement d'une journée pour la formation. */
-export function getEmargementBlocs(_f: FormationInfo, _dow?: number): { label: string; horaire: string }[] {
+export function getEmargementBlocs(f: FormationInfo, _dow?: number): { label: string; horaire: string }[] {
+  if (f.horairesSession?.blocs.length) return f.horairesSession.blocs;
   return [
     { label: "Matin", horaire: "09h00 – 12h30" },
     { label: "Après-midi", horaire: "13h30 – 17h00" },
@@ -2676,10 +2685,10 @@ function genProgramme(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireI
     <div class="section">
       <p><strong>Durée totale :</strong> ${displayDuree}${!isBlocFormation && !f.dureeSaisiePrioritaire ? ` (${nbJours} jour${nbJours > 1 ? "s" : ""})` : ""}</p>
       ${hasIndiv ? sessionsHtml : ""}
-      <p><strong>Horaires :</strong> ${estFormationHebdo(f) ? texteHorairesHebdo(f.dateDebut) : (() => {
+      <p><strong>Horaires :</strong> ${estFormationHebdo(f) && !f.horairesSession ? texteHorairesHebdo(f.dateDebut) : (() => {
         // Une seule session : jours tirés de ses dates réelles ; plusieurs sessions : libellé standard.
         const sess = [...new Set((stagiaires.length ? stagiaires : [{} as StagiaireInfo]).map(s => `${s.dateDebutFormation || f.dateDebut || ""}|${s.dateFinFormation || f.dateFin || ""}`))];
-        if (sess.length !== 1) return "Du lundi au vendredi : 09h00 – 12h30 et 13h30 – 17h00 (7 h/jour)";
+        if (sess.length !== 1) return `Du lundi au vendredi : ${plagesHoraires(f)} ${suffixeHeuresJour(f)}`;
         const [d, e] = sess[0].split("|");
         return horairesSessionTexte(f, d, e);
       })()}</p>
@@ -4365,7 +4374,7 @@ function genConditionsAccueil(o: OrganismeInfo, f: FormationInfo) {
       { heading: "Modalité de la formation", content: `<p>La formation <strong>« ${f.intitule} »</strong> se déroule intégralement <strong>à distance</strong> (FOAD / classe virtuelle synchrone et activités asynchrones). Aucun déplacement en centre n'est requis.</p>` },
       { heading: "Plateformes de visioconférence", content: `<p>Les sessions synchrones sont animées via les outils suivants :</p><p>• <strong>Zoom</strong> (plateforme principale) — version Education, hébergement UE, conforme RGPD<br>• <strong>Google Meet</strong> (plateforme de secours) — accessible via le compte Google Workspace de l'organisme<br>Le lien de connexion (Zoom ou Google Meet) ainsi que le mot de passe sont transmis par email à chaque apprenant <strong>au plus tard 48h avant chaque session</strong>, accompagnés d'un rappel J-1.</p>` },
       { heading: "Prérequis techniques apprenant", content: `<p>• Ordinateur (PC ou Mac) avec webcam et micro fonctionnels<br>• Connexion internet stable : <strong>minimum 5 Mbps</strong> en réception, 2 Mbps en émission<br>• Navigateur à jour : Chrome, Firefox, Edge ou Safari<br>• Casque audio recommandé pour le confort des échanges<br>• Application Zoom installée (gratuite) ou navigateur compatible Google Meet</p>` },
-      { heading: "Horaires des classes virtuelles", content: "<p><strong>Du lundi au vendredi :</strong> 09h00 – 12h30 et 13h30 – 17h00 (7 h/jour)<br>Pause déjeuner : 12h30 – 13h30<br>Pauses pédagogiques toutes les 90 minutes (recommandation FOAD)</p>" },
+      { heading: "Horaires des classes virtuelles", content: `<p>${horairesAccueil(f)}<br>Pauses pédagogiques toutes les 90 minutes (recommandation FOAD)</p>` },
       { heading: "Accessibilité PSH à distance", content: `<p>• Sous-titrage automatique disponible sur Zoom et Google Meet (à la demande)<br>• Supports pédagogiques accessibles (PDF balisés, contrastes adaptés)<br>• Aménagements spécifiques sur demande auprès du référent handicap : <strong>${o.referentHandicap || "—"}</strong>${o.email ? ` — ${o.email}` : ""}</p>` },
       { heading: "Assistance technique", content: `<p>Une assistance technique est assurée pendant toute la durée de la formation :</p><p>• Hotline email : <strong>${o.email}</strong>${o.telephone?.trim() ? `<br>• Téléphone : <strong>${o.telephone}</strong>` : ""}<br>• Délai de réponse : sous 4 heures ouvrées<br>• Tutoriels de connexion Zoom / Google Meet envoyés avant le démarrage</p>` },
       { heading: "Équipements et moyens pédagogiques", content: `<p>${f.moyensPedagogiques || "Classes virtuelles synchrones via Zoom et Google Meet, supports numériques transmis par email, quiz interactifs, partages d'écran et travaux en sous-groupes (breakout rooms)."}</p>` },
@@ -4379,7 +4388,7 @@ function genConditionsAccueil(o: OrganismeInfo, f: FormationInfo) {
       { heading: "Plateformes de visioconférence (sessions à distance)", content: `<p>Les classes virtuelles sont animées via :</p><p>• <strong>Zoom</strong> (plateforme principale)<br>• <strong>Google Meet</strong> (plateforme de secours)<br>Lien de connexion transmis par email 48h avant chaque session, rappel J-1.</p>` },
       { heading: "Prérequis techniques (sessions à distance)", content: "<p>• Ordinateur avec webcam et micro<br>• Connexion internet stable (≥ 5 Mbps)<br>• Navigateur à jour, casque audio recommandé</p>" },
       { heading: "Équipements", content: `<p>${f.moyensPedagogiques}</p>` },
-      { heading: "Horaires", content: "<p><strong>Du lundi au vendredi :</strong> 09h00 – 12h30 et 13h30 – 17h00 (7 h/jour)<br>Pause déjeuner : 12h30 – 13h30</p>" },
+      { heading: "Horaires", content: `<p>${horairesAccueil(f)}</p>` },
       { heading: "Assistance technique", content: `<p>Hotline : <strong>${o.email}</strong>${o.telephone?.trim() ? ` — ${o.telephone}` : ""} — réponse sous 4h ouvrées</p>` },
     ] });
   }
@@ -4387,7 +4396,7 @@ function genConditionsAccueil(o: OrganismeInfo, f: FormationInfo) {
   return buildDocument({ org: o, title: "FICHE CONDITIONS D'ACCUEIL", subtitle: f.intitule, formation: f, showFormationInfo: true, sections: [
     { heading: "Locaux", content: `<p>Adresse : ${f.lieu}<br>Accès : Métro, bus, parking<br>Accessibilité PMR : ✅ Oui<br>Wifi : ✅ Disponible</p>` },
     { heading: "Équipements", content: `<p>${f.moyensPedagogiques}</p>` },
-    { heading: "Horaires", content: estFormationHebdo(f) ? `<p>${texteHorairesHebdo(f.dateDebut)}<br>Pause déjeuner : 12h30 – 13h30</p>` : "<p><strong>Du lundi au vendredi :</strong> 09h00 – 12h30 et 13h30 – 17h00 (7 h/jour)<br>Pause déjeuner : 12h30 – 13h30</p>" },
+    { heading: "Horaires", content: estFormationHebdo(f) && !f.horairesSession ? `<p>${texteHorairesHebdo(f.dateDebut)}<br>Pause déjeuner : 12h30 – 13h30</p>` : `<p>${horairesAccueil(f)}</p>` },
   ] });
 }
 

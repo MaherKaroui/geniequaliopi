@@ -1291,9 +1291,10 @@ export const CONNECTION_TIMES = CONNECTION_TIMES_7H;
 
 /** Parse total hours and number of days from duree string like "24 heures (4 jours)" */
 export function parseDuree(duree: string): { totalHours: number; days: number; hoursPerDay: number } {
-  const hMatch = duree.match(/(\d+)\s*heures?/i);
+  // « 17,5 heures » : la partie décimale compte (sinon « 5 heures » était lu).
+  const hMatch = duree.match(/(\d+(?:[.,]\d{1,2})?)\s*heures?/i);
   const dMatch = duree.match(/(\d+)\s*jours?/i);
-  const totalHours = hMatch ? parseInt(hMatch[1]) : 21;
+  const totalHours = hMatch ? parseFloat(hMatch[1].replace(",", ".")) : 21;
   const days = dMatch ? parseInt(dMatch[1]) : 3;
   const hoursPerDay = days > 0 ? totalHours / days : 7;
   return { totalHours, days, hoursPerDay };

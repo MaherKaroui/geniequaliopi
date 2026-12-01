@@ -1,6 +1,7 @@
 // Libellés dérivés des données réelles de la session (jours, tarif, moyens à distance).
 // Génériques : aucune valeur n'est inventée, on reformule seulement ce qui est saisi.
 import { estJourFormation, estFormationHebdo, texteHorairesHebdo } from "./joursFeries";
+import type { HorairesSession } from "@/types/qualiopi";
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const HEURES = "09h00 – 12h30 et 13h30 – 17h00";
@@ -37,24 +38,36 @@ export function joursSessionLabel(dateDebut?: string, dateFin?: string): string 
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+type AvecHoraires = { intitule?: string; dateDebut?: string; dateFin?: string; horairesSession?: HorairesSession };
+const DEFAUT = "(7 h/jour)";
+
+/** Plages horaires de la session : horaires réels transmis (IZILearn), sinon journée standard 7 h. */
+export function plagesHoraires(f: { horairesSession?: HorairesSession }, court = false): string {
+  const b = f.horairesSession?.blocs || [];
+  if (!b.length) return court ? HEURES_LIGNE : HEURES;
+  return b.map((x) => (court ? x.horaire.replace(/ – /g, "–") : x.horaire)).join(court ? " / " : " et ");
+}
+
+/** « (5 h/jour) » d'après les horaires réels ; suffixe donné sinon. */
+export function suffixeHeuresJour(f: { horairesSession?: HorairesSession }, suffixe = DEFAUT): string {
+  const h = f.horairesSession;
+  if (!h?.blocs.length || suffixe !== DEFAUT) return suffixe;
+  const n = String(h.heuresParJour).replace(".", ",");
+  return h.variable ? `(${n} h/jour en général, selon le planning de la session)` : `(${n} h/jour)`;
+}
+
 /** Horaires en phrase, jours dérivés des dates de session quand c'est possible. */
-export function horairesSessionTexte(
-  f: { intitule?: string; dateDebut?: string; dateFin?: string },
-  dateDebut?: string, dateFin?: string, suffixe = "(7 h/jour)",
-): string {
-  if (estFormationHebdo(f)) return texteHorairesHebdo(dateDebut || f.dateDebut);
+export function horairesSessionTexte(f: AvecHoraires, dateDebut?: string, dateFin?: string, suffixe = DEFAUT): string {
+  if (estFormationHebdo(f) && !f.horairesSession) return texteHorairesHebdo(dateDebut || f.dateDebut);
   const j = joursSessionLabel(dateDebut || f.dateDebut, dateFin || f.dateFin);
-  return `${j ? cap(j) : "Du lundi au vendredi"} : ${HEURES} ${suffixe}`;
+  return `${j ? cap(j) : "Du lundi au vendredi"} : ${plagesHoraires(f)} ${suffixeHeuresJour(f, suffixe)}`;
 }
 
 /** Horaires en ligne courte (contrat, livret). */
-export function horairesSessionLigne(
-  f: { intitule?: string; dateDebut?: string; dateFin?: string },
-  dateDebut?: string, dateFin?: string, suffixe = "(7 h/jour)",
-): string {
-  if (estFormationHebdo(f)) return texteHorairesHebdo(dateDebut || f.dateDebut);
+export function horairesSessionLigne(f: AvecHoraires, dateDebut?: string, dateFin?: string, suffixe = DEFAUT): string {
+  if (estFormationHebdo(f) && !f.horairesSession) return texteHorairesHebdo(dateDebut || f.dateDebut);
   const j = joursSessionLabel(dateDebut || f.dateDebut, dateFin || f.dateFin);
-  return `${j ? cap(j) + ", " : "Lun-Ven "}${HEURES_LIGNE} ${suffixe}`;
+  return `${j ? cap(j) + ", " : "Lun-Ven "}${plagesHoraires(f, true)} ${suffixeHeuresJour(f, suffixe)}`;
 }
 
 /** Le tarif saisi porte-t-il déjà la mention d'exonération de TVA ? */

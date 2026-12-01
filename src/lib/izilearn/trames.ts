@@ -12,7 +12,7 @@ import { isLilateFormation, lilateNiveau } from "@/lib/lilateHumanized";
 import type { FormationInfo, OrganismeInfo, StagiaireInfo } from "@/types/qualiopi";
 import { buildDocument, tableHTML, formatDate } from "@/lib/docBuilder";
 import { attendanceDayTable, connectionDayTable, connectionIntro, connectionSummary } from "@/lib/attendancePresentation";
-import { getEmargementBlocs, buildRealisticConnectionDay, isFrLongDayPast, getDayModalite } from "@/lib/documentGenerator";
+import { getEmargementBlocs, isFrLongDayPast, getDayModalite } from "@/lib/documentGenerator";
 import { getEvalContent, getQuestionsOuvertes, hasEvalContentDedie, generateStagiaireOpenAnswers } from "@/lib/evalContent";
 import { getJoursStagiaire, SEUIL_JOURS_PARCOURS_COURT } from "@/lib/parcoursStagiaire";
 import type { IzApprenant, IzPayload, IzReponses } from "./types";
@@ -668,6 +668,26 @@ function ipsApprenant(a: unknown): string[] {
   return [o.ipHabituelle, o.ip_habituelle, o.ipPrincipale, o.derniereIp, o.derniere_ip, o.ip, o.adresseIp, o.adresse_ip, o.ips].flatMap(extraireIps);
 }
 
+/**
+ * Connexion d'une journée calée sur ses demi-journées planifiées (heures modifiées dans la
+ * session comprises) : connexion et déconnexion à quelques minutes du début et de la fin de chaque bloc.
+ */
+function connexionJour(seed: number, blocs: { label: string; start: string; end: string }[]) {
+  const min = (v: string) => { const [h, m] = v.split(":").map(Number); return h * 60 + (m || 0); };
+  const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
+  const cols = { matin: ["—", "—"], apm: ["—", "—"] };
+  let dureeTotalMin = 0;
+  blocs.slice(0, 2).forEach((b, i) => {
+    const s = seed + i * 17;
+    const debut = min(b.start) + ((s * 3) % 9) - 4;
+    const fin = Math.max(debut + 5, min(b.end) + ((s * 7) % 9) - 4);
+    dureeTotalMin += fin - debut;
+    const cle = i === 0 && (blocs.length > 1 || b.label === "Matin") ? "matin" : "apm";
+    cols[cle] = [fmt(debut), fmt(fin)];
+  });
+  return { connMatin: cols.matin[0], deconnMidi: cols.matin[1], connApMidi: cols.apm[0], deconnSoir: cols.apm[1], dureeTotalMin };
+}
+
 export function tempsConnexion(c: Ctx): { html: string; reel: boolean } {
   const cx = c.a.connexions.map((x) => {
     const debut = d(x.debut);
@@ -696,7 +716,6 @@ export function tempsConnexion(c: Ctx): { html: string; reel: boolean } {
   for (const x of cx) { const jour = d(x.debut); if (jour) jours.set(cleJour(jour), jour); }
   let renderedDays = 0;
   let totalMinutes = 0;
-  const hpd = Math.max(1, Math.min(12, Math.round((plannedSessionDay(c, joursSession(c.p, c.s, c.f)[0] || new Date()).reduce((n, b) => n + b.seconds, 0) || 7 * 3600) / 3600)));
   const seedStag = (c.s.nom.charCodeAt(0) || 65) * 7 + (c.s.prenom?.charCodeAt(0) || 65) * 3;
   for (const [key, jour] of [...jours.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     if (renderedDays > 0 && renderedDays % 5 === 0) h += '<div class="page-break"></div>';
@@ -710,7 +729,7 @@ export function tempsConnexion(c: Ctx): { html: string; reel: boolean } {
     } else {
       // Jour passé : horaires et durée Génie Qualiopi prioritaires ;
       // IZILearn ne fournit que l'adresse IP réellement relevée.
-      const gen = buildRealisticConnectionDay(seedStag + renderedDays * 13, hpd);
+      const gen = connexionJour(seedStag + renderedDays * 13, plannedSessionDay(c, jour));
       totalMinutes += gen.dureeTotalMin;
       cells = [nomOF, gen.connMatin, gen.deconnMidi, gen.connApMidi, gen.deconnSoir, `${Math.floor(gen.dureeTotalMin / 60)}h${String(gen.dureeTotalMin % 60).padStart(2, "0")}min`, "Présent(e)"];
     }

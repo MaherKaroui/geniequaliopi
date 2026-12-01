@@ -8,6 +8,7 @@ import { intituleOrienta } from "./orienta";
 import { isLilateFormation, lilateLangue } from "@/lib/lilateHumanized";
 import type { CerfaComplement, FormationInfo, OrganismeInfo, StagiaireInfo } from "@/types/qualiopi";
 import type { IzApprenant, IzPayload } from "./types";
+import { planningCreneaux } from "./horaires";
 
 const t = (v: unknown) => String(v ?? "").trim();
 
@@ -88,7 +89,10 @@ export function codeCertificationLms(code: string, intitule: string, dateDebut?:
 export function versFormation(p: IzPayload): FormationInfo {
   const f = p.formation;
   const s = p.session;
-  const h = Number(f.dureeHeures || 0);
+  // Créneaux planifiés : leur total fait foi (heures par jour modifiées dans la session), sinon durée de la formation.
+  const plan = planningCreneaux(p.creneaux || []);
+  const h = plan.totalHeures || Number(f.dureeHeures || 0);
+  const nb = (x: number) => String(x).replace(".", ",");
   const distanciel = estDistanciel(p);
   // Orienta Campus : parcours rattaché à la formation du catalogue qui porte son contenu.
   const intitule = plateforme().app === "orienta" ? intituleOrienta(t(f.code), t(f.intitule)) : t(f.intitule);
@@ -96,8 +100,9 @@ export function versFormation(p: IzPayload): FormationInfo {
     intitule,
     objectifs: t(f.objectifs),
     prerequis: t(f.prerequis),
-    duree: h ? `${String(h).replace(".", ",")} heures` : "",
+    duree: h ? `${nb(h)} heures${plan.jours ? ` (${plan.jours} jour${plan.jours > 1 ? "s" : ""})` : ""}` : "",
     dureeSaisiePrioritaire: true,
+    horairesSession: plan.horaires,
     modalites: MODALITE[s.modalite] || t(s.modalite),
     tarif: t(s.tarif) || t(f.tarif),
     programme: programmeTexte(p),
