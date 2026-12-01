@@ -2622,7 +2622,7 @@ function genProgramme(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireI
       <p style="font-size:${getDocStyle().fontSize + 2}px;font-weight:bold">${f.intitule}</p>
       ${v10 ? `<p><strong>Type de reconnaissance :</strong> ${estCertifiante(f)
         ? `formation préparant à la certification ${String(f.codeRNCP).replace(/\s+/g, "").toUpperCase()}, enregistrée ${/^RS/i.test(String(f.codeRNCP).trim()) ? "au Répertoire spécifique" : "au Répertoire national des certifications professionnelles (RNCP)"} de France Compétences ; la certification est délivrée par le certificateur après réussite aux épreuves.`
-        : "formation non certifiante : elle ne délivre ni diplôme, ni titre, ni certification. Une attestation de fin de formation et un certificat de réalisation sont remis."}</p>` : ""}
+        : "formation non certifiante : elle ne délivre ni diplôme ni titre. Une attestation de fin de formation et un certificat de réalisation sont remis."}</p>` : ""}
       ${(() => {
         const rncp = f.codeRNCP ? getRNCPByCode(f.codeRNCP) : undefined;
         if (!rncp) return "";
