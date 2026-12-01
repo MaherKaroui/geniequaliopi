@@ -9,7 +9,7 @@ import JSZip from "jszip";
 import { limiterCheminsZip } from "@/lib/fileNaming";
 import { toast } from "sonner";
 import {
-  CheckCircle2, Download, Eye, FileText, Link2, Loader2, Mail, RefreshCw, Send, Upload, Users, AlertTriangle, FileDown, Copy, PenLine, Wifi,
+  CheckCircle2, Download, Eye, FileText, Link2, Loader2, Mail, RefreshCw, Send, Upload, Users, AlertTriangle, FileDown, Copy, PenLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,8 +21,7 @@ import { htmlToWordBlob } from "@/lib/wordExport";
 import { setDocStyle } from "@/lib/docBuilder";
 import { getAutomaticDossierDesign } from "@/lib/dossierDesign";
 import { useIzilearn } from "@/lib/izilearn/bridge";
-import { analyserJournalIp, chargerJournalIp, enregistrerJournalIp, fusionnerJournal, type EntreeJournalIp } from "@/lib/izilearn/journalIp";
-import { Textarea } from "@/components/ui/textarea";
+import { chargerJournalIp, type EntreeJournalIp } from "@/lib/izilearn/journalIp";
 import { PLATEFORMES, definirPlateforme, marque, type AppSource } from "@/lib/izilearn/plateforme";
 import { installerContenu } from "@/lib/izilearn/contenu";
 import { champsManquants } from "@/lib/izilearn/mapping";
@@ -98,26 +97,13 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
   }, [signatures]);
   const [travail, setTravail] = useState<{ label: string; fait: number; total: number } | null>(null);
 
-  // Journal « Connexions (IP) » collé depuis IZILearn : joint aux données reçues pour le temps de connexion.
-  const [journalIp, setJournalIp] = useState<EntreeJournalIp[]>(() => chargerJournalIp());
-  const [journalOuvert, setJournalOuvert] = useState(false);
-  const [journalTexte, setJournalTexte] = useState("");
+  // Journal « Connexions (IP) » déjà importé dans ce navigateur : joint aux données reçues pour le temps de connexion.
+  const [journalIp] = useState<EntreeJournalIp[]>(() => chargerJournalIp());
   const payload = useMemo(() => {
     if (!payloadRecu || !journalIp.length) return payloadRecu;
     const recu = (payloadRecu as unknown as { journalConnexions?: unknown[] }).journalConnexions || [];
     return { ...payloadRecu, journalConnexions: [...recu, ...journalIp] } as typeof payloadRecu;
   }, [payloadRecu, journalIp]);
-  const importerJournal = () => {
-    const lues = analyserJournalIp(journalTexte);
-    if (!lues.length) { toast.error("Aucune ligne avec date et adresse IP trouvée dans le texte collé"); return; }
-    const suivant = fusionnerJournal(journalIp, lues);
-    if (!enregistrerJournalIp(suivant)) toast.error("Connexions non sauvegardées : espace du navigateur plein");
-    setJournalIp(suivant);
-    setJournalTexte("");
-    setJournalOuvert(false);
-    const concernes = payload ? payload.apprenants.filter((a) => lues.some((e) => (a.email && e.email === a.email.trim().toLowerCase()) || e.nom.toLowerCase().includes(`${a.prenom} ${a.nom}`.toLowerCase()) || e.nom.toLowerCase().includes(`${a.nom} ${a.prenom}`.toLowerCase()))).length : 0;
-    toast.success(`${lues.length} connexion${lues.length > 1 ? "s" : ""} importée${lues.length > 1 ? "s" : ""}${payload ? ` · ${concernes} apprenant${concernes > 1 ? "s" : ""} de la session reconnu${concernes > 1 ? "s" : ""}` : ""}`);
-  };
 
   const cx0 = useMemo(() => (payload ? contexte(payload, dateMaj) : null), [payload, dateMaj, ficheRev]);
   const cx = useMemo(() => (payload ? contexteAvecSignatures(contexte(payload, dateMaj), signatures) : null), [payload, signatures, dateMaj]);
@@ -388,14 +374,6 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
               } catch { toast.error("Sauvegarde impossible : espace du navigateur plein"); }
             }}><Download className="w-3 h-3 mr-1" />Sauvegarder toutes les signatures</Button>
           </section>
-          <section className="bg-card border rounded-xl p-4 space-y-2">
-            <div role="heading" aria-level={2} className="font-semibold text-sm flex items-center gap-1.5"><Wifi className="w-4 h-4" />Connexions (IP)</div>
-            <p className="text-xs text-muted-foreground">{journalIp.length ? `${journalIp.length} connexion${journalIp.length > 1 ? "s" : ""} importée${journalIp.length > 1 ? "s" : ""} : leurs adresses IP remplissent le temps de connexion de chaque apprenant.` : `Collez la liste « Connexions (IP) » de ${nomApp} pour reprendre les adresses IP réelles dans le temps de connexion.`}</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" className="h-8 text-xs flex-1" disabled={!!travail} onClick={() => setJournalOuvert(true)}><Upload className="w-3 h-3 mr-1" />Importer les connexions</Button>
-              {journalIp.length > 0 && <Button variant="ghost" size="sm" className="h-8 text-xs" disabled={!!travail} onClick={() => { enregistrerJournalIp([]); setJournalIp([]); toast.success("Connexions importées retirées"); }}>Vider</Button>}
-            </div>
-          </section>
           <section className="bg-card border rounded-xl p-4">
             <div role="heading" aria-level={2} className="font-semibold text-sm mb-2 flex items-center gap-1.5"><FileText className="w-4 h-4" />Pièces</div>
             <ul className="space-y-1.5">
@@ -460,19 +438,6 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
           {!visibles.length && <p className="text-sm text-muted-foreground text-center py-12">Sélectionnez au moins un apprenant et une catégorie de pièces.</p>}
         </div>
       </main>
-
-      <Dialog open={journalOuvert} onOpenChange={setJournalOuvert}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader><DialogTitle>Importer les connexions (IP)</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Dans {nomApp}, ouvrez « Connexions (IP) », sélectionnez les lignes du tableau, copiez-les puis collez-les ici. Chaque ligne doit contenir la date, le nom ou l'e-mail et l'adresse IP.</p>
-          <Label htmlFor="journal-ip" className="sr-only">Connexions copiées</Label>
-          <Textarea id="journal-ip" rows={10} className="font-mono text-xs" placeholder={"01/12/2026 13:30:13\tSerge QUIEZ\tsandrine.quiez13@gmail.com\tLCA Digital : apprenant\t86.229.78.18\tMozilla/5.0 …"} value={journalTexte} onChange={(e) => setJournalTexte(e.target.value)} />
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setJournalOuvert(false)}>Annuler</Button>
-            <Button onClick={importerJournal} disabled={!journalTexte.trim()}>Importer</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={!!apercu} onOpenChange={(o) => !o && setApercuId(null)}>
         <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col p-0 gap-0">
