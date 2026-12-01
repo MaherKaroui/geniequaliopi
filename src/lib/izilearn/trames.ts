@@ -677,6 +677,33 @@ function ipsApprenant(a: unknown): string[] {
 }
 
 /**
+ * IP du journal de connexions de la plateforme (hors fiche apprenant) : toute entrée qui
+ * mentionne l'e-mail, l'identifiant ou le nom de l'apprenant et contient une IP réelle.
+ */
+export function ipsJournal(payload: unknown, a: { email?: string; contactId?: string; inscriptionId?: string; prenom?: string; nom?: string }): string[] {
+  const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const cles = [a.email, a.contactId, a.inscriptionId].filter((x): x is string => !!x && x.length > 2).map(norm);
+  const nom = norm(`${a.prenom || ""} ${a.nom || ""}`), nomInv = norm(`${a.nom || ""} ${a.prenom || ""}`);
+  const out: string[] = [];
+  const vu = new Set<unknown>();
+  const visite = (x: unknown, prof: number) => {
+    if (prof > 8 || !x || typeof x !== "object" || vu.has(x)) return;
+    vu.add(x);
+    if (Array.isArray(x)) { x.forEach((v) => visite(v, prof + 1)); return; }
+    const o = x as Record<string, unknown>;
+    if (prof > 0 && o !== (payload as Record<string, unknown>)?.apprenants) {
+      const textes = Object.values(o).filter((v): v is string => typeof v === "string").map(norm);
+      const concerne = textes.some((t) => cles.includes(t) || (nom.length > 3 && (t === nom || t === nomInv)));
+      const ips = Object.entries(o).flatMap(([k, v]) => (typeof v === "string" ? (estCleIp(k) || new RegExp(IP_RE.source, "i").test(v) ? (v.match(IP_RE) || []) : []) : []));
+      if (concerne && ips.length) out.push(...ips);
+    }
+    Object.entries(o).forEach(([k, v]) => { if (k !== "apprenants") visite(v, prof + 1); });
+  };
+  visite(payload, 0);
+  return [...new Set(out)];
+}
+
+/**
  * Connexion d'une journée calée sur ses demi-journées planifiées (heures modifiées dans la
  * session comprises) : connexion et déconnexion à quelques minutes du début et de la fin de chaque bloc.
  */
@@ -710,7 +737,7 @@ export function tempsConnexion(c: Ctx): { html: string; reel: boolean } {
   const freq = new Map<string, number>();
   for (const x of cx) for (const ip of ipsDe([x])) freq.set(ip, (freq.get(ip) || 0) + 1);
   // IP la plus souvent utilisée (cette session, sinon celle relevée par IZILearn sur ses autres sessions).
-  const ipHabituelle = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ipsDe([ipsApprenant(c.a)])[0] || "";
+  const ipHabituelle = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ipsDe([ipsApprenant(c.a)])[0] || ipsJournal(c.p, c.a)[0] || "";
   // L'apprenant a-t-il au moins une adresse IP réellement transmise par IZILearn ?
   const aUneIp = Boolean(ipHabituelle) || ipsDe(cx).length > 0;
   let h = connectionIntro(`${esc(nomOF)} / Google Meet`);
