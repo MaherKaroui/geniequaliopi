@@ -18,7 +18,7 @@ import { CERTIF_UNE_PAGE_META, cachetCertificatHtml, faitALe, lieuRealisationCer
 import { buildDocument, section, formatDate, linkUrl, isFacebookPage, getStagiaireTarif, memePersonne, referentQualiteEstDirigeant } from "../docBuilder";
 import { versionReferentiel } from "../typeAudit";
 import { orgVersionUlterieure, dateMax } from "../versionUlterieure";
-import { referentSignalements, dateV10 } from "../referentielV10";
+import { referentSignalements, dateV10, rappelViolences } from "../referentielV10";
 import { getRNCPByCode } from "../rncpData";
 import { formationsIziRealisees, formatDateIzi } from "../attestationIzibusiness";
 import { referencesReglementaires, genAnalyseRisquesQualite } from "../qualite2026";
@@ -97,10 +97,6 @@ const sigSysteme = (o: OrganismeInfo) => ({ type: "1" as const, labels: [Dirigea
 const sigQualite = (o: OrganismeInfo, date = dateSysteme(o)) => referentQualiteEstDirigeant(o)
   ? { type: "1" as const, labels: [`${Dirigeant(o)}, ${referentDe(o, o.dirigeant)} qualité`], names: [o.dirigeant], dates: [date] }
   : { type: "2" as const, labels: ["Le référent qualité", Dirigeant(o)], names: [o.referentQualite || o.dirigeant, o.dirigeant], dates: [date, date] };
-/** V10 (IND 12) : rappel de la procédure violences / harcèlement / discriminations dans les pièces remises au candidat. */
-const rappelViolences = (o: OrganismeInfo) => versionReferentiel(o) !== "V10" ? "" :
-  `Toute situation de violence, y compris sexiste ou sexuelle, de harcèlement ou de discrimination peut être signalée de façon confidentielle à ${esc(referentSignalements(o))}${o.email ? ` (${esc(o.email)}${telOrg(o)})` : ""}, ${femPersonne(o, referentSignalements(o)) ? "référente chargée" : "référent chargé"} des signalements. La procédure de prévention et de traitement est remise avec le présent document ; chaque signalement est inscrit au registre des signalements.`;
-
 const valides = (stagiaires: StagiaireInfo[]) => stagiaires.filter((s) => (s.nom || "").trim());
 /** Pièce citant le référentiel 2026 (IND 12, 27, 32) : version ultérieure datée de sa mise à jour V10, jamais une V1 antérieure au décret. */
 const orgV10 = (o: OrganismeInfo) => (versionReferentiel(o) === "V10" ? orgVersionUlterieure(o, dateV10(o)) : o);

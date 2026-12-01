@@ -39,6 +39,16 @@ export function dateV10(o: OrganismeInfo, today: Date = new Date()): string {
 /** Référent chargé des signalements (IND 12) : le dirigeant. */
 export const referentSignalements = (o: OrganismeInfo) => v(o.dirigeant) || v(o.referentQualite);
 const referent = referentSignalements;
+
+/** V10 (IND 12) : rappel de la procédure violences / harcèlement / discriminations dans les pièces remises à l'apprenant ; vide en V9. */
+export function rappelViolences(o: OrganismeInfo): string {
+  if (versionReferentiel(o) !== "V10") return "";
+  const ref = referent(o);
+  const fem = memePersonne(ref, o.dirigeant) ? dirigeanteFem(o) : estFemme(ref);
+  const esc = (x: string) => x.replace(/</g, "&lt;");
+  const tel = v(o.telephone) ? ` – ${v(o.telephone)}` : "";
+  return `Toute situation de violence, y compris sexiste ou sexuelle, de harcèlement ou de discrimination peut être signalée de façon confidentielle à ${esc(ref)}${o.email ? ` (${esc(o.email)}${tel})` : ""}, ${fem ? "référente chargée" : "référent chargé"} des signalements. La procédure de prévention et de traitement est remise avec le présent document ; chaque signalement est inscrit au registre des signalements.`;
+}
 const contacts = (o: OrganismeInfo) => [v(o.email), v(o.telephone)].filter(Boolean).join(" — ");
 
 /** Entrées de catalogue ajoutées en V10 (une série par type de prestation du dossier). */

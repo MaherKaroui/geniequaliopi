@@ -44,6 +44,7 @@ import { grouperStagiairesParClient } from "@/lib/rapideFacturation";
 import RapideDocumentEditor from "@/components/RapideDocumentEditor";
 import { rapideDocumentEditKey, resolveRapideDocument } from "@/lib/rapideDocumentEdits";
 import { ceder } from "@/lib/arrierePlan";
+import { versionReferentiel } from "@/lib/typeAudit";
 
 /* ------------------------------------------------------------------ */
 /* Constantes                                                          */
@@ -97,7 +98,12 @@ const PACK_DOCS: PackDoc[] = [
   { key: "cerfa", label: "CERFA 10103*14 — contrat d'apprentissage", folder: "10_CERFA", template: "cerfa_apprentissage", perStagiaire: true },
   { key: "devis", label: "Devis", folder: "11_DEVIS", template: "devis_client", perStagiaire: true, perClient: "tous" },
   { key: "facture", label: "Facture", folder: "12_FACTURE", template: "facture_client", perStagiaire: true, perClient: "tous" },
+  // Guide V10 (IND 12) : procédure remise à chaque stagiaire avec le règlement intérieur.
+  { key: "violences", label: "Procédure violences, harcèlement, discriminations (V10)", folder: "13_PREVENTION_VIOLENCES", template: "v10_procedure_violences", perStagiaire: false },
 ];
+
+/** Pièces du pack applicables à l'organisme : la procédure IND 12 n'existe qu'en V10. */
+const packDocsPour = (o: OrganismeInfo) => PACK_DOCS.filter((d) => d.key !== "violences" || versionReferentiel(o) === "V10");
 
 /** Élément du plan de génération : un document, éventuellement pour un stagiaire ou un client. */
 type PlannedDoc = {
@@ -585,8 +591,8 @@ const GenerationRapide = () => {
   const conventionPossible = (s: StagiaireInfo) => Boolean(s.entreprise?.trim());
 
   const planned: PlannedDoc[] = useMemo(
-    () => PACK_DOCS.filter((doc) => selected[doc.key]).flatMap((doc) => planDoc(doc, stagiaires)),
-    [selected, stagiaires],
+    () => packDocsPour(organisme).filter((doc) => selected[doc.key]).flatMap((doc) => planDoc(doc, stagiaires)),
+    [selected, stagiaires, organisme],
   );
 
   const estimationSec = useMemo(
@@ -1191,7 +1197,7 @@ const GenerationRapide = () => {
         {/* DOCUMENTS DU PACK */}
         <Section step="4" icon={<FileText className="w-5 h-5" />} title="Documents du pack" subtitle={`${planned.length} document(s) · estimation ≈ ${estimationSec < 60 ? `${estimationSec} s` : `${Math.round(estimationSec / 60)} min`}`} done={erreurs.length === 0}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-            {PACK_DOCS.map((doc, docIdx) => {
+            {packDocsPour(organisme).map((doc, docIdx) => {
               const conventionGrisee = doc.key === "convention" && stagiairesValides.length > 0 && stagiairesValides.every((s) => !conventionPossible(s));
               const contratGrisee = doc.key === "contrat" && stagiairesValides.length > 0 && stagiairesValides.every((s) => conventionPossible(s));
               const grisee = conventionGrisee || contratGrisee;

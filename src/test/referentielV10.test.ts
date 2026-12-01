@@ -79,3 +79,25 @@ describe("date des pièces V10", () => {
     expect(dateV10({ ...ORG_TEST, dateMaj: "2026-06-16" }, new Date(2026, 9, 20))).toBe("2026-10-20");
   });
 });
+
+describe("génération rapide : programme et règlement intérieur V10", () => {
+  const f = FORMATIONS_TEST["actions-formation"];
+  const ne = { ...ORG_TEST, typesActions: ["actions-formation" as const], typeAudit: "initial" as const };
+  const surv = { ...ne, referentielQualiopi: "V9" as const };
+
+  it("programme : reconnaissance, financements, méthode de calcul et RHF seulement en V10", () => {
+    const prog = (o: typeof ne) => texte(generateDocumentById("programme", "programme_formation", { fi: 0 }, o, { ...f, tauxSatisfaction: "95" }, STAGIAIRES_TEST));
+    const v10 = prog(ne), v9 = prog(surv);
+    expect(v10).toMatch(/Type de reconnaissance/);
+    expect(v10).toMatch(/Modalités de financement/);
+    expect(v10).toMatch(/Méthode de calcul/);
+    expect(v10).toMatch(/Ressource Handicap Formation/);
+    for (const m of [/Type de reconnaissance/, /Modalités de financement/, /Méthode de calcul/, /Ressource Handicap Formation/]) expect(v9).not.toMatch(m);
+  });
+
+  it("règlement intérieur : rappel de la procédure IND 12 seulement en V10", () => {
+    const ri = (o: typeof ne) => texte(generateDocumentById("ri", "reglement_interieur_stagiaire", { stagiaireIdx: 0 }, o, f, STAGIAIRES_TEST));
+    expect(ri(ne)).toMatch(/référente? chargée? des signalements/);
+    expect(ri(surv)).not.toMatch(/des signalements/);
+  });
+});

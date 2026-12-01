@@ -17,7 +17,7 @@ import { getFicheFC } from "./franceCompetences";
 import { genFicheCertificationFC, genTableauCroiseFC, genBanqueExercicesFC, genEvaluationBlocsStagiaire } from "./referentielPedagogie";
 import { entreesCatalogueTypeAudit, renderTypeAuditTemplate, dateRevueDirection } from "./piecesTypeAudit";
 import { entreesCatalogueReferentiel, renderReferentielTemplate, retirePiecesV9 } from "./referentielV10";
-import { typeAuditEffectif, LIBELLES_AUDIT, sansRealisation } from "./typeAudit";
+import { typeAuditEffectif, LIBELLES_AUDIT, sansRealisation, versionReferentiel } from "./typeAudit";
 import { aleaSession, dateAnalyseRisques, dateArreteRegistre, dysfonctionnements, nombreIncidents } from "./registresQualite";
 import { orgVersionUlterieure, intervenantUnique } from "./versionUlterieure";
 import { formateursReels, genPieceAFournir, genMoyensEnvironnement, genCRReunionPedagogique, genPlanningIntervenants as genPlanningIntervenantsAF, genVeilleSourcee, genCooperationSocioEconomique } from "./piecesAF2026";
@@ -2153,6 +2153,9 @@ function genEntretienPrealable(o: OrganismeInfo) {
 
 function genProgramme(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], realStagiairesCount: number = 1, isCFA: boolean = false) {
   const nbStagiaires = realStagiairesCount;
+  // Guide de lecture V10 : reconnaissance et financements explicites (IND 1), méthode de calcul des
+  // indicateurs (IND 2), partenaires du handicap dont la Ressource Handicap Formation (IND 26).
+  const v10 = versionReferentiel(o) === "V10";
   // Parse programme into day blocks for the déroulé pédagogique table
   const programmeLines = f.programme.split("\n").filter(l => l.trim());
   const dayBlocks: { title: string; rows: string[][] }[] = [];
@@ -2617,6 +2620,9 @@ function genProgramme(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireI
     <h2>2. Intitulé de la formation</h2>
     <div class="section">
       <p style="font-size:${getDocStyle().fontSize + 2}px;font-weight:bold">${f.intitule}</p>
+      ${v10 ? `<p><strong>Type de reconnaissance :</strong> ${estCertifiante(f)
+        ? `formation préparant à la certification ${String(f.codeRNCP).replace(/\s+/g, "").toUpperCase()}, enregistrée ${/^RS/i.test(String(f.codeRNCP).trim()) ? "au Répertoire spécifique" : "au Répertoire national des certifications professionnelles (RNCP)"} de France Compétences ; la certification est délivrée par le certificateur après réussite aux épreuves.`
+        : "formation non certifiante : elle ne délivre ni diplôme, ni titre, ni certification. Une attestation de fin de formation et un certificat de réalisation sont remis."}</p>` : ""}
       ${(() => {
         const rncp = f.codeRNCP ? getRNCPByCode(f.codeRNCP) : undefined;
         if (!rncp) return "";
@@ -2845,7 +2851,13 @@ function genProgramme(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireI
     <div class="section">
       <p><strong>Tarif :</strong> ${tarifNetDeTaxe(displayTarif)}</p>
       ${tarifMentionneTva(displayTarif) ? "" : "<p>TVA non applicable, article 261-4-4° du CGI.</p>"}
-      <p><em>Possibilité de prise en charge, Contactez-nous pour un devis personnalisé.</em></p>
+      ${v10 ? (() => {
+        const fonds = isCFA
+          ? ["contrat d'apprentissage : prise en charge par l'OPCO de l'employeur selon le niveau fixé par France Compétences, sans frais pour l'apprenti"]
+          : [...(estCertifiante(f) ? ["Compte personnel de formation (CPF), via Mon Compte Formation"] : []), "plan de développement des compétences de l'employeur, avec prise en charge possible par son OPCO", "France Travail pour les demandeurs d'emploi, selon leur éligibilité"];
+        return `<p><strong>Modalités de financement :</strong></p><ul>${fonds.map((x) => `<li>${x}</li>`).join("")}${isCFA ? "" : "<li>Financement personnel</li>"}</ul>`
+          + "<p><em>Contactez-nous pour un devis personnalisé.</em></p>";
+      })() : "<p><em>Possibilité de prise en charge, Contactez-nous pour un devis personnalisé.</em></p>"}
     </div>
 
     <h2>12. Méthodes pédagogiques et moyens pédagogiques</h2>
@@ -2982,6 +2994,7 @@ function genProgramme(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireI
         <li>${f.modalites === "presentiel" ? "Adaptation du poste de travail et de l'installation en salle aux besoins du stagiaire" : "Adaptation des modalités de visioconférence aux besoins du stagiaire"}</li>
       </ul>
       <p style="margin-top:10px"><strong>Merci de contacter le référent handicap en amont de la formation.</strong></p>
+      ${v10 ? "<p><strong>Partenaires mobilisables :</strong> Agefiph, Cap emploi, MDPH et Ressource Handicap Formation (RHF) de la région.</p>" : ""}
       <p><strong>Référent handicap :</strong> ${o.referentHandicap || o.dirigeant}</p>
       <p><strong>Email :</strong> ${o.email}</p>
       <p>${o.telephone?.trim() ? `<strong>Téléphone :</strong> ${o.telephone}` : ""}</p>
@@ -2999,15 +3012,16 @@ function genProgramme(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireI
           if (!sat && !ass && !nbF && !obt) {
             return `<p>Indicateurs en cours de collecte pour la première année d'activité sur cette action.</p>`;
           }
+          // Méthodes de calcul : celles de la procédure de suivi des indicateurs (IND 2).
           const rows = [
-            nbF ? ["Nombre de stagiaires formés", nbF] : null,
-            sat ? ["Taux de satisfaction globale", sat] : null,
-            ass ? ["Taux d'assiduité", ass] : null,
-            obt ? ["Taux d'obtention de la certification", `${obt.taux} % (${obt.admis}/${obt.presentes})`] : null,
+            nbF ? ["Nombre de stagiaires formés", nbF, "Total des stagiaires ayant terminé leur parcours sur l'année"] : null,
+            sat ? ["Taux de satisfaction globale", sat, "(Nb de stagiaires satisfaits ÷ Nb total de réponses) × 100"] : null,
+            ass ? ["Taux d'assiduité", ass, "Heures réalisées ÷ heures prévues × 100 (émargements / connexions)"] : null,
+            obt ? ["Taux d'obtention de la certification", `${obt.taux} % (${obt.admis}/${obt.presentes})`, "Admis ÷ présentés × 100, sur les résultats transmis par le certificateur"] : null,
           ].filter(Boolean) as string[][];
           return `<table>
-            <tr><th style="width:60%">Indicateur</th><th>Résultat</th></tr>
-            ${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}
+            <tr><th style="width:${v10 ? 35 : 60}%">Indicateur</th><th>Résultat</th>${v10 ? "<th>Méthode de calcul</th>" : ""}</tr>
+            ${rows.map(([k, v, m]) => `<tr><td>${k}</td><td>${v}</td>${v10 ? `<td>${m}</td>` : ""}</tr>`).join("")}
           </table>
           ${com ? `<p style="margin-top:8px">${com}</p>` : ""}
           <p style="margin-top:8px"><em>Ces indicateurs sont mis à jour annuellement${o.siteWeb && o.siteWeb.trim() ? ` et consultables sur ${isFacebookPage(o.siteWeb) ? 'la page Facebook' : 'le site internet'} de ${o.nom}` : ''}.</em></p>`;
