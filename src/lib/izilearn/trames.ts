@@ -681,10 +681,32 @@ function ipsApprenant(a: unknown): string[] {
  * mentionne l'e-mail, l'identifiant ou le nom de l'apprenant et contient une IP réelle.
  */
 export function ipsJournal(payload: unknown, a: { email?: string; contactId?: string; inscriptionId?: string; prenom?: string; nom?: string }): string[] {
+  return [...new Set(entreesJournal(payload, a).flatMap((e) => e.ips))];
+}
+
+/** Jour (AAAA-MM-JJ) d'une date de journal : ISO ou « JJ/MM/AAAA hh:mm ». */
+function jourJournal(v: string): string | null {
+  const fr = v.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (fr) return `${fr[3]}-${fr[2]}-${fr[1]}`;
+  const iso = v.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : null;
+}
+
+/** IP du journal de la plateforme regroupées par jour de connexion de l'apprenant. */
+export function ipsJournalParJour(payload: unknown, a: { email?: string; contactId?: string; inscriptionId?: string; prenom?: string; nom?: string }): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const e of entreesJournal(payload, a)) {
+    if (!e.jour) continue;
+    m.set(e.jour, [...new Set([...(m.get(e.jour) || []), ...e.ips])]);
+  }
+  return m;
+}
+
+function entreesJournal(payload: unknown, a: { email?: string; contactId?: string; inscriptionId?: string; prenom?: string; nom?: string }): { ips: string[]; jour: string | null }[] {
   const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   const cles = [a.email, a.contactId, a.inscriptionId].filter((x): x is string => !!x && x.length > 2).map(norm);
   const nom = norm(`${a.prenom || ""} ${a.nom || ""}`), nomInv = norm(`${a.nom || ""} ${a.prenom || ""}`);
-  const out: string[] = [];
+  const out: { ips: string[]; jour: string | null }[] = [];
   const vu = new Set<unknown>();
   const visite = (x: unknown, prof: number) => {
     if (prof > 8 || !x || typeof x !== "object" || vu.has(x)) return;
@@ -695,12 +717,12 @@ export function ipsJournal(payload: unknown, a: { email?: string; contactId?: st
       const textes = Object.values(o).filter((v): v is string => typeof v === "string").map(norm);
       const concerne = textes.some((t) => cles.includes(t) || (nom.length > 3 && (t === nom || t === nomInv)));
       const ips = Object.entries(o).flatMap(([k, v]) => (typeof v === "string" ? (estCleIp(k) || new RegExp(IP_RE.source, "i").test(v) ? (v.match(IP_RE) || []) : []) : []));
-      if (concerne && ips.length) out.push(...ips);
+      if (concerne && ips.length) out.push({ ips, jour: Object.values(o).filter((v): v is string => typeof v === "string").map(jourJournal).find(Boolean) || null });
     }
     Object.entries(o).forEach(([k, v]) => { if (k !== "apprenants") visite(v, prof + 1); });
   };
   visite(payload, 0);
-  return [...new Set(out)];
+  return out;
 }
 
 /**
@@ -739,6 +761,7 @@ export function tempsConnexion(c: Ctx): { html: string; reel: boolean } {
   // IP la plus souvent utilisée (cette session, sinon celle relevée par IZILearn sur ses autres sessions).
   const ipHabituelle = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ipsDe([ipsApprenant(c.a)])[0] || ipsJournal(c.p, c.a)[0] || "";
   // L'apprenant a-t-il au moins une adresse IP réellement transmise par IZILearn ?
+  const journalJour = ipsJournalParJour(c.p, c.a);
   const aUneIp = Boolean(ipHabituelle) || ipsDe(cx).length > 0;
   let h = connectionIntro(`${esc(nomOF)} / Google Meet`);
   h += `<h3>📋 ${esc(nomComplet(c.s))}</h3><p><strong>Période :</strong> ${dateLongue(c.p.session.dateDebut)} au ${dateLongue(c.p.session.dateFin)}<br><strong>Plateforme :</strong> ${esc(nomOF)} / Google Meet</p>`;
@@ -772,7 +795,8 @@ export function tempsConnexion(c: Ctx): { html: string; reel: boolean } {
     // Keep the signature outside the table so it does not change its layout.
     // Adresse IP du jour ; jour sans relevé : IP réelle habituelle de l'apprenant (cette session, sinon une autre).
     // Aucune IP transmise par IZILearn : la colonne « Adresse IP » n'est pas affichée du tout.
-    const ips = ipsDe(connexions);
+    const ipsJ = journalJour.get(key) || [];
+    const ips = ipsDe(connexions).length ? ipsDe(connexions) : ipsJ;
     h += connectionDayTable(cells.map(esc), aUneIp ? (futur ? "—" : esc(ips.length ? ips.join(" / ") : ipHabituelle)) : undefined);
     h += `<div${connexions.length && !futur ? ' data-learner-signature="recorded-connection"' : ""} style="min-height:60px;margin-top:8px"><strong>Signature du stagiaire :</strong></div>`;
   }
