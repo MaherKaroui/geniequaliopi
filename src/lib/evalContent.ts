@@ -32,6 +32,8 @@ import { FORMATION_MSC70, MSC70_EXERCICES_COMPLETS, MSC70_QCM_DEBUT, MSC70_QCM_F
 import { isCOH21Formation, getCOH21AutoAnswers, COH21_QUESTIONS_OUVERTES } from "./cohesionEquipe21hHumanized";
 import { HYG14_EXERCICES_COMPLETS, HYG14_QCM_DEBUT, HYG14_QCM_FIN } from "./hygieneAlimentaire14hPreset";
 import { isHYG14Formation, getHYG14AutoAnswers, HYG14_QUESTIONS_OUVERTES } from "./hygieneAlimentaire14hHumanized";
+import { HSP7_EXERCICES_COMPLETS, HSP7_QCM_DEBUT, HSP7_QCM_FIN } from "./hygieneSante7hPreset";
+import { isHSP7Formation, getHSP7AutoAnswers, HSP7_QUESTIONS_OUVERTES } from "./hygieneSante7hHumanized";
 import { VTC48_EXERCICES_COMPLETS, VTC48_QCM_DEBUT, VTC48_QCM_FIN } from "./vtc48hPreset";
 import { isVTC48Formation, getVTC48AutoAnswers, VTC48_QUESTIONS_OUVERTES } from "./vtc48hHumanized";
 import { ECO21_EXERCICES_COMPLETS, ECO21_QCM_DEBUT, ECO21_QCM_FIN } from "./ecommerce21hPreset";
@@ -1466,6 +1468,30 @@ EVAL_CONTENT["HYG14"] = {
   ],
 };
 
+// ===== Hygiène et santé professionnelle – 7 h (non certifiante, C1 à C6) =====
+// Mises en situation corrigées (diagnostic puis C1 à C6) puis un QCM de 10 questions par compétence.
+EVAL_CONTENT["HSP7"] = {
+  qcmPositionnement: HSP7_QCM_DEBUT,
+  qcmFinal: HSP7_QCM_FIN,
+  exercices: HSP7_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Situer le cadre de la santé et de la sécurité au travail : obligations de l'employeur et du salarié, principes généraux de prévention, document unique, acteurs de la prévention",
+    "C2 – Identifier les risques professionnels de son poste en distinguant danger, risque et dommage",
+    "C3 – Appliquer les règles d'hygiène personnelle et collective au travail",
+    "C4 – Prévenir les troubles musculo-squelettiques : gestes et postures, manutention, aménagement du poste",
+    "C5 – Préserver sa santé au travail : risques psychosociaux, récupération, fortes chaleurs, conduites addictives, suivi de santé",
+    "C6 – Réagir face à un accident ou une situation dangereuse et contribuer à la prévention",
+  ],
+  appreciations: [
+    "Obligations de l'employeur et du salarié bien situées ; les principes généraux de prévention sont connus. Le rôle des acteurs de la prévention est à consolider.",
+    "Repère correctement les dangers et les risques de son poste et les classe par famille. Doit encore proposer les mesures dans l'ordre des principes de prévention.",
+    "Règles d'hygiène des mains et de port des équipements de protection appliquées avec rigueur dans les mises en situation ; lecture d'étiquette juste.",
+    "Principes de sécurité physique et d'économie d'effort maîtrisés ; pense désormais d'abord aux aides à la manutention et au réglage du poste.",
+    "Bonne compréhension des risques psychosociaux et des repères de récupération ; connaît les visites du suivi de santé. Les consignes en cas de fortes chaleurs sont à préciser.",
+    "Conduite à tenir face à un accident et message d'alerte maîtrisés ; plan d'action personnel réaliste, avec échéances et interlocuteurs.",
+  ],
+};
+
 // ===== Préparation à l'examen d'accès à la profession de conducteur VTC (RS5637) – 140 h (C1 à C6) =====
 // Mises en situation corrigées (C1 à C6) puis un QCM de 10 questions par compétence.
 EVAL_CONTENT["VTC48"] = {
@@ -1842,6 +1868,8 @@ function getContentKey(intitule: string): string {
   if (isCOH21Formation(lower)) return "COH21";
   // Hygiène alimentaire en restauration commerciale – 14 h (non certifiante) — avant la règle « restauration »
   if (isHYG14Formation(lower)) return "HYG14";
+  // Hygiène et santé professionnelle – 7 h (non certifiante) — avant les règles génériques « hygiène » / « santé »
+  if (isHSP7Formation(lower)) return "HSP7";
   // Préparation à l'examen VTC (RS5637) – 140 h — avant la règle « vtc » générique
   if (isVTC48Formation(lower)) return "VTC48";
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h — avant toute règle « e-commerce », « commerce », « web »
@@ -2057,6 +2085,8 @@ export function hasEvalContentDedie(formationIntitule: string): boolean {
   if (isCOH21Formation(formationIntitule)) return true;
   // Hygiène alimentaire en restauration commerciale – 14 h : reconnue aussi sous ses variantes d'intitulé (« hygiène alimentaire », « HACCP »)
   if (isHYG14Formation(formationIntitule)) return true;
+  // Hygiène et santé professionnelle – 7 h : reconnue aussi sous ses variantes d'intitulé (« hygiène et santé au travail »…)
+  if (isHSP7Formation(formationIntitule)) return true;
   // Préparation à l'examen VTC (RS5637) – 140 h : reconnue aussi sous ses variantes d'intitulé (« VTC », « voiture de transport avec chauffeur »)
   if (isVTC48Formation(formationIntitule)) return true;
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : reconnue aussi sous ses variantes d'intitulé (« e-boutique … 21 h », « RS6475 »)
@@ -2083,6 +2113,8 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   if (isCOH21Formation(formationIntitule)) return EVAL_CONTENT["COH21"];
   // Hygiène alimentaire en restauration commerciale – 14 h : reconnue aussi sous ses variantes d'intitulé
   if (isHYG14Formation(formationIntitule)) return EVAL_CONTENT["HYG14"];
+  // Hygiène et santé professionnelle – 7 h : reconnue aussi sous ses variantes d'intitulé
+  if (isHSP7Formation(formationIntitule)) return EVAL_CONTENT["HSP7"];
   // Préparation à l'examen VTC (RS5637) – 140 h : reconnue aussi sous ses variantes d'intitulé
   if (isVTC48Formation(formationIntitule)) return EVAL_CONTENT["VTC48"];
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : reconnue aussi sous ses variantes d'intitulé
@@ -2681,6 +2713,9 @@ QUESTIONS_OUVERTES["COH21"] = COH21_QUESTIONS_OUVERTES;
 // Hygiène alimentaire en restauration commerciale – 14 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["HYG14"] = HYG14_QUESTIONS_OUVERTES;
 
+// Hygiène et santé professionnelle – 7 h — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["HSP7"] = HSP7_QUESTIONS_OUVERTES;
+
 // Préparation à l'examen VTC (RS5637) – 140 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["VTC48"] = VTC48_QUESTIONS_OUVERTES;
 
@@ -3183,6 +3218,18 @@ export function generateStagiaireOpenAnswers(
       Math.max(1, questions.length),
     );
     return toAnswers(autoHyg.reponses, autoHyg.scores);
+  }
+
+  // Hygiène et santé professionnelle – 7 h : moteur humanisé (une copie différente par stagiaire).
+  if (isHSP7Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoHsp = getHSP7AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoHsp.reponses, autoHsp.scores);
   }
 
   // Préparation à l'examen VTC (RS5637) – 140 h : moteur humanisé (une copie différente par stagiaire).

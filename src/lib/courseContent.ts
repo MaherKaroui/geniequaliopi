@@ -331,6 +331,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   if (isCOH21Formation(formationIntitule)) return COH21_VIDEOS;
   // Hygiène alimentaire en restauration commerciale – 14 h : vidéos du preset, avant la banque « restauration » / « haccp »
   if (isHYG14Formation(formationIntitule)) return HYG14_VIDEOS;
+  // Hygiène et santé professionnelle – 7 h : vidéos du preset, avant les banques génériques « hygiène » / « santé »
+  if (isHSP7Formation(formationIntitule)) return HSP7_VIDEOS;
   // Préparation à l'examen VTC (RS5637) – 140 h : vidéos du preset, avant la banque « vtc » générique
   if (isVTC48Formation(formationIntitule)) return VTC48_VIDEOS;
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : vidéos du preset, avant les banques « webmarketing » / « e-commerce »
@@ -520,6 +522,9 @@ import { getHygieneAlimentaire14hChapters } from "./courseContentHygieneAlimenta
 import { isHYG14Formation } from "./hygieneAlimentaire14hHumanized";
 import { selonModalite } from "./modalitePresentiel";
 import { HYG14_VIDEOS } from "./hygieneAlimentaire14hPreset";
+import { getHygieneSante7hChapters } from "./courseContentHygieneSante7h";
+import { isHSP7Formation } from "./hygieneSante7hHumanized";
+import { HSP7_VIDEOS } from "./hygieneSante7hPreset";
 import { getVtc48hChapters } from "./courseContentVtc48h";
 import { isVTC48Formation } from "./vtc48hHumanized";
 import { VTC48_VIDEOS } from "./vtc48hPreset";
@@ -615,6 +620,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (isCOH21Formation(formationIntitule)) return getCohesionEquipe21hChapters();
   // Hygiène alimentaire en restauration commerciale – 14 h (non certifiante) : support propre, avant les règles « restauration » / « haccp »
   if (isHYG14Formation(formationIntitule)) return chapitresSelonModalite(getHygieneAlimentaire14hChapters(), modalites);
+  // Hygiène et santé professionnelle – 7 h (non certifiante) : support propre, avant les règles génériques « hygiène » / « santé »
+  if (isHSP7Formation(formationIntitule)) return chapitresSelonModalite(getHygieneSante7hChapters(), modalites);
   // Préparation à l'examen VTC (RS5637) – 140 h : support propre, avant la règle « vtc » générique (getVTCChapters)
   if (isVTC48Formation(formationIntitule)) return chapitresSelonModalite(getVtc48hChapters(), modalites);
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : support propre, avant les règles « webmarketing » / « e-commerce » / « web »

@@ -15,6 +15,8 @@ import { isMSC70Formation } from "@/lib/machinerieScenique70hHumanized";
 import { seedCOH21AICaches } from "@/lib/cohesionEquipe21hPreset";
 import { isHYG14Formation } from "@/lib/hygieneAlimentaire14hHumanized";
 import { seedHYG14AICaches } from "@/lib/hygieneAlimentaire14hPreset";
+import { isHSP7Formation } from "@/lib/hygieneSante7hHumanized";
+import { seedHSP7AICaches } from "@/lib/hygieneSante7hPreset";
 import { isVTC48Formation } from "@/lib/vtc48hHumanized";
 import { seedVTC48AICaches } from "@/lib/vtc48hPreset";
 import { isECO21Formation } from "@/lib/ecommerce21hHumanized";
@@ -229,6 +231,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
     // Hygiène alimentaire en restauration commerciale – 14 h : même rechargement des packs du preset.
     if (d.formation && isHYG14Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedHYG14AICaches(d.formation);
+    }
+    // Hygiène et santé professionnelle – 7 h : même rechargement des packs du preset.
+    if (d.formation && isHSP7Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedHSP7AICaches(d.formation);
     }
     // Préparation à l'examen VTC (RS5637) – 140 h : même rechargement des packs du preset.
     if (d.formation && isVTC48Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
