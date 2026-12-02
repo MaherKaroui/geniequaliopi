@@ -333,6 +333,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   if (isHYG14Formation(formationIntitule)) return HYG14_VIDEOS;
   // Hygiène et santé professionnelle – 7 h : vidéos du preset, avant les banques génériques « hygiène » / « santé »
   if (isHSP7Formation(formationIntitule)) return HSP7_VIDEOS;
+  // Sauveteur secouriste du travail (SST) – formation initiale – 14 h : vidéos du preset, avant les banques génériques « secourisme » / « sécurité »
+  if (isSST14Formation(formationIntitule)) return SST14_VIDEOS;
   // Préparation à l'examen VTC (RS5637) – 140 h : vidéos du preset, avant la banque « vtc » générique
   if (isVTC48Formation(formationIntitule)) return VTC48_VIDEOS;
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : vidéos du preset, avant les banques « webmarketing » / « e-commerce »
@@ -525,6 +527,9 @@ import { HYG14_VIDEOS } from "./hygieneAlimentaire14hPreset";
 import { getHygieneSante7hChapters } from "./courseContentHygieneSante7h";
 import { isHSP7Formation } from "./hygieneSante7hHumanized";
 import { HSP7_VIDEOS } from "./hygieneSante7hPreset";
+import { getSst14hChapters } from "./courseContentSst14h";
+import { isSST14Formation } from "./sst14hHumanized";
+import { SST14_VIDEOS } from "./sst14hPreset";
 import { getVtc48hChapters } from "./courseContentVtc48h";
 import { isVTC48Formation } from "./vtc48hHumanized";
 import { VTC48_VIDEOS } from "./vtc48hPreset";
@@ -622,6 +627,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (isHYG14Formation(formationIntitule)) return chapitresSelonModalite(getHygieneAlimentaire14hChapters(), modalites);
   // Hygiène et santé professionnelle – 7 h (non certifiante) : support propre, avant les règles génériques « hygiène » / « santé »
   if (isHSP7Formation(formationIntitule)) return chapitresSelonModalite(getHygieneSante7hChapters(), modalites);
+  // Sauveteur secouriste du travail (SST) – formation initiale – 14 h : support propre, rédigé pour le présentiel (gestes sur mannequins)
+  if (isSST14Formation(formationIntitule)) return getSst14hChapters();
   // Préparation à l'examen VTC (RS5637) – 140 h : support propre, avant la règle « vtc » générique (getVTCChapters)
   if (isVTC48Formation(formationIntitule)) return chapitresSelonModalite(getVtc48hChapters(), modalites);
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : support propre, avant les règles « webmarketing » / « e-commerce » / « web »

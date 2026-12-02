@@ -34,6 +34,8 @@ import { HYG14_EXERCICES_COMPLETS, HYG14_QCM_DEBUT, HYG14_QCM_FIN } from "./hygi
 import { isHYG14Formation, getHYG14AutoAnswers, HYG14_QUESTIONS_OUVERTES } from "./hygieneAlimentaire14hHumanized";
 import { HSP7_EXERCICES_COMPLETS, HSP7_QCM_DEBUT, HSP7_QCM_FIN } from "./hygieneSante7hPreset";
 import { isHSP7Formation, getHSP7AutoAnswers, HSP7_QUESTIONS_OUVERTES } from "./hygieneSante7hHumanized";
+import { SST14_EXERCICES_COMPLETS, SST14_QCM_DEBUT, SST14_QCM_FIN } from "./sst14hPreset";
+import { isSST14Formation, getSST14AutoAnswers, SST14_QUESTIONS_OUVERTES } from "./sst14hHumanized";
 import { VTC48_EXERCICES_COMPLETS, VTC48_QCM_DEBUT, VTC48_QCM_FIN } from "./vtc48hPreset";
 import { isVTC48Formation, getVTC48AutoAnswers, VTC48_QUESTIONS_OUVERTES } from "./vtc48hHumanized";
 import { ECO21_EXERCICES_COMPLETS, ECO21_QCM_DEBUT, ECO21_QCM_FIN } from "./ecommerce21hPreset";
@@ -1492,6 +1494,34 @@ EVAL_CONTENT["HSP7"] = {
   ],
 };
 
+// ===== Sauveteur secouriste du travail (SST) – formation initiale – 14 h (référentiel INRS, C1 à C8) =====
+// Mises en situation corrigées (diagnostic puis C1 à C8) puis un QCM de 10 questions par compétence.
+EVAL_CONTENT["SST14"] = {
+  qcmPositionnement: SST14_QCM_DEBUT,
+  qcmFinal: SST14_QCM_FIN,
+  exercices: SST14_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Situer son rôle de SST dans l'organisation des secours dans l'entreprise",
+    "C2 – Protéger de façon adaptée",
+    "C3 – Examiner la victime",
+    "C4 – Garantir une alerte favorisant l'arrivée de secours adaptés au plus près de la victime",
+    "C5 – Secourir la victime de manière appropriée",
+    "C6 – Situer son rôle de SST dans l'organisation de la prévention de l'entreprise",
+    "C7 – Contribuer à la mise en œuvre d'actions de prévention",
+    "C8 – Informer les personnes désignées dans le plan d'organisation de la prévention de l'entreprise de la ou des situations dangereuses repérées",
+  ],
+  appreciations: [
+    "Rôle de SST et limites de son intervention bien situés ; cadre juridique connu ; le plan d'intervention SST est appliqué dans chaque cas concret.",
+    "Repère les dangers persistants pour lui-même, la victime et les autres ; supprime ou isole le danger sans s'exposer ; dégagement d'urgence réservé aux cas justifiés.",
+    "Examen conduit dans l'ordre (saignement abondant, étouffement, réponse, respiration) ; résultat à atteindre correctement défini.",
+    "Message d'alerte complet et structuré ; sait faire alerter par un témoin et organiser l'accueil des secours.",
+    "Gestes de secours conformes au référentiel : compression et garrot, désobstruction, position latérale de sécurité, réanimation cardio-pulmonaire et DAE ; surveillance assurée.",
+    "Acteurs de la prévention et principes généraux de prévention connus ; situe sa contribution au document unique.",
+    "Analyse une situation de travail avec le mécanisme danger, situation dangereuse, événement déclencheur, dommage ; pistes d'amélioration réalistes.",
+    "Transmet une situation dangereuse aux personnes désignées avec un message factuel et complet ; s'informe des suites données.",
+  ],
+};
+
 // ===== Préparation à l'examen d'accès à la profession de conducteur VTC (RS5637) – 140 h (C1 à C6) =====
 // Mises en situation corrigées (C1 à C6) puis un QCM de 10 questions par compétence.
 EVAL_CONTENT["VTC48"] = {
@@ -1870,6 +1900,8 @@ function getContentKey(intitule: string): string {
   if (isHYG14Formation(lower)) return "HYG14";
   // Hygiène et santé professionnelle – 7 h (non certifiante) — avant les règles génériques « hygiène » / « santé »
   if (isHSP7Formation(lower)) return "HSP7";
+  // Sauveteur secouriste du travail (SST) – formation initiale – 14 h — avant les règles génériques « secourisme » / « sécurité »
+  if (isSST14Formation(lower)) return "SST14";
   // Préparation à l'examen VTC (RS5637) – 140 h — avant la règle « vtc » générique
   if (isVTC48Formation(lower)) return "VTC48";
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h — avant toute règle « e-commerce », « commerce », « web »
@@ -2087,6 +2119,8 @@ export function hasEvalContentDedie(formationIntitule: string): boolean {
   if (isHYG14Formation(formationIntitule)) return true;
   // Hygiène et santé professionnelle – 7 h : reconnue aussi sous ses variantes d'intitulé (« hygiène et santé au travail »…)
   if (isHSP7Formation(formationIntitule)) return true;
+  // Sauveteur secouriste du travail (SST) – formation initiale – 14 h : reconnue aussi sous ses variantes d'intitulé (« SST formation initiale »…)
+  if (isSST14Formation(formationIntitule)) return true;
   // Préparation à l'examen VTC (RS5637) – 140 h : reconnue aussi sous ses variantes d'intitulé (« VTC », « voiture de transport avec chauffeur »)
   if (isVTC48Formation(formationIntitule)) return true;
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : reconnue aussi sous ses variantes d'intitulé (« e-boutique … 21 h », « RS6475 »)
@@ -2115,6 +2149,8 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   if (isHYG14Formation(formationIntitule)) return EVAL_CONTENT["HYG14"];
   // Hygiène et santé professionnelle – 7 h : reconnue aussi sous ses variantes d'intitulé
   if (isHSP7Formation(formationIntitule)) return EVAL_CONTENT["HSP7"];
+  // Sauveteur secouriste du travail (SST) – formation initiale – 14 h : reconnue aussi sous ses variantes d'intitulé
+  if (isSST14Formation(formationIntitule)) return EVAL_CONTENT["SST14"];
   // Préparation à l'examen VTC (RS5637) – 140 h : reconnue aussi sous ses variantes d'intitulé
   if (isVTC48Formation(formationIntitule)) return EVAL_CONTENT["VTC48"];
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : reconnue aussi sous ses variantes d'intitulé
@@ -2716,6 +2752,9 @@ QUESTIONS_OUVERTES["HYG14"] = HYG14_QUESTIONS_OUVERTES;
 // Hygiène et santé professionnelle – 7 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["HSP7"] = HSP7_QUESTIONS_OUVERTES;
 
+// Sauveteur secouriste du travail (SST) – formation initiale – 14 h — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["SST14"] = SST14_QUESTIONS_OUVERTES;
+
 // Préparation à l'examen VTC (RS5637) – 140 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["VTC48"] = VTC48_QUESTIONS_OUVERTES;
 
@@ -3230,6 +3269,18 @@ export function generateStagiaireOpenAnswers(
       Math.max(1, questions.length),
     );
     return toAnswers(autoHsp.reponses, autoHsp.scores);
+  }
+
+  // Sauveteur secouriste du travail (SST) – formation initiale – 14 h : moteur humanisé (une copie différente par stagiaire).
+  if (isSST14Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoSst = getSST14AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoSst.reponses, autoSst.scores);
   }
 
   // Préparation à l'examen VTC (RS5637) – 140 h : moteur humanisé (une copie différente par stagiaire).

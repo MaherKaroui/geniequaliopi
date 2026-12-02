@@ -211,6 +211,8 @@ import { FORMATION_HYG14 } from "./hygieneAlimentaire14hPreset";
 export { FORMATION_HYG14, seedHYG14AICaches } from "./hygieneAlimentaire14hPreset";
 import { FORMATION_HSP7 } from "./hygieneSante7hPreset";
 export { FORMATION_HSP7, seedHSP7AICaches } from "./hygieneSante7hPreset";
+import { FORMATION_SST14 } from "./sst14hPreset";
+export { FORMATION_SST14, seedSST14AICaches } from "./sst14hPreset";
 import { FORMATION_VTC48 } from "./vtc48hPreset";
 export { FORMATION_VTC48, seedVTC48AICaches } from "./vtc48hPreset";
 import { FORMATION_ECO21 } from "./ecommerce21hPreset";
@@ -600,6 +602,8 @@ export const SAMPLE_FORMATIONS: FormationInfo[] = [
   FORMATION_HYG14,
   // Hygiène et santé professionnelle – 7 h (non certifiante, 1 jour à distance, C1 à C6) : contenus pré-remplis (hygieneSante7hPreset), aucun stagiaire importé
   FORMATION_HSP7,
+  // Sauveteur secouriste du travail (SST) – formation initiale – 14 h (INRS, 2 jours en présentiel, C1 à C8) : contenus pré-remplis (sst14hPreset), aucun stagiaire importé
+  FORMATION_SST14,
   // Préparation à l'examen VTC (RS5637) – 140 h (certifiante, Répertoire spécifique, 4 semaines de 5 × 7 h, C1 à C6) : contenus pré-remplis (vtc48hPreset), aucun stagiaire importé
   FORMATION_VTC48,
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h (certifiante, Répertoire spécifique, 4 semaines à distance, 6 classes virtuelles de 3 h 30, C1 à C7) : contenus pré-remplis (ecommerce21hPreset), aucun stagiaire importé

@@ -54,6 +54,7 @@ import { pickANG40ExerciceAnswer, isANG40Formation, ang40NoteExercice } from "./
 import { pickCOH21ExerciceAnswer, isCOH21Formation, coh21NoteExercice } from "./cohesionEquipe21hHumanized";
 import { pickHYG14ExerciceAnswer, isHYG14Formation, hyg14NoteExercice } from "./hygieneAlimentaire14hHumanized";
 import { pickHSP7ExerciceAnswer, isHSP7Formation, hsp7NoteExercice } from "./hygieneSante7hHumanized";
+import { pickSST14ExerciceAnswer, isSST14Formation, sst14NoteExercice } from "./sst14hHumanized";
 import { selonModalite } from "./modalitePresentiel";
 import { pickVTC48ExerciceAnswer, isVTC48Formation, vtc48NoteExercice } from "./vtc48hHumanized";
 import { VTC48_PLAN_SEMAINES, vtc48Visuel } from "./vtc48hPreset";
@@ -1329,6 +1330,8 @@ D) Drive faster to finish the ride.`,
         ? Math.min(qcm.questions.length, hyg14NoteExercice(stagiaireIdx, ei, true))
         : isHSP7Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, hsp7NoteExercice(stagiaireIdx, ei, true))
+        : isSST14Formation(f.intitule, f.codeRNCP)
+        ? Math.min(qcm.questions.length, sst14NoteExercice(stagiaireIdx, ei, true))
         : isVTC48Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, vtc48NoteExercice(stagiaireIdx, ei, true))
         : isECO21Formation(f.intitule, f.codeRNCP)
@@ -1428,6 +1431,8 @@ D) Drive faster to finish the ride.`,
       ? hyg14NoteExercice(stagiaireIdx, ei, false)
       : isHSP7Formation(f.intitule, f.codeRNCP)
       ? hsp7NoteExercice(stagiaireIdx, ei, false)
+      : isSST14Formation(f.intitule, f.codeRNCP)
+      ? sst14NoteExercice(stagiaireIdx, ei, false)
       : isVTC48Formation(f.intitule, f.codeRNCP)
       ? vtc48NoteExercice(stagiaireIdx, ei, false)
       : isECO21Formation(f.intitule, f.codeRNCP)
@@ -1513,6 +1518,7 @@ D) Drive faster to finish the ride.`,
       || pickCOH21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || selonModalite(f.modalites, pickHYG14ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre))
       || selonModalite(f.modalites, pickHSP7ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre))
+      || pickSST14ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || selonModalite(f.modalites, pickVTC48ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre))
       || pickECO21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickCIL45ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
