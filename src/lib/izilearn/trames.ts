@@ -466,48 +466,77 @@ function poolQcm(c: Ctx): QcmQ[] {
 }
 
 /**
- * QCM d'évaluation par période : chaque période reçoit une série de questions
- * différente (rotation sans répétition dans le pool). Période passée → rempli
- * comme Qualiopi : réponses cochées de façon déterministe par apprenant
- * (majorité de bonnes réponses), score calculé ; période future → vierge.
+ * QCM d'évaluation par période : 10 questions tirées dans le pool, un tirage
+ * différent à chaque période. Période passée → rempli comme Qualiopi : réponses
+ * cochées propres à chaque apprenant et à chaque QCM (60 à 100 % de bonnes
+ * réponses, en progression), score calculé ; période future → vierge.
  * Sans question disponible, repli sur l'exercice pratique.
  */
 const TAUX_LILATE = { A1: 0.4, A2: 0.55, B1: 0.68, B2: 0.8 } as const;
 
+/** Nombre de questions de chaque QCM d'évaluation, toutes formations. */
+export const QUESTIONS_PAR_QCM = 10;
+
+/** Générateur pseudo-aléatoire déterministe (mulberry32) amorcé par un texte. */
+function aleaDe(graine: string): () => number {
+  let a = 2166136261;
+  for (const ch of graine) a = Math.imul(a ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function melange<T>(liste: T[], alea: () => number): T[] {
+  const out = [...liste];
+  for (let k = out.length - 1; k > 0; k--) {
+    const j = Math.floor(alea() * (k + 1));
+    [out[k], out[j]] = [out[j], out[k]];
+  }
+  return out;
+}
+
 export function qcmPeriodique(c: Ctx, u: Unite, i: number, n: number, rempli = false): string {
   const tout = poolQcm(c);
   if (!tout.length) return exercicePratique(c, u, i, n);
-  // Questions IZILearn prioritaires ; période passée : seules les questions au
-  // corrigé connu (IZILearn, sinon banque Qualiopi) permettent de cocher les réponses.
+  // Questions IZILearn prioritaires, réparties entre les périodes ; complétées par la banque
+  // de la formation jusqu'à 10 questions (tirage différent à chaque période). Période passée :
+  // seules les questions au corrigé connu permettent de cocher les réponses.
   const iz = normaliserQcm(c.p.formation.contenu?.positionnement as unknown[]);
-  const izCorr = iz.filter(aCorrige);
-  const pool = rempli
-    ? (izCorr.length >= 3 ? izCorr : tout.filter(aCorrige).length ? tout.filter(aCorrige) : tout)
-    : (iz.length ? iz : tout);
-  const per = Math.min(pool.length, Math.max(3, Math.ceil(pool.length / Math.max(1, n))));
-  // LILATE : questions tirées de la banque avec un décalage propre au stagiaire (QCM différent pour chacun).
-  const decalage = isLilateFormation(c.f.intitule, c.f.codeRNCP) ? Math.max(0, c.p.apprenants.indexOf(c.a)) * (per + 1) : 0;
-  const qs = Array.from({ length: per }, (_, k) => pool[(i * per + k + decalage) % pool.length]);
+  const izSrc = rempli ? iz.filter(aCorrige) : iz;
+  const cles = new Set(izSrc.map((q) => q.question.trim().toLowerCase()));
+  const banque = (rempli ? tout.filter(aCorrige) : tout).filter((q) => !cles.has(q.question.trim().toLowerCase()));
+  const idx = Math.max(0, c.p.apprenants.indexOf(c.a));
+  const lilate = isLilateFormation(c.f.intitule, c.f.codeRNCP);
+  const perIz = izSrc.length ? Math.min(QUESTIONS_PAR_QCM, izSrc.length, Math.max(3, Math.ceil(izSrc.length / Math.max(1, n)))) : 0;
+  // LILATE : questions tirées avec un décalage propre au stagiaire (QCM différent pour chacun).
+  const decalage = lilate ? idx * (perIz + 1) : 0;
+  const qs = [
+    ...Array.from({ length: perIz }, (_, k) => izSrc[(i * perIz + k + decalage) % izSrc.length]),
+    ...melange(banque, aleaDe(`${c.f.intitule}|qcm|${i}${lilate ? `|${idx}` : ""}`)).slice(0, QUESTIONS_PAR_QCM - perIz),
+  ];
+  if (!qs.length) return exercicePratique(c, u, i, n);
+  const per = qs.length;
   // Remplissage automatique seulement si la bonne réponse est connue pour chaque question.
-  const corrigeComplet = qs.every((q) => q.correctIndex != null && q.correctIndex >= 0 && q.correctIndex < q.options.length);
-  const fill = rempli && corrigeComplet;
+  const fill = rempli && qs.every(aCorrige);
   let answers: number[] = [];
   if (fill) {
-    // Déterministe par apprenant et par période : ~80 % de bonnes réponses.
-    const idx = Math.max(0, c.p.apprenants.indexOf(c.a));
-    const lilate = isLilateFormation(c.f.intitule, c.f.codeRNCP);
-    const seed = Math.abs((`${c.s.prenom}${c.s.nom}${i}${lilate ? `#${idx}` : ""}`).split("").reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 0));
-    // LILATE : taux de réussite selon le niveau CECRL estimé du stagiaire, en progression d'une période à l'autre.
-    const nbBonnes = lilate
-      ? Math.max(1, Math.min(per, Math.round(per * Math.min(1, TAUX_LILATE[lilateNiveau(idx, c.s.nom, c.s.prenom)] + 0.15 * (n > 1 ? i / (n - 1) : 1)))))
-      : Math.max(per - 1, Math.round(per * 0.8));
-    const fausses = new Set<number>();
-    let k = 0;
-    while (fausses.size < per - nbBonnes && k < per * 4) { fausses.add((seed + k * 7) % per); k++; }
+    // Réponses propres à chaque apprenant et à chaque QCM (graine : nom, rang, période).
+    const alea = aleaDe(`${c.s.nom}|${c.s.prenom}|${idx}|${i}|${c.f.intitule}`);
+    const progression = n > 1 ? i / (n - 1) : 1;
+    // LILATE : réussite selon le niveau CECRL estimé ; sinon 60 à 100 % selon l'apprenant, en progression.
+    const niveau = Math.floor(aleaDe(`${c.s.nom}|${c.s.prenom}|${idx}`)() * 3);
+    const taux = lilate
+      ? TAUX_LILATE[lilateNiveau(idx, c.s.nom, c.s.prenom)] + 0.15 * progression
+      : 0.6 + 0.1 * niveau + 0.1 * progression + (alea() < 0.5 ? 0 : 0.1);
+    const nbBonnes = Math.max(1, Math.min(per, Math.round(per * Math.min(1, taux))));
+    const fausses = new Set(melange(qs.map((_, k) => k), alea).slice(0, per - nbBonnes));
     answers = qs.map((q, qi) => {
       if (!fausses.has(qi)) return q.correctIndex!;
       const wrong = q.options.map((_, oi) => oi).filter((oi) => oi !== q.correctIndex);
-      return wrong[(seed + qi * 11) % wrong.length];
+      return wrong[Math.floor(alea() * wrong.length)];
     });
   }
   const score = fill ? answers.filter((a, qi) => a === qs[qi].correctIndex).length : null;

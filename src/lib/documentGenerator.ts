@@ -73,6 +73,7 @@ import { isGMA70Formation, getGMA70Besoin, getGMA70EvalBesoins, gma70BonnesQcmDe
 import { isMSC70Formation, getMSC70Besoin, getMSC70EvalBesoins, msc70BonnesQcmDebut, msc70ReponsesQcmDebut } from "./machinerieScenique70hHumanized";
 import { isDRI47Formation, getDRI47Besoin, getDRI47EvalBesoins, dri47BonnesQcmDebut, dri47ReponsesQcmDebut } from "./droitInstitutions47hHumanized";
 import { isFPA45Formation, getFPA45Besoin, getFPA45EvalBesoins, fpa45BonnesQcmDebut, fpa45ReponsesQcmDebut } from "./fpa45hHumanized";
+import { isTOEICFormation, toeicTestPositionnementHtml, toeicNotePositionnement } from "./toeicCecrlPositionnement";
 import { isLRBFormation, getLRBBesoin, getLRBEvalBesoins, lrbBonnesQcmDebut, lrbReponsesQcmDebut } from "./robertRS7013Humanized";
 import { getARH41366ExerciceCFA } from "./arh41366Preset";
 import { getCourseChapters, getYoutubeVideos } from "./courseContent";
@@ -3843,6 +3844,18 @@ function genTestPositionnementIndividuel(o: OrganismeInfo, f: FormationInfo, s: 
     return buildDocument({ org: o, title: `TEST DE POSITIONNEMENT ${labelCap.toUpperCase()} DE FORMATION`, subtitle: `${s.prenom} ${s.nom} – ${f.intitule}`, formation: f, showFormationInfo: false, extraHtml: extra });
   }
 
+  // TOEIC 4 compétences (RS7229) : test d'entrée CECRL sur le modèle ETS Global.
+  if (isDebut && isTOEICFormation(f.intitule, f.codeRNCP)) {
+    const session = `du ${formatDate(getStagiaireDateDebut(s, f))} au ${formatDate(getStagiaireDateFin(s, f))}`;
+    const dateTest = formatDate(getStagiaireDateDebut(s, f));
+    const t = toeicTestPositionnementHtml(f, s, si, dateTest, session);
+    const g = groupeNiveauDepuisScore(t.note);
+    let extra = t.html;
+    extra += `<p><strong>Positionnement :</strong> ${g.groupe} – ${g.niveau} (barème : 0 à 3,5 débutant ; 4 à 6,5 intermédiaire ; 7 à 10 avancé).<br><strong>Adaptation du parcours :</strong> ${g.adaptation}</p>`;
+    extra += `<h3>Commentaire du formateur : ${f.formateur} le ${dateTest}</h3><p>${t.comment}</p>`;
+    return buildDocument({ org: o, title: "TEST DE POSITIONNEMENT DÉBUT DE FORMATION", subtitle: `${s.prenom} ${s.nom} – ${f.intitule}`, formation: f, showFormationInfo: false, extraHtml: extra });
+  }
+
   const answers = generateStagiaireOpenAnswers(questions, si, isDebut, { nom: s.nom, prenom: s.prenom, entreprise: s.entreprise, poste: s.poste, civilite: s.civilite }, { intitule: f.intitule, codeRNCP: f.codeRNCP });
   // Note = somme exacte des points des questions notées (les questions d'opinion/projet ne sont pas notées), sur 10.
   const noteTest = noteTestOuvert(questions, answers);
@@ -4154,6 +4167,7 @@ function groupeNiveauDepuisScore(score: number): { groupe: string; niveau: strin
 
 /** Note du test de positionnement d'entrée, identique à celle du test individuel. */
 function scorePositionnementDebut(f: FormationInfo, s: StagiaireInfo, si: number): number {
+  if (isTOEICFormation(f.intitule, f.codeRNCP)) return toeicNotePositionnement(s, si);
   const qo = getQuestionsOuvertes(f.intitule, f.objectifs, f.programme);
   const answers = generateStagiaireOpenAnswers(qo.debut, si, true, { nom: s.nom, prenom: s.prenom, entreprise: s.entreprise, poste: s.poste, civilite: s.civilite }, { intitule: f.intitule, codeRNCP: f.codeRNCP });
   return noteTestOuvert(qo.debut, answers).note;
