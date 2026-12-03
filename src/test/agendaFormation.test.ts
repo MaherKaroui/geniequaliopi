@@ -40,6 +40,46 @@ describe("Agenda IND 17", () => {
     const events = agendaEvenements(o, f, s);
     expect(events.map(e => [e.date, e.start, e.end])).toEqual(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map(d => [d, "10:00", "12:00"]));
   });
+  it("respecte le rythme CFA d’une semaine école puis trois semaines entreprise", () => {
+    const formation = {
+      ...f,
+      dateDebut: "2026-11-30",
+      dateFin: "2027-01-29",
+      duree: "28 heures",
+      rythmeAlternance: "1 semaine CFA / 3 semaines entreprise",
+    };
+    expect(agendaSemaines(o, formation, s).map(w => w.cursor)).toEqual(["2026-11-30", "2026-12-28", "2027-01-25"]);
+    expect(agendaEvenements(o, formation, s).map(e => e.date)).toEqual([
+      "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04",
+      "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31",
+      "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29",
+    ]);
+  });
+  it("applique le rythme CFA par défaut dans la génération rapide", () => {
+    const formation = {
+      ...f,
+      typeAction: "apprentissage" as const,
+      rythmeAlternance: "",
+      dateDebut: "2026-11-30",
+      dateFin: "2026-12-28",
+      duree: "12 heures",
+    };
+    expect(agendaSemaines(o, formation, s).map(w => w.cursor)).toEqual(["2026-11-30", "2026-12-28"]);
+  });
+  it("retire aussi les créneaux IZILearn placés pendant les semaines entreprise", () => {
+    const formation = {
+      ...f,
+      dateDebut: "2026-11-30",
+      dateFin: "2026-12-28",
+      rythmeAlternance: "1 semaine CFA / 3 semaines entreprise",
+      creneauxAgenda: [
+        { debut: "2026-12-01T09:00:00Z", fin: "2026-12-01T11:00:00Z" },
+        { debut: "2026-12-08T09:00:00Z", fin: "2026-12-08T11:00:00Z" },
+        { debut: "2026-12-28T09:00:00Z", fin: "2026-12-28T11:00:00Z" },
+      ],
+    };
+    expect(agendaEvenements(o, formation, s).map(e => e.date)).toEqual(["2026-12-01", "2026-12-28"]);
+  });
   it("limite le dernier créneau à la durée restante", () => {
     const events = agendaEvenements(o, { ...f, duree: "3 heures" }, s);
     expect(events.map(e => [e.start, e.end])).toEqual([["10:00", "12:00"], ["10:00", "11:00"]]);

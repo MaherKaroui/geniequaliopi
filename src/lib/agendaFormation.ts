@@ -2,6 +2,7 @@ import type { FormationInfo, OrganismeInfo, StagiaireInfo, DocEntry } from "@/ty
 import { estJourFormation, estFormationHebdo } from "./joursFeries";
 import { formationIncludesSaturday, parseDuree } from "./sampleData";
 import { lienMeetMail } from "./mails/meetLinks";
+import { semainesEcole } from "./calendrierMissionsCFA";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -47,6 +48,14 @@ export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: Stagiai
   const debut = date(s?.dateDebutFormation || f.dateDebut || ""), fin = date(s?.dateFinFormation || f.dateFin || "");
   if (!debut || !fin || fin < debut) return [];
   const meet = lienAgendaMeet(o, f, s);
+  const enAlternance = f.typeAction === "apprentissage" || o.typesActions?.includes("apprentissage") || Boolean(f.rythmeAlternance?.trim());
+  const semainesCfa = enAlternance ? new Set(semainesEcole(f, s).map(iso)) : null;
+  const estSemaineCfa = (jour: Date) => {
+    if (!semainesCfa) return true;
+    const lundi = new Date(jour);
+    lundi.setDate(lundi.getDate() - (lundi.getDay() + 6) % 7);
+    return semainesCfa.has(iso(lundi));
+  };
   const result: AgendaEvent[] = [];
   const add = (jour: string, start: string, end: string, link = meet) => result.push({
     id: `formation_${result.length}`, title: f.intitule, date: jour, start, end, cal: "formation", meet: link,
@@ -62,7 +71,7 @@ export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: Stagiai
       const a = new Date(slot.debut), b = new Date(slot.fin);
       if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || b <= a) continue;
       const start = paris(a), end = paris(b);
-      if (start.day < iso(debut) || start.day > iso(fin) || start.day !== end.day) continue;
+      if (start.day < iso(debut) || start.day > iso(fin) || start.day !== end.day || !estSemaineCfa(date(start.day)!)) continue;
       const link = slot.lienVisio?.match(/https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0] || meet;
       add(start.day, start.time, end.time, link);
     }
@@ -82,7 +91,7 @@ export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: Stagiai
   const jour = new Date(debut);
   let garde = 0;
   while (jour <= fin && restant > 0 && garde++ < 3660) {
-    if (estJourFormation(jour, debut, fin, { includeSat: formationIncludesSaturday(f), hebdo: estFormationHebdo(f) })) {
+    if (estSemaineCfa(jour) && estJourFormation(jour, debut, fin, { includeSat: formationIncludesSaturday(f), hebdo: estFormationHebdo(f) })) {
       for (const { a, z } of blocs) {
         if (restant <= 0) break;
         const minutes = Math.min(restant, z - a);
