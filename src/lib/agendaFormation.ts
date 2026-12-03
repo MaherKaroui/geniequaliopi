@@ -1,5 +1,4 @@
 import type { FormationInfo, OrganismeInfo, StagiaireInfo, DocEntry } from "@/types/qualiopi";
-import { buildDocument } from "./docBuilder";
 import { estJourFormation, estFormationHebdo } from "./joursFeries";
 import { formationIncludesSaturday, parseDuree } from "./sampleData";
 import { mailsStagiaire, typeDossier } from "./mails/mailsAutomatiques";
@@ -131,7 +130,5 @@ export function entreesAgenda(formations: FormationInfo[], stagiaires: Stagiaire
 export function genAgendaFormation(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo): string {
   const semaines = agendaSemaines(o, f, s);
   if (!agendaEnLigne(f)) return "";
-  return buildDocument({ org: o, title: "AGENDA DE FORMATION EN LIGNE", subtitle: `Indicateur 17 — ${f.intitule}${s ? ` — ${s.prenom} ${s.nom}` : ""}`, sections: [
-    { heading: "Période de formation", content: `<p>Du ${esc(formatDate(s?.dateDebutFormation || f.dateDebut))} au ${esc(formatDate(s?.dateFinFormation || f.dateFin))} — ${esc(f.duree)}.</p><p>Agenda prévisionnel établi depuis les données du dossier ; il ne constitue pas un relevé de présence ni une preuve de réunion réalisée.</p>` },
-  ], extraHtml: semaines.length ? semaines.map(state => `<div style="page-break-inside:avoid;margin:16px 0"><p><strong>Semaine du ${esc(formatDate(state.cursor))}</strong></p><div data-agenda-state="${esc(JSON.stringify(state))}"><p>Préparation de la capture de l’agenda…</p></div>${agendaAccesMeet(state).map(link => `<p><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)}</a></p>`).join("")}</div>`).join("") : "<p>Aucun créneau ne peut être établi sans dates, durée et horaires valides.</p>" });
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(o.nom)} — ${esc(f.intitule)}</title><style>body{margin:0}img{display:block;width:100%;height:auto}</style></head><body>${semaines.length ? semaines.map(state => `<div data-agenda-state="${esc(JSON.stringify(state))}">Préparation de la capture de l’agenda…</div>`).join("") : "<p>Aucun créneau ne peut être établi sans dates, durée et horaires valides.</p>"}</body></html>`;
 }

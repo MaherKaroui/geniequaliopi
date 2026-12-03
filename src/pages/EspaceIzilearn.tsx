@@ -33,6 +33,7 @@ import { corpsTexte, lienMailto } from "@/lib/izilearn/mails";
 import type { IzFichierRetour } from "@/lib/izilearn/types";
 import IzilearnMailPreview from "@/components/IzilearnMailPreview";
 import AgendaDocumentPreview from "@/components/AgendaDocumentPreview";
+import { agendaPng } from "@/lib/agendaCapture";
 import { captureMail } from "@/lib/mails/captureMail";
 import { clientMailOrganisme } from "@/lib/mails/mailsAutomatiques";
 import { mailPourCapture } from "@/lib/izilearn/mailCapture";
@@ -157,6 +158,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
     };
     if (p.pdf && cx) return { blob: await p.pdf(cx), nom: `${p.fichier}.pdf` };
     const html = rendre(p);
+    if (p.categorie === "agenda") return { blob: await agendaPng(html), nom: `${p.fichier}.png` };
     if (fmt === "pdf") return { blob: await htmlToPdfBlob(html, p.tablesFluides ? { ...getActivePdfOptions(), keepTablesTogether: false } : undefined), nom: `${p.fichier}.pdf` };
     const blob = await htmlToWordBlob(html);
     return { blob, nom: `${p.fichier}${blob.type.includes("officedocument") ? ".docx" : ".doc"}` };
@@ -428,7 +430,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
                           <Button variant="ghost" size="sm" disabled={!!travail} onClick={() => unique(x)}><FileDown className="w-4 h-4 mr-1" />Télécharger</Button>
                         </>
                       ) : (
-                        <Button variant="ghost" size="sm" disabled={!!travail} onClick={() => unique(x)}><FileDown className="w-4 h-4 mr-1" />{format === "pdf" ? "PDF" : "Word"}</Button>
+                        <Button variant="ghost" size="sm" disabled={!!travail} onClick={() => unique(x)}><FileDown className="w-4 h-4 mr-1" />{x.categorie === "agenda" ? "PNG" : format === "pdf" ? "PDF" : "Word"}</Button>
                       )}
                     </li>
                   ))}
@@ -448,7 +450,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
           {apercu && (apercu.mail ? <IzilearnMailPreview mail={apercu.mail} organisme={cx.o} /> : apercu.pdf ? <CerfaApercu piece={apercu} cx={cx} /> : apercu.categorie === "agenda" ? <AgendaDocumentPreview html={rendre(apercu)} /> : <iframe title="Aperçu" className="flex-1 w-full bg-background" srcDoc={rendre(apercu)} />)}
           {apercu && (
             <div className="px-5 py-3 border-t flex flex-wrap gap-2 justify-end">
-              <Button size="sm" disabled={!!travail} onClick={() => unique(apercu)}><FileDown className="w-4 h-4 mr-1" />{apercu.mail ? "Télécharger la capture" : `Télécharger en ${format === "pdf" ? "PDF" : "Word"}`}</Button>
+              <Button size="sm" disabled={!!travail} onClick={() => unique(apercu)}><FileDown className="w-4 h-4 mr-1" />{apercu.categorie === "agenda" ? "Télécharger le PNG" : apercu.mail ? "Télécharger la capture" : `Télécharger en ${format === "pdf" ? "PDF" : "Word"}`}</Button>
             </div>
           )}
         </DialogContent>

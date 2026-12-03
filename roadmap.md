@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Livrer l’agenda IND 17 uniquement en PNG, sans habillage documentaire, pour les téléchargements et ZIP ; aperçu seul, téléchargement PNG 2400×1152 et ZIP d’un PNG vérifiés dans IZILearn avec données de contrôle, 14 tests réussis, aucune erreur. Non publié.
+
 - [x] Remplacer le tableau agenda IND 17 par une capture uniquement, conserver les liens Meet lisibles/cliquables et proposer la création Google si absent ; 14 tests réussis, deux aperçus IZILearn vérifiés avec données de contrôle, PDF avec capture téléchargé, aucune erreur. La création de la réunion se termine dans le compte Google de l’organisateur ; dossier Charlotte réel non disponible, non publié.
 
 - [x] Corriger l’aperçu individuel de l’agenda Qualiopi et ajouter sa capture automatique à la génération rapide : 16 tests réussis, captures visibles dans les deux aperçus avec session connectée et dossier de contrôle rempli, aucune erreur ; non publié.

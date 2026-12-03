@@ -15,7 +15,7 @@ import { typeAuditEffectif, versionReferentiel, LIBELLES_AUDIT, LIBELLES_REFEREN
 import { clientMailOrganisme, nomFichierCapture } from "@/lib/mails/mailsAutomatiques";
 import { isCaptureMailTemplate, resolveCatalogMail } from "@/lib/mails/catalogMail";
 import { captureMail } from "@/lib/mails/captureMail";
-import { preparerCapturesAgenda } from "@/lib/agendaCapture";
+import { agendaPng, preparerCapturesAgenda } from "@/lib/agendaCapture";
 import { preloadFranceCompetences } from "@/lib/franceCompetences";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -496,6 +496,10 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
   };
 
   const handleDownload = async (doc: DocEntry) => {
+    if (doc.template === "agenda_formation") {
+      saveAs(await agendaPng(generateContent(doc)), buildCatalogFileName(doc, getDocStagiaire(doc), ".png"));
+      return;
+    }
     if (isCaptureMailTemplate(doc.template)) {
       const cap = await captureMailDoc(doc);
       if (cap) saveAs(cap.blob, cap.fileName);
@@ -1069,6 +1073,13 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
         const hasStagiaireIdx = doc.params?.stagiaireIdx !== undefined;
         const basePath = isBDCOrg && doc.indicateur === 2 ? "Indicateur 2" : getDocBasePath(doc);
 
+        if (doc.template === "agenda_formation") {
+          const s = getDocStagiaire(doc);
+          const path = s ? `${basePath}/${buildStagiaireFolderName(s)}` : basePath;
+          await safeRun(doc.nom, async () => addFileToZip(`${path}/${buildCatalogFileName(doc, s, ".png")}`, await agendaPng(generateContent(doc))));
+          continue;
+        }
+
         if (isCaptureMailTemplate(doc.template)) {
           await safeRun(`${doc.nom} (capture)`, async () => {
             const cap = await captureMailDoc(doc);
@@ -1285,6 +1296,12 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
         const isPerStagiaire = PER_STAGIAIRE_TEMPLATES.has(doc.template);
         const hasStagiaireIdx = doc.params?.stagiaireIdx !== undefined;
         const basePath = directBDCInd2 && doc.indicateur === 2 ? "Indicateur 2" : getDocBasePath(doc);
+        if (doc.template === "agenda_formation") {
+          const s = getDocStagiaire(doc);
+          const path = s ? `${basePath}/${buildStagiaireFolderName(s)}` : basePath;
+          zip.file(`${path}/${buildCatalogFileName(doc, s, ".png")}`, await agendaPng(generateContent(doc)));
+          continue;
+        }
 
         if (MAIL_TEMPLATE_FILES[doc.template] && typeof doc.params?.stagiaireIdx === "number") {
           const s = allStagiaires[doc.params.stagiaireIdx];
@@ -1427,6 +1444,12 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
         const isPerStagiaire = PER_STAGIAIRE_TEMPLATES.has(doc.template);
         const hasStagiaireIdx = doc.params?.stagiaireIdx !== undefined;
         const basePath = isBDCOrg && indicateurNum === 2 ? "Indicateur 2" : getDocBasePath(doc);
+        if (doc.template === "agenda_formation") {
+          const s = getDocStagiaire(doc);
+          const path = s ? `${basePath}/${buildStagiaireFolderName(s)}` : basePath;
+          zip.file(`${path}/${buildCatalogFileName(doc, s, ".png")}`, await agendaPng(generateContent(doc)));
+          continue;
+        }
 
         if (MAIL_TEMPLATE_FILES[doc.template] && typeof doc.params?.stagiaireIdx === "number") {
           const s = allStagiaires[doc.params.stagiaireIdx];

@@ -81,3 +81,30 @@ export async function preparerCapturesAgenda(html: string): Promise<string> {
   }
   return `<!DOCTYPE html>${parsed.documentElement.outerHTML}`;
 }
+
+/** Export only the agenda pixels, combining active weeks into one PNG. */
+export async function agendaPng(html: string): Promise<Blob> {
+  const rendered = await preparerCapturesAgenda(html);
+  const doc = new DOMParser().parseFromString(rendered, "text/html");
+  const sources = [...doc.querySelectorAll<HTMLImageElement>('img[alt^="Agenda prévisionnel"]')].map(img => img.src);
+  if (!sources.length) throw new Error("Aucun créneau disponible pour la capture de l’agenda");
+  if (sources.length === 1) return (await fetch(sources[0])).blob();
+  const images = await Promise.all(sources.map(async src => {
+    const image = new Image(); image.src = src; await image.decode(); return image;
+  }));
+  const width = Math.max(...images.map(image => image.naturalWidth));
+  const height = images.reduce((total, image) => total + image.naturalHeight, 0);
+  const scale = Math.min(1, 30000 / height, Math.sqrt(40000000 / (width * height)));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Capture PNG indisponible");
+  let top = 0;
+  for (const image of images) {
+    ctx.drawImage(image, 0, top * scale, image.naturalWidth * scale, image.naturalHeight * scale);
+    top += image.naturalHeight;
+  }
+  try {
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Capture PNG impossible")), "image/png"));
+  } finally { canvas.width = 0; canvas.height = 0; }
+}

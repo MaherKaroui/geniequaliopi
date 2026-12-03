@@ -46,7 +46,7 @@ import { rapideDocumentEditKey, resolveRapideDocument } from "@/lib/rapideDocume
 import { ceder } from "@/lib/arrierePlan";
 import { versionReferentiel } from "@/lib/typeAudit";
 import { agendaEnLigne } from "@/lib/agendaFormation";
-import { preparerCapturesAgenda } from "@/lib/agendaCapture";
+import { agendaPng, preparerCapturesAgenda } from "@/lib/agendaCapture";
 
 /* ------------------------------------------------------------------ */
 /* Constantes                                                          */
@@ -709,7 +709,8 @@ const GenerationRapide = () => {
           ext = ".pdf";
         } else {
           const content = resolveRapideDocument(formation, editKeyFor(item, formation, stagiaires), () => adaptHtmlToTypeAction(generateDocumentById(doc.key, doc.template, paramsFor(item), organisme, safeFormation, stagiaires), safeFormation.typeAction));
-          if (exportFormat === "pdf") { blob = await htmlToPdfBlob(content, PDF_QUALITIES[pdfQuality].options); ext = ".pdf"; }
+          if (doc.key === "agenda") { blob = await agendaPng(content); ext = ".png"; }
+          else if (exportFormat === "pdf") { blob = await htmlToPdfBlob(content, PDF_QUALITIES[pdfQuality].options); ext = ".pdf"; }
           else { blob = await htmlToWordBlob(content); ext = blob.type.includes("officedocument") ? ".docx" : ".doc"; }
         }
         saveAs(blob, buildFileNameStatic(doc, stagiaire ?? null, ext, organisme));
@@ -773,7 +774,8 @@ const GenerationRapide = () => {
               ext = ".pdf";
             } else {
               const content = resolveRapideDocument(snapForm, editKeyFor(item, snapForm, snapStag), () => adaptHtmlToTypeAction(generateDocumentById(doc.key, doc.template, paramsFor(item), snapOrg, snapForm, snapStag), snapForm.typeAction));
-              if (snapFormat === "pdf") { blob = await htmlToPdfBlob(content, pdfOptions); ext = ".pdf"; }
+              if (doc.key === "agenda") { blob = await agendaPng(content); ext = ".png"; }
+              else if (snapFormat === "pdf") { blob = await htmlToPdfBlob(content, pdfOptions); ext = ".pdf"; }
               else { blob = await htmlToWordBlob(content); ext = blob.type.includes("officedocument") ? ".docx" : ".doc"; }
             }
             const fileName = buildFileNameStatic(doc, stagiaire, ext, snapOrg);
