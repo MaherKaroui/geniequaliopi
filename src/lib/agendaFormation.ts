@@ -114,7 +114,7 @@ export function agendaSemaines(o: OrganismeInfo, f: FormationInfo, s?: Stagiaire
     semaines.set(key, [...(semaines.get(key) || []), event]);
   }
   return [...semaines].map(([cursor, events]) => ({
-    v: 1, labels: { brand: o.nom }, today: null, view: "week", cursor, showNow: false, collapsed: false,
+    v: 1, labels: { brand: "Agenda" }, today: null, view: "week", cursor, showNow: false, collapsed: false,
     user: { initial: o.nom.slice(0, 1).toUpperCase(), color: "#0b8043" },
     calendars: [{ id: "formation", name: f.intitule, color: "#039be5", on: true, group: "mine" }], events,
   }));

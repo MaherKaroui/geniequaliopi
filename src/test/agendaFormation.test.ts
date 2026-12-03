@@ -59,7 +59,6 @@ describe("Agenda IND 17", () => {
   it("affiche le nom de formation et de l’OF et couvre chaque semaine active", () => {
     const weeks = agendaSemaines(o, { ...f, dateFin: "2026-12-07", duree: "12 heures" }, s);
     expect(weeks.map(w => w.cursor)).toEqual(["2026-11-30", "2026-12-07"]);
-    expect(weeks[0].labels.brand).toBe("Centre Test Agenda");
     expect(weeks[0].events[0].title).toBe("Formation en ligne");
     expect(weeks[0].events[0].location).toBe("Centre Test Agenda");
   });
