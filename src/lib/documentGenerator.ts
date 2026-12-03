@@ -443,7 +443,10 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
   }
 
   switch (template) {
-    case "agenda_formation": return genAgendaFormation(o, f, typeof params?.stagiaireIdx === "number" ? targetStagiaire : undefined);
+    case "agenda_formation": return genAgendaFormation(o, f, typeof params?.stagiaireIdx === "number" ? targetStagiaire : undefined, {
+      stagiaires,
+      stagiaireIdx: typeof params?.stagiaireIdx === "number" ? si : undefined,
+    });
     case "bdc_nexus_doc":
     case "bdc_nexus_xlsx": {
       const cle = String(params?.cle || "");

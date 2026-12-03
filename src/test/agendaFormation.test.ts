@@ -5,6 +5,8 @@ import { mailsStagiaire } from "@/lib/mails/mailsAutomatiques";
 import { mailsModeles } from "@/lib/izilearn/mails";
 import { getFullCatalog } from "@/lib/documentGenerator";
 import { LIENS_MEET_FOURNIS, lienMeetMail } from "@/lib/mails/meetLinks";
+import { calendrierVAE } from "@/lib/vae/vaeProfil";
+import { buildBdcContext, seancesFor } from "@/lib/bdc/bdcModel";
 
 const o = { ...SAMPLE_ORGANISME, nom: "Centre Test Agenda", typesActions: ["actions-formation" as const] };
 const f = { ...SAMPLE_FORMATIONS[0], intitule: "Formation en ligne", modalites: "en ligne", dateDebut: "2026-11-30", dateFin: "2026-12-04", duree: "10 heures", horairesSession: { blocs: [{ label: "Matin", horaire: "10h00 – 12h00" }], heuresParJour: 2 } };
@@ -109,6 +111,49 @@ describe("Agenda IND 17", () => {
     expect(weeks.map(w => w.cursor)).toEqual(["2026-11-30", "2026-12-07"]);
     expect(weeks[0].events[0].title).toBe("Formation en ligne");
     expect(weeks[0].events[0].location).toBe("Centre Test Agenda");
+  });
+  it("reprend les séances VAE de deux heures au lieu de journées de sept heures", () => {
+    const organisme = { ...o, typesActions: ["vae" as const] };
+    const formation = { ...f, dateDebut: "2026-11-02", dateFin: "2026-11-27", duree: "6 heures" };
+    const events = agendaEvenements(organisme, formation, s);
+    expect(events.map(e => [e.date, e.start, e.end])).toEqual([
+      ["2026-11-02", "09:30", "11:30"],
+      ["2026-11-16", "09:30", "11:30"],
+      ["2026-11-27", "09:30", "11:30"],
+    ]);
+    expect(events.map(e => [e.date, e.start, e.end])).toEqual(calendrierVAE(s, formation).map(x => [
+      `${x.date.getFullYear()}-${String(x.date.getMonth() + 1).padStart(2, "0")}-${String(x.date.getDate()).padStart(2, "0")}`,
+      x.debut.replace("h", ":"), x.fin.replace("h", ":"),
+    ]));
+  });
+  it("reprend les dates et horaires variables du planning BC, sans journée de sept heures", () => {
+    const organisme = { ...o, typesActions: ["bilans-competences" as const] };
+    const formation = { ...f, dateDebut: "2026-11-02", dateFin: "2026-11-27", duree: "7 heures" };
+    const events = agendaEvenements(organisme, formation, s);
+    const ctx = buildBdcContext(organisme, formation, [s]);
+    const seances = seancesFor(ctx, ctx.beneficiaires[0]);
+    expect(events.map(e => [e.date, e.start, e.end])).toEqual(seances.map(x => [
+      `${x.date.getFullYear()}-${String(x.date.getMonth() + 1).padStart(2, "0")}-${String(x.date.getDate()).padStart(2, "0")}`,
+      x.heureDebut, x.heureFin,
+    ]));
+    expect(events).toHaveLength(4);
+    expect(events.reduce((sum, e) => sum + (+e.end.slice(0, 2) * 60 + +e.end.slice(3)) - (+e.start.slice(0, 2) * 60 + +e.start.slice(3)), 0)).toBe(420);
+    expect(events.every(e => (+e.end.slice(0, 2) * 60 + +e.end.slice(3)) - (+e.start.slice(0, 2) * 60 + +e.start.slice(3)) <= 180)).toBe(true);
+  });
+  it("conserve le planning BC exact de chaque bénéficiaire dans un dossier groupé", () => {
+    const organisme = { ...o, typesActions: ["bilans-competences" as const] };
+    const formation = { ...f, dateDebut: "2026-11-02", dateFin: "2026-11-27", duree: "7 heures" };
+    const autre = { ...s, prenom: "Nora", nom: "DELTA", email: "nora.delta@example.fr" };
+    const stagiaires = [s, autre];
+    const ctx = buildBdcContext(organisme, formation, stagiaires);
+    for (const [stagiaireIdx, stagiaire] of stagiaires.entries()) {
+      const events = agendaEvenements(organisme, formation, stagiaire, { stagiaires, stagiaireIdx });
+      const seances = seancesFor(ctx, ctx.beneficiaires[stagiaireIdx]);
+      expect(events.map(e => [e.date, e.start, e.end])).toEqual(seances.map(x => [
+        `${x.date.getFullYear()}-${String(x.date.getMonth() + 1).padStart(2, "0")}-${String(x.date.getDate()).padStart(2, "0")}`,
+        x.heureDebut, x.heureFin,
+      ]));
+    }
   });
   it("ne génère aucun événement sans dates ou durée", () => {
     expect(agendaEvenements(o, { ...f, dateDebut: "" }, s)).toEqual([]);

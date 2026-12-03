@@ -3,6 +3,8 @@ import { estJourFormation, estFormationHebdo } from "./joursFeries";
 import { formationIncludesSaturday, parseDuree } from "./sampleData";
 import { lienMeetMail } from "./mails/meetLinks";
 import { semainesEcole } from "./calendrierMissionsCFA";
+import { calendrierVAE } from "./vae/vaeProfil";
+import { buildBdcContext, seancesFor } from "./bdc/bdcModel";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -15,6 +17,12 @@ function date(v: string): Date | null {
   return Number.isNaN(d.getTime()) || iso(d) !== x ? null : d;
 }
 const formatDate = (v: string) => date(v)?.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) || "";
+const heureAgenda = (value: string): string | null => {
+  const m = value.trim().match(/^(\d{1,2})(?::|h)(\d{2})$/i);
+  if (!m) return null;
+  const minutes = +m[1] * 60 + +m[2];
+  return +m[2] < 60 && minutes < 1440 ? hhmm(minutes) : null;
+};
 
 /** Strictly online: mixed and in-person sessions never receive an agenda capture. */
 export function agendaEnLigne(f: Pick<FormationInfo, "modalites">): boolean {
@@ -43,12 +51,20 @@ export function lienAgendaMeet(o: OrganismeInfo, f: FormationInfo, s?: Stagiaire
   return lienMeetMail(o, f, s);
 }
 
-export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo): AgendaEvent[] {
+interface AgendaPlanning {
+  stagiaires?: StagiaireInfo[];
+  stagiaireIdx?: number;
+}
+
+export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo, planning: AgendaPlanning = {}): AgendaEvent[] {
   if (!agendaEnLigne(f)) return [];
   const debut = date(s?.dateDebutFormation || f.dateDebut || ""), fin = date(s?.dateFinFormation || f.dateFin || "");
   if (!debut || !fin || fin < debut) return [];
   const meet = lienAgendaMeet(o, f, s);
-  const enAlternance = f.typeAction === "apprentissage" || o.typesActions?.includes("apprentissage") || Boolean(f.rythmeAlternance?.trim());
+  const types = o.typesActions || [];
+  const estVAE = f.typeAction === "vae" || (!f.typeAction && (types.includes("vae") || /validation des acquis|\bVAE\b/i.test(f.intitule)));
+  const estBDC = f.typeAction === "bilans-competences" || (!f.typeAction && ((types.length === 1 && types[0] === "bilans-competences") || /bilan de comp[ée]tences/i.test(f.intitule)));
+  const enAlternance = f.typeAction === "apprentissage" || (!f.typeAction && types.includes("apprentissage")) || Boolean(f.rythmeAlternance?.trim());
   const semainesCfa = enAlternance ? new Set(semainesEcole(f, s).map(iso)) : null;
   const estSemaineCfa = (jour: Date) => {
     if (!semainesCfa) return true;
@@ -74,6 +90,24 @@ export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: Stagiai
       if (start.day < iso(debut) || start.day > iso(fin) || start.day !== end.day || !estSemaineCfa(date(start.day)!)) continue;
       const link = slot.lienVisio?.match(/https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0] || meet;
       add(start.day, start.time, end.time, link);
+    }
+    return result;
+  }
+  // VAE et bilan de compétences : reprendre les séances du dossier, jamais des journées de 7 h.
+  if (estVAE) {
+    for (const seance of calendrierVAE(s || ({} as StagiaireInfo), f)) {
+      const start = heureAgenda(seance.debut), end = heureAgenda(seance.fin), jour = iso(seance.date);
+      if (start && end && jour >= iso(debut) && jour <= iso(fin)) add(jour, start, end);
+    }
+    return result;
+  }
+  if (estBDC) {
+    const beneficiaires = planning.stagiaires?.length ? planning.stagiaires : s ? [s] : [];
+    const rang = s ? Math.max(0, planning.stagiaireIdx ?? beneficiaires.findIndex(x => x === s || (x.email && x.email === s.email) || (x.nom === s.nom && x.prenom === s.prenom))) : 0;
+    const ctx = buildBdcContext(o, f, beneficiaires);
+    for (const seance of seancesFor(ctx, ctx.beneficiaires[rang] || ctx.beneficiaires[0])) {
+      const start = heureAgenda(seance.heureDebut), end = heureAgenda(seance.heureFin), jour = iso(seance.date);
+      if (start && end && jour >= iso(debut) && jour <= iso(fin)) add(jour, start, end);
     }
     return result;
   }
@@ -104,8 +138,8 @@ export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: Stagiai
   return result;
 }
 
-export function agendaSemaines(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo): AgendaState[] {
-  const events = agendaEvenements(o, f, s);
+export function agendaSemaines(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo, planning: AgendaPlanning = {}): AgendaState[] {
+  const events = agendaEvenements(o, f, s, planning);
   const semaines = new Map<string, AgendaEvent[]>();
   for (const event of events) {
     const d = date(event.date);
@@ -128,8 +162,8 @@ export function entreesAgenda(formations: FormationInfo[], stagiaires: Stagiaire
   })) : [{ id: `c4i17_agenda_${fi}`, nom: "CT4 - IND 17 AGENDA DE FORMATION EN LIGNE", critere: 4, indicateur: 17, template: "agenda_formation", params: { fi } }]));
 }
 
-export function genAgendaFormation(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo): string {
-  const semaines = agendaSemaines(o, f, s);
+export function genAgendaFormation(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo, planning: AgendaPlanning = {}): string {
+  const semaines = agendaSemaines(o, f, s, planning);
   if (!agendaEnLigne(f)) return "";
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(o.nom)} — ${esc(f.intitule)}</title><style>body{margin:0}img{display:block;width:100%;height:auto}</style></head><body>${semaines.length ? semaines.map(state => `<div data-agenda-state="${esc(JSON.stringify(state))}">Préparation de la capture de l’agenda…</div>`).join("") : "<p>Aucun créneau ne peut être établi sans dates, durée et horaires valides.</p>"}</body></html>`;
 }
