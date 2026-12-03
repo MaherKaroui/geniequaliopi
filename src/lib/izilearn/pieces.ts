@@ -121,13 +121,19 @@ function piecesGenerateur(cx: Contexte, g: "vae" | "bdc"): Piece[] {
   })));
 }
 
+/** Évaluation des besoins IZILearn (EDOF) : financement CPF automatique, hors CFA (OPCO de l'apprentissage). */
+export function stagiairesCPF<T extends { financeur?: string }>(stagiaires: T[], typeAction?: string): T[] {
+  if (/cfa|apprentissage/i.test(typeAction || "")) return stagiaires;
+  return stagiaires.map((s) => ({ ...s, financeur: "CPF" }));
+}
+
 /** Actions de formation et CFA. */
 function piecesActionFormation(cx: Contexte): Piece[] {
   const { p, o, f, stagiaires } = cx;
   const g = gabarits(p.formation.typeAction);
   const out: Piece[] = [];
   const gen = (key: string, template: string, params: Record<string, unknown> = {}) => () =>
-    adaptHtmlToTypeAction(generateDocumentById(key, template, params, o, f, stagiaires), f.typeAction);
+    adaptHtmlToTypeAction(generateDocumentById(key, template, params, o, f, /besoins/.test(template) ? stagiairesCPF(stagiaires, f.typeAction) : stagiaires), f.typeAction);
   const nomF = slug(f.intitule).toUpperCase();
 
   // Pièces de session
