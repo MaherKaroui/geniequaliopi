@@ -2,6 +2,8 @@
 
 - Online-only IND 17 agendas share agendaFormation (dates, duration, LMS slots, existing mail Meet URL) and a local copy of the requested agenda site; agendaCapture rasterizes every preview branch (including individual/rapid) and PDF/Word exports. Rapid includes and auto-selects the agenda only for online training; no learner data goes to the external site and planned events never become attendance evidence.
 
+- Agenda HTML uses capture placeholders, never fallback tables; Meet access stays readable inside captures and clickable alongside them, with Google's room-creation URL when no meeting link exists, so absent rooms are not fabricated.
+
 - VTest and Product Builder needs-assessment drafts use a shared pathway-aware answer helper before generic branches; exact pathway titles select level/block content, certification-only inputs never infer a level, missing Product Builder qualifications are drafted as a plain Bac+2/niveau 5 diploma line with no validation wording, and declared qualifications and recorded LMS answers still override each drafted answer.
 
 - IZILearn preserves exact AcroForm contract values through its learner adapter and applies them last in the shared CERFA generator, excluding OPCO-reserved fields; this keeps contract data authoritative without changing other documents.

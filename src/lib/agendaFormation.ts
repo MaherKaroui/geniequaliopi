@@ -30,6 +30,14 @@ export interface AgendaState {
   events: AgendaEvent[];
 }
 
+/** Google creates the actual room in the organizer's account; this is not a meeting code. */
+export function agendaAccesMeet(state: AgendaState): { url: string; label: string }[] {
+  const links = [...new Set(state.events.map(e => e.meet).filter(Boolean))];
+  return links.length
+    ? links.map(url => ({ url, label: `Google Meet : ${url}` }))
+    : [{ url: "https://meet.google.com/new", label: "Créer une réunion Google Meet" }];
+}
+
 /** Reuse a supplied Meet URL or the exact URL in the existing mail scenario; never create another code. */
 export function lienAgendaMeet(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo): string {
   const supplied = `${f.lienVisio || ""} ${f.lieu || ""}`.match(/https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0];
@@ -125,5 +133,5 @@ export function genAgendaFormation(o: OrganismeInfo, f: FormationInfo, s?: Stagi
   if (!agendaEnLigne(f)) return "";
   return buildDocument({ org: o, title: "AGENDA DE FORMATION EN LIGNE", subtitle: `Indicateur 17 — ${f.intitule}${s ? ` — ${s.prenom} ${s.nom}` : ""}`, sections: [
     { heading: "Période de formation", content: `<p>Du ${esc(formatDate(s?.dateDebutFormation || f.dateDebut))} au ${esc(formatDate(s?.dateFinFormation || f.dateFin))} — ${esc(f.duree)}.</p><p>Agenda prévisionnel établi depuis les données du dossier ; il ne constitue pas un relevé de présence ni une preuve de réunion réalisée.</p>` },
-  ], extraHtml: semaines.length ? semaines.map(state => `<div style="page-break-inside:avoid;margin:16px 0"><p><strong>Semaine du ${esc(formatDate(state.cursor))}</strong></p><div data-agenda-state="${esc(JSON.stringify(state))}"><table><thead><tr><th>Date</th><th>Formation / organisme</th><th>Horaires</th><th>Google Meet</th></tr></thead><tbody>${state.events.map(e => `<tr><td>${esc(formatDate(e.date))}</td><td>${esc(e.title)}<br>${esc(e.location)}</td><td>${e.start} – ${e.end}</td><td>${esc(e.meet)}</td></tr>`).join("")}</tbody></table></div></div>`).join("") : "<p>Aucun créneau ne peut être établi sans dates, durée et horaires valides.</p>" });
+  ], extraHtml: semaines.length ? semaines.map(state => `<div style="page-break-inside:avoid;margin:16px 0"><p><strong>Semaine du ${esc(formatDate(state.cursor))}</strong></p><div data-agenda-state="${esc(JSON.stringify(state))}"><p>Préparation de la capture de l’agenda…</p></div>${agendaAccesMeet(state).map(link => `<p><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)}</a></p>`).join("")}</div>`).join("") : "<p>Aucun créneau ne peut être établi sans dates, durée et horaires valides.</p>" });
 }

@@ -1,5 +1,14 @@
 import { domToBlob } from "modern-screenshot";
 import type { AgendaState } from "./agendaFormation";
+import { agendaAccesMeet } from "./agendaFormation";
+
+function dimensionsAgenda(state: AgendaState) {
+  const minutes = (v: string) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
+  const min = Math.max(0, Math.floor(Math.min(...state.events.map(e => minutes(e.start))) / 60) - 1);
+  const max = Math.min(24, Math.ceil(Math.max(...state.events.map(e => minutes(e.end))) / 60) + 1);
+  const footer = 40 + agendaAccesMeet(state).length * 28;
+  return { min, footer, height: Math.max(700, (max - min) * 48 + 240) + footer };
+}
 
 /** Render the requested site's local copy; learner data never leaves the app. */
 async function captureAgenda(state: AgendaState): Promise<string> {
@@ -20,11 +29,18 @@ async function captureAgenda(state: AgendaState): Promise<string> {
     w.__prefill(state);
     doc.getElementById("bar")?.remove();
     // Show every planned hour, including evening classes, without clipping.
-    const minutes = (v: string) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
-    const min = Math.max(0, Math.floor(Math.min(...state.events.map(e => minutes(e.start))) / 60) - 1);
-    const max = Math.min(24, Math.ceil(Math.max(...state.events.map(e => minutes(e.end))) / 60) + 1);
-    const hauteur = Math.max(700, (max - min) * 48 + 240);
+    const { min, footer, height: hauteur } = dimensionsAgenda(state);
     iframe.style.height = `${hauteur}px`;
+    const page = doc.getElementById("page");
+    if (page) page.style.height = `${hauteur - footer}px`;
+    const access = doc.createElement("div");
+    access.style.cssText = `height:${footer}px;padding:16px 24px;background:var(--card);color:var(--txt);font-size:18px;line-height:28px`;
+    for (const link of agendaAccesMeet(state)) {
+      const line = doc.createElement("div");
+      line.textContent = link.label;
+      access.appendChild(line);
+    }
+    doc.body.appendChild(access);
     const scroll = doc.querySelector(".wk-scroll") as HTMLElement | null;
     const grid = doc.querySelector(".wk-body") as HTMLElement | null;
     // foreignObject rasterization does not preserve native scroll offsets.
@@ -54,10 +70,7 @@ export async function preparerCapturesAgenda(html: string): Promise<string> {
     img.src = await captureAgenda(state);
     img.alt = `Agenda prévisionnel — ${state.calendars[0]?.name || "Formation"} — ${state.cursor}`;
     img.width = 700;
-    const minutes = (v: string) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
-    const min = Math.max(0, Math.floor(Math.min(...state.events.map(e => minutes(e.start))) / 60) - 1);
-    const max = Math.min(24, Math.ceil(Math.max(...state.events.map(e => minutes(e.end))) / 60) + 1);
-    img.height = Math.round(700 * Math.max(700, (max - min) * 48 + 240) / 1600);
+    img.height = Math.round(700 * dimensionsAgenda(state).height / 1600);
     img.style.cssText = "width:100%;height:auto;display:block;page-break-inside:avoid";
     node.replaceWith(img);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agendaEnLigne, agendaEvenements, agendaSemaines, entreesAgenda, lienAgendaMeet } from "@/lib/agendaFormation";
+import { agendaAccesMeet, agendaEnLigne, agendaEvenements, agendaSemaines, entreesAgenda, lienAgendaMeet } from "@/lib/agendaFormation";
 import { SAMPLE_FORMATIONS, SAMPLE_ORGANISME, SAMPLE_STAGIAIRES } from "@/lib/sampleData";
 import { mailsStagiaire } from "@/lib/mails/mailsAutomatiques";
 import { mailsModeles } from "@/lib/izilearn/mails";
@@ -10,6 +10,15 @@ const f = { ...SAMPLE_FORMATIONS[0], intitule: "Formation en ligne", modalites: 
 const s = { ...SAMPLE_STAGIAIRES[0], dateDebutFormation: "", dateFinFormation: "" };
 
 describe("Agenda IND 17", () => {
+  it("ouvre la création Google sans inventer de code si aucun lien Meet n’est fourni", () => {
+    const [state] = agendaSemaines(o, { ...f, lienVisio: "", lieu: "", creneauxAgenda: [] }, s);
+    expect(state.events.every(e => e.meet === "")).toBe(true);
+    expect(agendaAccesMeet(state).map(link => link.url)).toEqual(["https://meet.google.com/new"]);
+  });
+  it("conserve chaque lien Meet existant sans proposer une autre réunion", () => {
+    const [state] = agendaSemaines(o, { ...f, lienVisio: "https://meet.google.com/abc-defg-hij", creneauxAgenda: [] }, s);
+    expect(agendaAccesMeet(state).map(link => link.url)).toEqual(["https://meet.google.com/abc-defg-hij"]);
+  });
   it("est proposé uniquement en ligne, jamais en présentiel ou mixte", () => {
     for (const modalites of ["en ligne", "Distanciel", "FOAD", "e-learning", "Visioconférence"]) expect(agendaEnLigne({ modalites })).toBe(true);
     for (const modalites of ["Présentiel", "Mixte", "hybride", "distanciel et présentiel", ""]) expect(entreesAgenda([{ ...f, modalites }], [s])).toEqual([]);

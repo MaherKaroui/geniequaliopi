@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Remplacer le tableau agenda IND 17 par une capture uniquement, conserver les liens Meet lisibles/cliquables et proposer la création Google si absent ; 14 tests réussis, deux aperçus IZILearn vérifiés avec données de contrôle, PDF avec capture téléchargé, aucune erreur. La création de la réunion se termine dans le compte Google de l’organisateur ; dossier Charlotte réel non disponible, non publié.
+
 - [x] Corriger l’aperçu individuel de l’agenda Qualiopi et ajouter sa capture automatique à la génération rapide : 16 tests réussis, captures visibles dans les deux aperçus avec session connectée et dossier de contrôle rempli, aucune erreur ; non publié.
 
 - [x] Ajouter une capture d’agenda IND 17 uniquement en ligne : dates individuelles, durée et créneaux LMS prioritaires, nom de formation/OF, lien Meet existant ; copie locale du site demandé, aperçus et exports PDF/Word/ZIP partagés. Aperçu IZILearn et PDF une page/Word avec image vérifiés sur session de contrôle ; session réelle non disponible, non publié.

@@ -655,7 +655,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
     setEditing(!editing);
   };
 
-  const handleStagiaireChange = (val: string) => {
+  const handleStagiaireChange = async (val: string) => {
     if (val === "all") {
       setSelectedStagiaire(-1);
     } else {
@@ -667,12 +667,12 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
       if (doc && PER_STAGIAIRE_TEMPLATES.has(doc.template)) {
         if (val === "all") {
           const allContent = allStagiaires.map((_, index) => `<div style="page-break-after:always">${generateContent(doc, index)}</div>`).join("<hr style='border:2px solid #1e3a7b;margin:30px 0'>");
-          setPreviewContent(allContent);
+          setPreviewContent(await preparerCapturesAgenda(allContent));
           setPreviewTitle(`${doc.nom} – Tous les stagiaires (${allStagiaires.length})`);
         } else {
           const index = parseInt(val, 10);
           const content = generateContent(doc, index);
-          setPreviewContent(content);
+          setPreviewContent(await preparerCapturesAgenda(content));
           setPreviewTitle(docTitle(doc.nom, allStagiaires[index]));
         }
         setEditing(false);
