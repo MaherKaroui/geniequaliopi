@@ -45,6 +45,8 @@ import RapideDocumentEditor from "@/components/RapideDocumentEditor";
 import { rapideDocumentEditKey, resolveRapideDocument } from "@/lib/rapideDocumentEdits";
 import { ceder } from "@/lib/arrierePlan";
 import { versionReferentiel } from "@/lib/typeAudit";
+import { agendaEnLigne } from "@/lib/agendaFormation";
+import { preparerCapturesAgenda } from "@/lib/agendaCapture";
 
 /* ------------------------------------------------------------------ */
 /* Constantes                                                          */
@@ -86,6 +88,7 @@ interface PackDoc {
 }
 
 const PACK_DOCS: PackDoc[] = [
+  { key: "agenda", label: "CT4 - IND 17 — Capture de l’agenda en ligne", folder: "Critere_4/Indicateur_17", template: "agenda_formation", perStagiaire: true, params: { fi: 0 } },
   { key: "programme", label: "Programme de formation", folder: "01_PROGRAMME", template: "programme_formation", perStagiaire: false, params: { fi: 0 } },
   { key: "contrat", label: "Contrat de formation professionnelle", folder: "02_CONTRAT", template: "contrat_formation_pro_stagiaire", perStagiaire: true },
   { key: "convention", label: "Convention de formation tripartite", folder: "03_CONVENTION", template: "convention_formation_tripartite", perStagiaire: true, perClient: "entreprise" },
@@ -103,7 +106,8 @@ const PACK_DOCS: PackDoc[] = [
 ];
 
 /** Pièces du pack applicables à l'organisme : la procédure IND 12 n'existe qu'en V10. */
-const packDocsPour = (o: OrganismeInfo) => PACK_DOCS.filter((d) => d.key !== "violences" || versionReferentiel(o) === "V10");
+export const packDocsPour = (o: OrganismeInfo, f: FormationInfo) => PACK_DOCS.filter((d) =>
+  (d.key !== "violences" || versionReferentiel(o) === "V10") && (d.key !== "agenda" || agendaEnLigne(f)));
 
 /** Élément du plan de génération : un document, éventuellement pour un stagiaire ou un client. */
 type PlannedDoc = {
@@ -405,6 +409,7 @@ const GenerationRapide = () => {
       ...prev,
       emargement: mixte ? true : !distanciel,
       connexion: mixte ? true : distanciel,
+      agenda: agendaEnLigne(formation),
     }));
   }, [formation.modalites]);
 
@@ -591,8 +596,8 @@ const GenerationRapide = () => {
   const conventionPossible = (s: StagiaireInfo) => Boolean(s.entreprise?.trim());
 
   const planned: PlannedDoc[] = useMemo(
-    () => packDocsPour(organisme).filter((doc) => selected[doc.key]).flatMap((doc) => planDoc(doc, stagiaires)),
-    [selected, stagiaires, organisme],
+    () => packDocsPour(organisme, formation).filter((doc) => selected[doc.key]).flatMap((doc) => planDoc(doc, stagiaires)),
+    [selected, stagiaires, organisme, formation],
   );
 
   const estimationSec = useMemo(
@@ -673,7 +678,7 @@ const GenerationRapide = () => {
           const blob = await htmlToPdfBlob(content, PDF_QUALITIES[pdfQuality].options);
           setPreviewBlobUrl(URL.createObjectURL(blob));
         } else {
-          setPreviewHtml(content);
+          setPreviewHtml(await preparerCapturesAgenda(content));
         }
       }
     } catch (e: any) {
@@ -1197,7 +1202,7 @@ const GenerationRapide = () => {
         {/* DOCUMENTS DU PACK */}
         <Section step="4" icon={<FileText className="w-5 h-5" />} title="Documents du pack" subtitle={`${planned.length} document(s) · estimation ≈ ${estimationSec < 60 ? `${estimationSec} s` : `${Math.round(estimationSec / 60)} min`}`} done={erreurs.length === 0}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-            {packDocsPour(organisme).map((doc, docIdx) => {
+            {packDocsPour(organisme, formation).map((doc, docIdx) => {
               const conventionGrisee = doc.key === "convention" && stagiairesValides.length > 0 && stagiairesValides.every((s) => !conventionPossible(s));
               const contratGrisee = doc.key === "contrat" && stagiairesValides.length > 0 && stagiairesValides.every((s) => conventionPossible(s));
               const grisee = conventionGrisee || contratGrisee;

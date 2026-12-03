@@ -467,14 +467,14 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
     if (hasOwnStagiaire) {
       const editKey = `${doc.id}_sall`;
       const content = editedContents.has(editKey)
-        ? editedContents.get(editKey)!
+        ? editedContents.get(editKey) || ""
         : generateDocumentById(doc.id, doc.template, doc.params, organisme, formation, allStagiaires);
-      const currentStagiaire = allStagiaires[doc.params!.stagiaireIdx as number] || null;
-      setPreviewContent(content);
+      const currentStagiaire = allStagiaires[doc.params?.stagiaireIdx as number] || null;
+      setPreviewContent(await preparerCapturesAgenda(content));
       setPreviewTitle(docTitle(doc.nom, currentStagiaire));
     } else if (isPerStagiaire && selectedStagiaire === -1) {
       const allContent = allStagiaires.map((_, index) => generateContent(doc, index)).join("<hr style='border:2px solid #1e3a7b;margin:30px 0'>");
-      setPreviewContent(allContent);
+      setPreviewContent(await preparerCapturesAgenda(allContent));
       setPreviewTitle(`${doc.nom} – Tous les stagiaires (${allStagiaires.length})`);
     } else {
       const content = generateContent(doc, isPerStagiaire ? selectedStagiaire : undefined);

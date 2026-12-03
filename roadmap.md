@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Corriger l’aperçu individuel de l’agenda Qualiopi et ajouter sa capture automatique à la génération rapide : 16 tests réussis, captures visibles dans les deux aperçus avec session connectée et dossier de contrôle rempli, aucune erreur ; non publié.
+
 - [x] Ajouter une capture d’agenda IND 17 uniquement en ligne : dates individuelles, durée et créneaux LMS prioritaires, nom de formation/OF, lien Meet existant ; copie locale du site demandé, aperçus et exports PDF/Word/ZIP partagés. Aperçu IZILearn et PDF une page/Word avec image vérifiés sur session de contrôle ; session réelle non disponible, non publié.
 
 - [x] Corriger le générateur de CV : cause « non-2xx » sans compte identifiée, consigne et bouton de connexion ajoutés, erreurs serveur rendues explicites ; cinq designs (Nordique, Atelier, Impact, Botanique, Compact). Génération IA 200 vérifiée avec compte, parcours sans compte sans appel IA, aperçus, Word et cinq PDF d’une page contrôlés ; 4 tests réussis, build OK.
