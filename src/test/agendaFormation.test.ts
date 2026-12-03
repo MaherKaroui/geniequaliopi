@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { agendaEnLigne, agendaEvenements, agendaSemaines, entreesAgenda, lienAgendaMeet } from "@/lib/agendaFormation";
+import { SAMPLE_FORMATIONS, SAMPLE_ORGANISME, SAMPLE_STAGIAIRES } from "@/lib/sampleData";
+import { mailsStagiaire } from "@/lib/mails/mailsAutomatiques";
+import { mailsModeles } from "@/lib/izilearn/mails";
+import { getFullCatalog } from "@/lib/documentGenerator";
+
+const o = { ...SAMPLE_ORGANISME, nom: "Centre Test Agenda", typesActions: ["actions-formation" as const] };
+const f = { ...SAMPLE_FORMATIONS[0], intitule: "Formation en ligne", modalites: "en ligne", dateDebut: "2026-11-30", dateFin: "2026-12-04", duree: "10 heures", horairesSession: { blocs: [{ label: "Matin", horaire: "10h00 – 12h00" }], heuresParJour: 2 } };
+const s = { ...SAMPLE_STAGIAIRES[0], dateDebutFormation: "", dateFinFormation: "" };
+
+describe("Agenda IND 17", () => {
+  it("est proposé uniquement en ligne, jamais en présentiel ou mixte", () => {
+    for (const modalites of ["en ligne", "Distanciel", "FOAD", "e-learning", "Visioconférence"]) expect(agendaEnLigne({ modalites })).toBe(true);
+    for (const modalites of ["Présentiel", "Mixte", "hybride", "distanciel et présentiel", ""]) expect(entreesAgenda([{ ...f, modalites }], [s])).toEqual([]);
+  });
+  it("est classé dans le critère 4 indicateur 17", () => {
+    const [entry] = entreesAgenda([f], [s]);
+    expect([entry.critere, entry.indicateur, entry.template]).toEqual([4, 17, "agenda_formation"]);
+    expect(getFullCatalog(o, f, [s]).some(e => e.template === "agenda_formation")).toBe(true);
+  });
+  it("respecte les dates, les horaires et les 10 heures saisies", () => {
+    const events = agendaEvenements(o, f, s);
+    expect(events.map(e => [e.date, e.start, e.end])).toEqual(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map(d => [d, "10:00", "12:00"]));
+  });
+  it("limite le dernier créneau à la durée restante", () => {
+    const events = agendaEvenements(o, { ...f, duree: "3 heures" }, s);
+    expect(events.map(e => [e.start, e.end])).toEqual([["10:00", "12:00"], ["10:00", "11:00"]]);
+  });
+  it("privilégie les dates individuelles", () => {
+    expect(agendaEvenements(o, f, { ...s, dateDebutFormation: "2026-12-02", dateFinFormation: "2026-12-03" }).map(e => e.date)).toEqual(["2026-12-02", "2026-12-03"]);
+  });
+  it("reprend exactement le lien déjà utilisé dans le mail Meet", () => {
+    const formation = { ...f, modalites: "en ligne" };
+    const mail = mailsStagiaire(o, formation, s, "actions-formation", new Date(2100, 0, 1)).find(m => m.key === "af_connexion");
+    const link = mail?.messages[0].body.match(/https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/)?.[0];
+    expect(link).toBeTruthy();
+    expect(lienAgendaMeet(o, formation, s)).toBe(link);
+  });
+  it("reprend le lien réel LMS dans l’agenda et le mail sans inventer de lien absent", () => {
+    const formation = { ...f, modalites: "distanciel", lienVisio: "https://meet.google.com/abc-defg-hij", creneauxAgenda: [] };
+    expect(agendaEvenements(o, formation, s).map(e => e.meet)).toEqual(Array(5).fill("https://meet.google.com/abc-defg-hij"));
+    expect(mailsModeles(o, formation, s).find(m => m.key === "af_connexion")?.corpsHtml).toContain(formation.lienVisio);
+    expect(lienAgendaMeet(o, { ...formation, lienVisio: "", lieu: "" }, s)).toBe("");
+  });
+  it("conserve les créneaux explicites, même irréguliers ou le samedi", () => {
+    const formation = { ...f, dateFin: "2026-12-07", creneauxAgenda: [{ debut: "2026-12-01T17:00:00Z", fin: "2026-12-01T19:30:00Z" }, { debut: "2026-12-05T08:00:00Z", fin: "2026-12-05T10:00:00Z" }] };
+    expect(agendaEvenements(o, formation, s).map(e => [e.date, e.start, e.end])).toEqual([["2026-12-01", "18:00", "20:30"], ["2026-12-05", "09:00", "11:00"]]);
+  });
+  it("affiche le nom de formation et de l’OF et couvre chaque semaine active", () => {
+    const weeks = agendaSemaines(o, { ...f, dateFin: "2026-12-07", duree: "12 heures" }, s);
+    expect(weeks.map(w => w.cursor)).toEqual(["2026-11-30", "2026-12-07"]);
+    expect(weeks[0].labels.brand).toBe("Centre Test Agenda");
+    expect(weeks[0].events[0].title).toBe("Formation en ligne");
+    expect(weeks[0].events[0].location).toBe("Centre Test Agenda");
+  });
+  it("ne génère aucun événement sans dates ou durée", () => {
+    expect(agendaEvenements(o, { ...f, dateDebut: "" }, s)).toEqual([]);
+    expect(agendaEvenements(o, { ...f, duree: "" }, s)).toEqual([]);
+  });
+});

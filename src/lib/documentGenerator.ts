@@ -1,4 +1,5 @@
 import { presetBlankDocument, presetExerciceQcm } from "./formationPresets/blankDocuments";
+import { genAgendaFormation } from "./agendaFormation";
 import { isRegisteredFormationPreset } from "./formationPresets/registry";
 import { getOrientaEvalBesoins } from "./orientaBesoins";
 import { attendanceDayTable, connectionDayTable, connectionIntro, connectionSummary } from "./attendancePresentation";
@@ -442,6 +443,7 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
   }
 
   switch (template) {
+    case "agenda_formation": return genAgendaFormation(o, f, typeof params?.stagiaireIdx === "number" ? targetStagiaire : undefined);
     case "bdc_nexus_doc":
     case "bdc_nexus_xlsx": {
       const cle = String(params?.cle || "");

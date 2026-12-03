@@ -230,6 +230,9 @@ export interface FormationInfo {
   dureeSaisiePrioritaire?: boolean;
   /** Horaires réels de la session (IZILearn) : remplacent le 09h00–12h30 / 13h30–17h00 par défaut. */
   horairesSession?: HorairesSession;
+  /** Lien de classe virtuelle renseigné et créneaux planifiés du LMS. */
+  lienVisio?: string;
+  creneauxAgenda?: { debut: string; fin: string; lienVisio?: string }[];
   modalites: string;
   tarif: string;
   programme: string;

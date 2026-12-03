@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Ajouter une capture d’agenda IND 17 uniquement en ligne : dates individuelles, durée et créneaux LMS prioritaires, nom de formation/OF, lien Meet existant ; copie locale du site demandé, aperçus et exports PDF/Word/ZIP partagés. Aperçu IZILearn et PDF une page/Word avec image vérifiés sur session de contrôle ; session réelle non disponible, non publié.
+
 - [x] Corriger le générateur de CV : cause « non-2xx » sans compte identifiée, consigne et bouton de connexion ajoutés, erreurs serveur rendues explicites ; cinq designs (Nordique, Atelier, Impact, Botanique, Compact). Génération IA 200 vérifiée avec compte, parcours sans compte sans appel IA, aperçus, Word et cinq PDF d’une page contrôlés ; 4 tests réussis, build OK.
 
 - [x] Adapter le diplôme proposé dans les besoins Product Builder No-Code aux prérequis Bac+2/niveau 5 : cinq diplômes affichés sans mention de validation, diplômes déclarés et réponses enregistrées prioritaires.

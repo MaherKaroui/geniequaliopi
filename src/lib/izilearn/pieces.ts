@@ -17,14 +17,16 @@ import { genCerfaApprentissagePdf } from "@/lib/cerfaApprentissage";
 import { appliquerRevision, developperLivret } from "./presentation";
 import { definirPlateforme, marque } from "./plateforme";
 import { documentsGenerateur, generateurDedie } from "./generateurs";
+import { agendaEnLigne } from "@/lib/agendaFormation";
 
 export type CategorieKey =
   | "programme" | "besoins" | "positionnement" | "convocation" | "convention" | "cgv" | "ri"
-  | "cerfa" | "livret" | "support" | "exercices" | "examen_final" | "emargement" | "connexion" | "bilan_chaud" | "bilan_froid" | "certificat" | "mails" | "vae" | "bdc";
+  | "cerfa" | "livret" | "support" | "exercices" | "examen_final" | "emargement" | "connexion" | "bilan_chaud" | "bilan_froid" | "certificat" | "mails" | "vae" | "bdc" | "agenda";
 
 export interface Categorie { key: CategorieKey; label: string; dossier: string; aide: string }
 
 export const CATEGORIES: Categorie[] = [
+  { key: "agenda", label: "IND 17 — Agenda en ligne", dossier: "Critere_4/Indicateur_17", aide: "Planning prévisionnel de la formation en ligne." },
   { key: "programme", label: "Programme", dossier: "01_Programme", aide: "Programme de formation (indicateur 1)." },
   { key: "besoins", label: "Évaluation des besoins", dossier: "02_Evaluation_des_besoins", aide: "Évaluation personnalisée ; réponses IZILearn conservées lorsqu'elles existent." },
   { key: "positionnement", label: "Test de positionnement (début)", dossier: "03_Test_de_positionnement", aide: "Test rempli par Génie Qualiopi, comme dans le dossier Qualiopi." },
@@ -143,6 +145,7 @@ function piecesActionFormation(cx: Contexte): Piece[] {
     const c: T.Ctx = { p, o, f, s, a };
     const par = (categorie: CategorieKey, titre: string, fichier: string, source: Source, rendre: () => string, extra: { id?: string; mail?: MailModele } = {}) =>
       out.push({ id: `${categorie}_${i}${extra.id ? `_${extra.id}` : ""}`, categorie, titre: `${titre} — ${nom}`, apprenantIdx: i, source, fichier: `${fichier}_${suffixe}`, rendre, mail: extra.mail });
+    if (agendaEnLigne(f)) par("agenda", "CT4 - IND 17 AGENDA DE FORMATION EN LIGNE", "CT4_IND17_AGENDA", "document", gen(`agenda_${i}`, "agenda_formation", { stagiaireIdx: i }));
 
     // Toujours le document Qualiopi complet ; les réponses réellement enregistrées
     // dans IZILearn remplacent les réponses générées question par question.

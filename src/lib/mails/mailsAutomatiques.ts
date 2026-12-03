@@ -192,7 +192,8 @@ function scenarioAF(c: Ctx): MailAuto[] {
     const lettres = "abcdefghijkmnopqrstuvwxyz";
     const sd = seed(`${k}|meet`);
     const seg = (n: number, off: number) => Array.from({ length: n }, (_, i) => lettres[(sd + off * 7 + i * 13) % lettres.length]).join("");
-    const meet = `https://meet.google.com/${seg(3, 1)}-${seg(4, 2)}-${seg(3, 3)}`;
+    const meet = `${f.lienVisio || ""} ${f.lieu || ""}`.match(/https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0]
+      || `https://meet.google.com/${seg(3, 1)}-${seg(4, 2)}-${seg(3, 3)}`;
     out.push(mail("af_connexion", "Lien de connexion et assistance technique", v(c, "sl", [`Vos accès à la classe virtuelle – ${f.intitule}`, `Connexion à votre formation de demain`]), [
       deOF(c, aHeure(jo(c.debut, -1), k + "l1"), v(c, "bl", [
         `<p>${c.appel},</p><p>Voici les informations de connexion pour demain : la classe virtuelle ouvre 15 minutes avant le début de la séance.</p><p>Lien Google Meet : <a href="${meet}">${meet}</a></p><p>En cas de difficulté technique, répondez à ce message. Pensez à tester votre micro et votre caméra.</p>`,
@@ -359,7 +360,7 @@ export function mailsStagiaire(o: OrganismeInfo, f: FormationInfo, s: StagiaireI
     appel: s.civilite === "Mme" ? `Bonjour Madame ${s.nom}` : s.civilite === "M." ? `Bonjour Monsieur ${s.nom}` : `Bonjour ${nom}`,
     ofMail: (o.email || "").trim(), ofNom: (o.nom || "").trim(),
     signataire: (o.responsablePedagogique || o.dirigeant || "").trim(),
-    distanciel: /distanciel|distance|visio|meet|zoom/i.test(`${f.modalites} ${f.lieu}`),
+    distanciel: /distanciel|distance|en ligne|e-?learning|foad|visio|classe virtuelle|meet|zoom|teams|webex/i.test(`${f.modalites} ${f.lieu}`),
   };
   const liste = type === "apprentissage" ? scenarioCFA(c) : type === "vae" ? scenarioVAE(c) : type === "bilans-competences" ? scenarioBC(c) : scenarioAF(c);
   return liste

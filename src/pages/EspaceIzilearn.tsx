@@ -32,6 +32,7 @@ import { CATEGORIES, contexte, dossierApprenant, planPieces, type CategorieKey, 
 import { corpsTexte, lienMailto } from "@/lib/izilearn/mails";
 import type { IzFichierRetour } from "@/lib/izilearn/types";
 import IzilearnMailPreview from "@/components/IzilearnMailPreview";
+import AgendaDocumentPreview from "@/components/AgendaDocumentPreview";
 import { captureMail } from "@/lib/mails/captureMail";
 import { clientMailOrganisme } from "@/lib/mails/mailsAutomatiques";
 import { mailPourCapture } from "@/lib/izilearn/mailCapture";
@@ -444,7 +445,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
           <DialogHeader className="px-5 py-3 border-b">
             <DialogTitle className="text-base pr-8 truncate">{apercu?.titre}</DialogTitle>
           </DialogHeader>
-          {apercu && (apercu.mail ? <IzilearnMailPreview mail={apercu.mail} organisme={cx.o} /> : apercu.pdf ? <CerfaApercu piece={apercu} cx={cx} /> : <iframe title="Aperçu" className="flex-1 w-full bg-background" srcDoc={rendre(apercu)} />)}
+          {apercu && (apercu.mail ? <IzilearnMailPreview mail={apercu.mail} organisme={cx.o} /> : apercu.pdf ? <CerfaApercu piece={apercu} cx={cx} /> : apercu.categorie === "agenda" ? <AgendaDocumentPreview html={rendre(apercu)} /> : <iframe title="Aperçu" className="flex-1 w-full bg-background" srcDoc={rendre(apercu)} />)}
           {apercu && (
             <div className="px-5 py-3 border-t flex flex-wrap gap-2 justify-end">
               <Button size="sm" disabled={!!travail} onClick={() => unique(apercu)}><FileDown className="w-4 h-4 mr-1" />{apercu.mail ? "Télécharger la capture" : `Télécharger en ${format === "pdf" ? "PDF" : "Word"}`}</Button>

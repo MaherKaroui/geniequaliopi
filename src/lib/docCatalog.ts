@@ -53,6 +53,7 @@ import { critereForIndicateur } from "./bdc/bdcNTConseilsZip";
 import { dateMailMission } from "./mailsMissionsCFA";
 import { MISSIONS_QCM } from "./templatesCFA14Missions";
 import { dateMailDiffusionMission } from "./mailsDiffusionMissionsCFA";
+import { entreesAgenda } from "./agendaFormation";
 
 
 export type ActionType = 'actions-formation' | 'bilans-competences' | 'vae' | 'apprentissage';
@@ -80,6 +81,7 @@ export function buildFullCatalog(
   const isCFA = typesActions?.includes('apprentissage');
   const isBDC = typesActions?.includes('bilans-competences');
   const isVAE = typesActions?.includes('vae');
+  d.push(...entreesAgenda(formations, stagiaires));
 
   // Détecte si au moins un formateur (assigné aux stagiaires ou à la formation) est différent du dirigeant.
   const normalizeName = (s: string) => (s || "").trim().toLowerCase().replace(/\s+/g, " ");

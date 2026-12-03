@@ -11,6 +11,8 @@
  * width/height explicites. Sans ça, les tampons et signatures (data URI)
  * disparaissent du .docx (donc du Drive). On les ajoute à partir du style.
  */
+import { preparerCapturesAgenda } from "./agendaCapture";
+
 function normalizeImagesForDocx(html: string): string {
   return html.replace(/<img\b[^>]*>/gi, (tag) => {
     if (/\swidth\s*=/.test(tag) && /\sheight\s*=/.test(tag)) return tag;
@@ -79,6 +81,11 @@ function htmlToDocBlobFallback(htmlContent: string): Blob {
  * Convert HTML to Word blob - tries .docx first, falls back to .doc
  */
 export async function htmlToWordBlob(htmlContent: string): Promise<Blob> {
+  const agenda = htmlContent.includes("data-agenda-state=");
+  htmlContent = await preparerCapturesAgenda(htmlContent);
+  // The browser DOCX converter drops large raster images; Word's HTML format
+  // retains the exact agenda PNG, including its explicit dimensions.
+  if (agenda) return htmlToDocBlobFallback(htmlContent);
   try {
     return await htmlToDocxBlob(htmlContent);
   } catch (err) {

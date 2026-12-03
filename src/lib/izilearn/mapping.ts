@@ -103,6 +103,8 @@ export function versFormation(p: IzPayload): FormationInfo {
     duree: h ? `${nb(h)} heures${plan.jours ? ` (${plan.jours} jour${plan.jours > 1 ? "s" : ""})` : ""}` : "",
     dureeSaisiePrioritaire: true,
     horairesSession: plan.horaires,
+    creneauxAgenda: (p.creneaux || []).map(slot => ({ debut: slot.debut, fin: slot.fin, lienVisio: pick(slot, "lienVisio", "meetUrl", "meetLink", "lienMeet", "meetingUrl") || undefined })),
+    lienVisio: pick(s, "lienVisio", "meetUrl", "meetLink", "lienMeet", "meetingUrl", "urlVisio") || undefined,
     modalites: MODALITE[s.modalite] || t(s.modalite),
     tarif: t(s.tarif) || t(f.tarif),
     programme: programmeTexte(p),

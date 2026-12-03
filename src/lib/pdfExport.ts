@@ -6,6 +6,7 @@
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { ceder } from "@/lib/arrierePlan";
+import { preparerCapturesAgenda } from "./agendaCapture";
 
 const A4_WIDTH_PX = 794; // 210mm @ 96dpi
 const A4_HEIGHT_PX = 1123; // 297mm @ 96dpi
@@ -358,6 +359,7 @@ function getTableBodyRows(table: HTMLElement): HTMLTableRowElement[] {
 }
 
 export async function htmlToPdfBlob(htmlContent: string, options: PdfExportOptions = getActivePdfOptions()): Promise<Blob> {
+  htmlContent = await preparerCapturesAgenda(htmlContent);
   const {
     scale = 2,
     imageQuality = 0.95,

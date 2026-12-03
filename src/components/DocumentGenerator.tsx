@@ -15,6 +15,7 @@ import { typeAuditEffectif, versionReferentiel, LIBELLES_AUDIT, LIBELLES_REFEREN
 import { clientMailOrganisme, nomFichierCapture } from "@/lib/mails/mailsAutomatiques";
 import { isCaptureMailTemplate, resolveCatalogMail } from "@/lib/mails/catalogMail";
 import { captureMail } from "@/lib/mails/captureMail";
+import { preparerCapturesAgenda } from "@/lib/agendaCapture";
 import { preloadFranceCompetences } from "@/lib/franceCompetences";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -478,7 +479,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
     } else {
       const content = generateContent(doc, isPerStagiaire ? selectedStagiaire : undefined);
       const currentStagiaire = getDocStagiaire(doc, isPerStagiaire ? selectedStagiaire : undefined);
-      setPreviewContent(content);
+      setPreviewContent(await preparerCapturesAgenda(content));
       setPreviewTitle(docTitle(doc.nom, currentStagiaire));
     }
     setCurrentDocId(doc.id);

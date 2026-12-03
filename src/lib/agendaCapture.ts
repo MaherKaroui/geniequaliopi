@@ -1,0 +1,65 @@
+import { domToBlob } from "modern-screenshot";
+import type { AgendaState } from "./agendaFormation";
+
+/** Render the requested site's local copy; learner data never leaves the app. */
+async function captureAgenda(state: AgendaState): Promise<string> {
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText = "position:fixed;left:-20000px;top:0;width:1600px;height:1000px;border:0;pointer-events:none";
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Chargement de l’agenda trop long")), 20000);
+      iframe.onload = () => { clearTimeout(timeout); resolve(); };
+      iframe.onerror = () => { clearTimeout(timeout); reject(new Error("Agenda inaccessible")); };
+      iframe.src = "/agenda-sites/agenda.html";
+      document.body.appendChild(iframe);
+    });
+    const doc = iframe.contentDocument;
+    const w = iframe.contentWindow as (Window & { __prefill?: (s: AgendaState) => void }) | null;
+    if (!doc || !w?.__prefill) throw new Error("Agenda inaccessible");
+    w.__prefill(state);
+    doc.getElementById("bar")?.remove();
+    // Show every planned hour, including evening classes, without clipping.
+    const minutes = (v: string) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
+    const min = Math.max(0, Math.floor(Math.min(...state.events.map(e => minutes(e.start))) / 60) - 1);
+    const max = Math.min(24, Math.ceil(Math.max(...state.events.map(e => minutes(e.end))) / 60) + 1);
+    const hauteur = Math.max(700, (max - min) * 48 + 240);
+    iframe.style.height = `${hauteur}px`;
+    const scroll = doc.querySelector(".wk-scroll") as HTMLElement | null;
+    const grid = doc.querySelector(".wk-body") as HTMLElement | null;
+    // foreignObject rasterization does not preserve native scroll offsets.
+    // Move the hour grid itself so the capture shows the same planned range.
+    if (scroll) { scroll.scrollTop = 0; scroll.style.overflow = "hidden"; }
+    if (grid) grid.style.marginTop = `${-min * 48}px`;
+    await doc.fonts.ready;
+    await new Promise(resolve => setTimeout(resolve, 120));
+    const blob = await domToBlob(doc.documentElement, { width: 1600, height: hauteur, scale: 1.5, backgroundColor: "#ffffff", type: "image/png" });
+    return await new Promise<string>((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => typeof r.result === "string" ? resolve(r.result) : reject(new Error("Capture invalide"));
+      r.onerror = () => reject(new Error("Capture invalide"));
+      r.readAsDataURL(blob);
+    });
+  } finally { iframe.remove(); }
+}
+
+/** Shared preview/PDF/Word boundary; no effect on documents without an agenda. */
+export async function preparerCapturesAgenda(html: string): Promise<string> {
+  if (!html.includes("data-agenda-state=")) return html;
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  for (const node of parsed.querySelectorAll("[data-agenda-state]")) {
+    const state = JSON.parse(node.getAttribute("data-agenda-state") || "{}") as AgendaState;
+    if (!state.events?.length) continue;
+    const img = parsed.createElement("img");
+    img.src = await captureAgenda(state);
+    img.alt = `Agenda prévisionnel — ${state.calendars[0]?.name || "Formation"} — ${state.cursor}`;
+    img.width = 700;
+    const minutes = (v: string) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
+    const min = Math.max(0, Math.floor(Math.min(...state.events.map(e => minutes(e.start))) / 60) - 1);
+    const max = Math.min(24, Math.ceil(Math.max(...state.events.map(e => minutes(e.end))) / 60) + 1);
+    img.height = Math.round(700 * Math.max(700, (max - min) * 48 + 240) / 1600);
+    img.style.cssText = "width:100%;height:auto;display:block;page-break-inside:avoid";
+    node.replaceWith(img);
+  }
+  return `<!DOCTYPE html>${parsed.documentElement.outerHTML}`;
+}
