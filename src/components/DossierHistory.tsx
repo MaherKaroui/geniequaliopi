@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { isIAP21Formation } from "@/lib/iaPro21hHumanized";
 import { seedIAP21AICaches } from "@/lib/iaPro21hPreset";
+import { isEXC21Formation } from "@/lib/excelPerf21hHumanized";
+import { seedEXC21AICaches } from "@/lib/excelPerf21hPreset";
 import { isMSP21Formation } from "@/lib/msp21Humanized";
 import { seedMSP21AICaches } from "@/lib/msp21Preset";
 import { isARH41366Formation } from "@/lib/arh41366Humanized";
@@ -209,6 +211,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
     // (veille, ressources, évaluations) ; on les recharge sans écraser un pack déjà présent.
     if (d.formation && isIAP21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedIAP21AICaches(d.formation);
+    }
+    // Excel perfectionnement – 21 h : même rechargement des packs du preset.
+    if (d.formation && isEXC21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedEXC21AICaches(d.formation);
     }
     // Maquillage semi-permanent RS6459 : même rechargement des packs du preset.
     if (d.formation && isMSP21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {

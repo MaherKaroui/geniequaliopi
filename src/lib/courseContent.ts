@@ -507,6 +507,8 @@ import { getWebmarketing14hChapters } from "./courseContentWebmarketing14h";
 import { getVentesEnergie35hChapters } from "./courseContentVentesEnergie35h";
 import { getIAPro21hChapters } from "./courseContentIAPro21h";
 import { isIAP21Formation } from "./iaPro21hHumanized";
+import { getExcelPerf21hChapters } from "./courseContentExcelPerf21h";
+import { isEXC21Formation } from "./excelPerf21hHumanized";
 import { getMSP21Chapters } from "./courseContentMSP21";
 import { isMSP21Formation } from "./msp21Humanized";
 import { getGererCentre35hChapters } from "./courseContentGererCentre35h";
@@ -655,6 +657,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (t.includes('techniques de vente') && /[ée]nerg/.test(t)) return getVentesEnergie35hChapters();
   // IA – intégrer les outils d'IA dans son activité professionnelle 21 h (non certifiante) : avant la règle IA générative RS6776
   if (isIAP21Formation(formationIntitule)) return getIAPro21hChapters();
+  // Excel perfectionnement – 21 h (non certifiante) : avant la règle « excel » de l'ancien exemple « Excel Professionnel – Niveau Avancé »
+  if (isEXC21Formation(formationIntitule)) return getExcelPerf21hChapters();
   // Techniques de maquillage semi-permanent (RS6459) : avant la règle « maquilleur / maquillage professionnel »
   if (isMSP21Formation(formationIntitule)) return getMSP21Chapters();
   // Gérer son centre de formation – 35 h (non certifiante) : avant les règles « gestion » / « création d'entreprise » génériques

@@ -17,6 +17,8 @@ import { TVTE_EXERCICES_COMPLETS, TVTE_QCM_DEBUT, TVTE_QCM_FIN } from "./ventesE
 import { isTVTEFormation, getTVTEAutoAnswers, TVTE_QUESTIONS_OUVERTES } from "./ventesEnergie35hHumanized";
 import { IAP21_EXERCICES_COMPLETS, IAP21_QCM_DEBUT, IAP21_QCM_FIN } from "./iaPro21hPreset";
 import { isIAP21Formation, getIAP21AutoAnswers, IAP21_QUESTIONS_OUVERTES } from "./iaPro21hHumanized";
+import { EXC21_EXERCICES_COMPLETS, EXC21_QCM_DEBUT, EXC21_QCM_FIN } from "./excelPerf21hPreset";
+import { isEXC21Formation, getEXC21AutoAnswers, EXC21_QUESTIONS_OUVERTES } from "./excelPerf21hHumanized";
 import { MSP21_EXERCICES_COMPLETS, MSP21_QCM_DEBUT, MSP21_QCM_FIN, MSP21_QCM_COMPETENCES } from "./msp21Preset";
 import { isMSP21Formation, getMSP21AutoAnswers, MSP21_QUESTIONS_OUVERTES } from "./msp21Humanized";
 import { isLilateFormation, lilateLangue, getLilateAutoAnswers } from "./lilateHumanized";
@@ -1284,6 +1286,28 @@ EVAL_CONTENT["IAP21"] = {
   ],
 };
 
+// ===== Excel perfectionnement : fonctions avancées, tableaux croisés dynamiques et tableaux de bord – 21 h (non certifiante, C1 à C5) =====
+EVAL_CONTENT["EXC21"] = {
+  qcmPositionnement: EXC21_QCM_DEBUT,
+  qcmFinal: EXC21_QCM_FIN,
+  exercices: EXC21_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Exploiter les fonctions avancées (recherche, conditions, texte, dates)",
+    "C2 – Fiabiliser et préparer les données (tableaux structurés, validation, Power Query)",
+    "C3 – Analyser avec les tableaux croisés dynamiques",
+    "C4 – Construire un tableau de bord",
+    "C5 – Automatiser des tâches répétitives avec les macros",
+  ],
+  appreciations: [
+    "RECHERCHEX et SOMME.SI.ENS maîtrisées, références mixtes justes. Doit vérifier systématiquement ses totaux avant diffusion.",
+    "Fichier clients nettement fiabilisé : listes déroulantes, contrôles de saisie, doublons traités. Power Query à pratiquer encore.",
+    "Tableaux croisés dynamiques construits avec aisance, analyses chiffrées pertinentes. Le modèle de données reste à consolider.",
+    "Tableau de bord lisible, indicateurs bien choisis et segments connectés. La protection des feuilles est bien maîtrisée.",
+    "Implication constante dans les ateliers à distance. Macro fonctionnelle et prudente, testée sur une copie.",
+    "Très bonne progression depuis le positionnement. Doit gagner en rapidité sur les fonctions de dates et de texte.",
+  ],
+};
+
 // ===== Titre Professionnel Assistant Ressources Humaines (TP ARH) – RNCP41366 (2 CCP, CP1 à CP6) =====
 EVAL_CONTENT["ARH41366"] = {
   qcmPositionnement: ARH41366_QCM_DEBUT,
@@ -1941,6 +1965,8 @@ function getContentKey(intitule: string): string {
   if (isTVTEFormation(lower)) return "TVTE";
   // IA – intégrer les outils d'IA 21 h (non certifiante) — avant la règle IA générative (RS6776)
   if (isIAP21Formation(lower)) return "IAP21";
+  // Excel perfectionnement – 21 h (non certifiante) — avant la règle « excel » de l'ancien exemple (« Excel Professionnel »)
+  if (isEXC21Formation(lower)) return "EXC21";
   // Techniques de maquillage semi-permanent (RS6459) — avant les contenus esthétique / maquillage génériques
   if (isMSP21Formation(lower)) return "MSP21";
   // Gérer son centre de formation – 35 h (non certifiante) — avant les contenus génériques
@@ -2734,6 +2760,9 @@ QUESTIONS_OUVERTES["TVTE"] = TVTE_QUESTIONS_OUVERTES;
 // IA – intégrer les outils d'IA 21 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["IAP21"] = IAP21_QUESTIONS_OUVERTES;
 
+// Excel perfectionnement – 21 h — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["EXC21"] = EXC21_QUESTIONS_OUVERTES;
+
 // Maquillage semi-permanent (RS6459) — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["MSP21"] = MSP21_QUESTIONS_OUVERTES;
 
@@ -3442,6 +3471,18 @@ export function generateStagiaireOpenAnswers(
       Math.max(1, questions.length),
     );
     return toAnswers(autoIa.reponses, autoIa.scores);
+  }
+
+  // Excel perfectionnement – 21 h : moteur humanisé (une copie différente par stagiaire).
+  if (isEXC21Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoXl = getEXC21AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoXl.reponses, autoXl.scores);
   }
 
   // Techniques de vente – travaux énergétiques 35 h : moteur humanisé (une copie différente par stagiaire).

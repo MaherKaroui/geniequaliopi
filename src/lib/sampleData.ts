@@ -195,6 +195,8 @@ import { FORMATION_TVTE } from "./ventesEnergie35hPreset";
 export { FORMATION_TVTE, seedTVTEAICaches } from "./ventesEnergie35hPreset";
 import { FORMATION_IAP21 } from "./iaPro21hPreset";
 export { FORMATION_IAP21, seedIAP21AICaches } from "./iaPro21hPreset";
+import { FORMATION_EXC21 } from "./excelPerf21hPreset";
+export { FORMATION_EXC21, seedEXC21AICaches } from "./excelPerf21hPreset";
 import { FORMATION_MSP21 } from "./msp21Preset";
 export { FORMATION_MSP21, seedMSP21AICaches } from "./msp21Preset";
 import { FORMATION_ARH41366 } from "./arh41366Preset";
@@ -587,6 +589,8 @@ export const SAMPLE_FORMATIONS: FormationInfo[] = [
   FORMATION_TVTE,
   // IA – intégrer les outils d'IA dans son activité professionnelle 21 h (non certifiante, C1 à C5) : contenus pré-remplis (iaPro21hPreset), aucun stagiaire importé
   FORMATION_IAP21,
+  // Excel perfectionnement – 21 h (non certifiante, à distance, C1 à C5) : contenus pré-remplis (excelPerf21hPreset), aucun stagiaire importé
+  FORMATION_EXC21,
   // Techniques de maquillage semi-permanent (RS6459) – 21 h (certifiante RS, C1 à C11) : contenus pré-remplis (msp21Preset), aucun stagiaire importé
   FORMATION_MSP21,
   // Titre Professionnel Assistant Ressources Humaines (TP ARH) – RNCP41366 (apprentissage, 420 h, CP1 à CP6) : contenus pré-remplis (arh41366Preset), aucun organisme ni apprenti importé
