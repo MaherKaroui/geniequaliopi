@@ -8921,6 +8921,9 @@ function genTrameEvalBesoinsCombine(o: OrganismeInfo, f: FormationInfo, stagiair
   const hasEntreprise = !!(s.entreprise && s.entreprise.trim() && s.entreprise.trim().toLowerCase() !== "entreprise");
   if (isAlternanceOPCO) {
     answers.budget = ALTERNANCE_OPCO_FINANCEMENT;
+  } else if (typeFinancement(s) === "CPF") {
+    // CPF retenu : la réponse reste accordée à la question CPF (aucune réponse enregistrée contradictoire).
+    answers.budget = reponseFinancement(s);
   }
   const questionFinancement = isAlternanceOPCO
     ? QUESTION_FINANCEMENT_ALTERNANCE
