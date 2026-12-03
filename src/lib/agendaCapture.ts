@@ -20,13 +20,18 @@ async function captureAgenda(state: AgendaState): Promise<string> {
       const timeout = setTimeout(() => reject(new Error("Chargement de l’agenda trop long")), 20000);
       iframe.onload = () => { clearTimeout(timeout); resolve(); };
       iframe.onerror = () => { clearTimeout(timeout); reject(new Error("Agenda inaccessible")); };
-      iframe.src = "/agenda-sites/agenda.html";
+      iframe.src = "/agenda-sites/agenda.html?v=of-header-2";
       document.body.appendChild(iframe);
     });
     const doc = iframe.contentDocument;
     const w = iframe.contentWindow as (Window & { __prefill?: (s: AgendaState) => void }) | null;
     if (!doc || !w?.__prefill) throw new Error("Agenda inaccessible");
     w.__prefill(state);
+    // Enforce the organization label even if an older local site copy is cached.
+    const brand = doc.querySelector<HTMLElement>(".brand [data-k='brand']");
+    if (!brand) throw new Error("En-tête de l’agenda inaccessible");
+    brand.textContent = state.labels.brand;
+    doc.title = `${state.labels.brand} — ${state.calendars[0]?.name || "Formation"}`;
     doc.getElementById("bar")?.remove();
     // Show every planned hour, including evening classes, without clipping.
     const { min, footer, height: hauteur } = dimensionsAgenda(state);
