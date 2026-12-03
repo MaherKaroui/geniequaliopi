@@ -37,10 +37,8 @@ export function mailsModeles(o: OrganismeInfo, f: FormationInfo, s: StagiaireInf
         aEnvoyer: x.date.getTime() >= now,
         destinataire: x.toName,
         destinataireEmail: x.toEmail,
-        // Les liens Meet du catalogue fictif ne constituent pas un accès IZILearn réel.
-        corpsHtml: /https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i.test(`${f.lienVisio || ""} ${f.lieu || ""}`)
-          ? x.body
-          : x.body.replace(/<p>(?:(?!<\/p>)[\s\S])*https:\/\/meet\.google\.com\/(?:(?!<\/p>)[\s\S])*<\/p>/gi, "<p>Les informations de connexion sont disponibles dans votre session IZILearn. Pour toute assistance technique ou pédagogique, contactez l’organisme.</p>"),
+        // Shared drafts use an explicit session URL or one supplied by the user.
+        corpsHtml: x.body,
         piecesJointes: x.atts.map((a) => a.name),
       });
     });

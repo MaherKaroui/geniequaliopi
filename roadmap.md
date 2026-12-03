@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Utiliser les six liens Meet fournis dans les mails Génie/IZILearn, sans écraser les liens renseignés ; répartition stable par dossier, 47 tests réussis, aperçu et capture PNG IZILearn vérifiés avec le lien dbz-yxuq-ksu sur une session de contrôle. Activation des réunions non vérifiée, non publié.
+
 - [x] Livrer l’agenda IND 17 uniquement en PNG, sans habillage documentaire, pour les téléchargements et ZIP ; aperçu seul, téléchargement PNG 2400×1152 et ZIP d’un PNG vérifiés dans IZILearn avec données de contrôle, 14 tests réussis, aucune erreur. Non publié.
 
 - [x] Remplacer le tableau agenda IND 17 par une capture uniquement, conserver les liens Meet lisibles/cliquables et proposer la création Google si absent ; 14 tests réussis, deux aperçus IZILearn vérifiés avec données de contrôle, PDF avec capture téléchargé, aucune erreur. La création de la réunion se termine dans le compte Google de l’organisateur ; dossier Charlotte réel non disponible, non publié.

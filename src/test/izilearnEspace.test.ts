@@ -151,11 +151,11 @@ describe("Espace IZILearn", () => {
     expect(mails.some((x) => x.mail?.key === "af_convocation")).toBe(true);
   });
 
-  it("ne présente pas un lien Meet fictif comme l’accès réel de la session", () => {
+  it("reprend un lien Meet fourni dans le modèle de mail de connexion", () => {
     const mails = planPieces(contexte(payload("actions-formation", 3, "distanciel"))).filter((x) => x.mail);
     const connexion = mails.find((x) => x.mail?.key === "af_connexion");
     expect(connexion).toBeDefined();
-    expect(connexion?.mail?.corpsHtml).not.toContain("https://meet.google.com/");
+    expect(connexion?.mail?.corpsHtml).toMatch(/https:\/\/meet\.google\.com\/(qfv-gjxn-qke|dyu-dxfg-xsk|cki-pyxa-sks|rmp-eqjn-bej|aia-tmsv-urn|dbz-yxuq-ksu)/);
     expect(connexion?.mail?.destinataireEmail).toBe("a1@exemple.fr");
   });
 
