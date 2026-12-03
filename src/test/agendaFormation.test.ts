@@ -4,16 +4,24 @@ import { SAMPLE_FORMATIONS, SAMPLE_ORGANISME, SAMPLE_STAGIAIRES } from "@/lib/sa
 import { mailsStagiaire } from "@/lib/mails/mailsAutomatiques";
 import { mailsModeles } from "@/lib/izilearn/mails";
 import { getFullCatalog } from "@/lib/documentGenerator";
+import { LIENS_MEET_FOURNIS, lienMeetMail } from "@/lib/mails/meetLinks";
 
 const o = { ...SAMPLE_ORGANISME, nom: "Centre Test Agenda", typesActions: ["actions-formation" as const] };
 const f = { ...SAMPLE_FORMATIONS[0], intitule: "Formation en ligne", modalites: "en ligne", dateDebut: "2026-11-30", dateFin: "2026-12-04", duree: "10 heures", horairesSession: { blocs: [{ label: "Matin", horaire: "10h00 – 12h00" }], heuresParJour: 2 } };
 const s = { ...SAMPLE_STAGIAIRES[0], dateDebutFormation: "", dateFinFormation: "" };
 
 describe("Agenda IND 17", () => {
-  it("ouvre la création Google sans inventer de code si aucun lien Meet n’est fourni", () => {
+  it("utilise un des six liens fournis pour l’agenda Qualiopi même avec des créneaux LMS", () => {
     const [state] = agendaSemaines(o, { ...f, lienVisio: "", lieu: "", creneauxAgenda: [] }, s);
-    expect(state.events.every(e => e.meet === "")).toBe(true);
-    expect(agendaAccesMeet(state).map(link => link.url)).toEqual(["https://meet.google.com/new"]);
+    const expected = lienMeetMail(o, { ...f, lienVisio: "", lieu: "" }, s);
+    expect(LIENS_MEET_FOURNIS).toContain(expected);
+    expect(state.events.map(e => e.meet)).toEqual(Array(5).fill(expected));
+    expect(agendaAccesMeet(state).map(link => link.url)).toEqual([expected]);
+  });
+  it("utilise aussi la banque de liens pour les agendas sans stagiaire", () => {
+    const formation = { ...f, lienVisio: "", lieu: "" };
+    expect(LIENS_MEET_FOURNIS).toContain(lienAgendaMeet(o, formation));
+    expect(lienAgendaMeet(o, { ...formation })).toBe(lienAgendaMeet(o, formation));
   });
   it("conserve chaque lien Meet existant sans proposer une autre réunion", () => {
     const [state] = agendaSemaines(o, { ...f, lienVisio: "https://meet.google.com/abc-defg-hij", creneauxAgenda: [] }, s);
@@ -46,11 +54,11 @@ describe("Agenda IND 17", () => {
     expect(link).toBeTruthy();
     expect(lienAgendaMeet(o, formation, s)).toBe(link);
   });
-  it("reprend le lien réel LMS dans l’agenda et le mail sans inventer de lien absent", () => {
+  it("reprend le lien réel LMS et partage le repli fourni avec le mail", () => {
     const formation = { ...f, modalites: "distanciel", lienVisio: "https://meet.google.com/abc-defg-hij", creneauxAgenda: [] };
     expect(agendaEvenements(o, formation, s).map(e => e.meet)).toEqual(Array(5).fill("https://meet.google.com/abc-defg-hij"));
     expect(mailsModeles(o, formation, s).find(m => m.key === "af_connexion")?.corpsHtml).toContain(formation.lienVisio);
-    expect(lienAgendaMeet(o, { ...formation, lienVisio: "", lieu: "" }, s)).toBe("");
+    expect(lienAgendaMeet(o, { ...formation, lienVisio: "", lieu: "" }, s)).toBe(lienMeetMail(o, { ...formation, lienVisio: "", lieu: "" }, s));
   });
   it("conserve les créneaux explicites, même irréguliers ou le samedi", () => {
     const formation = { ...f, dateFin: "2026-12-07", creneauxAgenda: [{ debut: "2026-12-01T17:00:00Z", fin: "2026-12-01T19:30:00Z" }, { debut: "2026-12-05T08:00:00Z", fin: "2026-12-05T10:00:00Z" }] };

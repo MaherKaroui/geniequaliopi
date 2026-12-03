@@ -1,7 +1,7 @@
 import type { FormationInfo, OrganismeInfo, StagiaireInfo, DocEntry } from "@/types/qualiopi";
 import { estJourFormation, estFormationHebdo } from "./joursFeries";
 import { formationIncludesSaturday, parseDuree } from "./sampleData";
-import { mailsStagiaire, typeDossier } from "./mails/mailsAutomatiques";
+import { lienMeetMail } from "./mails/meetLinks";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -37,17 +37,9 @@ export function agendaAccesMeet(state: AgendaState): { url: string; label: strin
     : [{ url: "https://meet.google.com/new", label: "Créer une réunion Google Meet" }];
 }
 
-/** Reuse a supplied Meet URL or the exact URL in the existing mail scenario; never create another code. */
+/** Share the mail's explicit URL or stable user-supplied fallback, including LMS agendas. */
 export function lienAgendaMeet(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo): string {
-  const supplied = `${f.lienVisio || ""} ${f.lieu || ""}`.match(/https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0];
-  if (supplied) return supplied;
-  if (!s || f.creneauxAgenda !== undefined) return ""; // LMS: no synthetic access link.
-  const mails = mailsStagiaire(o, f, s, typeDossier(o), new Date(2100, 0, 1), { allowMissingRecipientEmail: true });
-  for (const mail of mails) for (const message of mail.messages) {
-    const link = message.body.match(/https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0];
-    if (link) return link;
-  }
-  return "";
+  return lienMeetMail(o, f, s);
 }
 
 export function agendaEvenements(o: OrganismeInfo, f: FormationInfo, s?: StagiaireInfo): AgendaEvent[] {

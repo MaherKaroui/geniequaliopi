@@ -16,6 +16,9 @@ describe("Liens Meet fournis", () => {
   it("préserve le lien de session explicite", () => {
     expect(lienMeetMail(o, { ...f, lienVisio: "https://meet.google.com/abc-defg-hij" }, s)).toBe("https://meet.google.com/abc-defg-hij");
   });
+  it("accepte le sixième lien fourni sans préfixe https", () => {
+    expect(lienMeetMail(o, { ...f, lienVisio: "meet.google.com/dbz-yxuq-ksu" }, s)).toBe("https://meet.google.com/dbz-yxuq-ksu");
+  });
   it("conserve le même lien dans Génie et IZILearn lors des régénérations", () => {
     const expected = lienMeetMail(o, f, s);
     const mail = mailsStagiaire(o, f, s, "actions-formation", new Date(2100, 0, 1)).find(m => m.key === "af_connexion");
