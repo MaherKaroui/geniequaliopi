@@ -125,14 +125,20 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
   const [candidatIdx, setCandidatIdx] = useState(0);
   useEffect(() => { setCandidatIdx(0); }, [payload?.source.orgId, payload?.source.sessionId]);
   // VAE / bilan : l'assistant du générateur remplace la liste de pièces AF / CFA.
-  const pieces = useMemo(() => (cx && !dedie ? planPieces(cx) : []), [cx, contentRevision, dedie]);
+  const pieces = useMemo(() => (cx && !dedie ? planPieces(cx).map((piece) =>
+    app === "izilearn" && piece.categorie === "agenda"
+      ? { ...piece, titre: piece.titre.replace(/^CT4 - IND 17 /, "") }
+      : piece
+  ) : []), [cx, contentRevision, dedie, app]);
   const apercu = pieces.find((piece) => piece.id === apercuId) ?? null;
   const aSigner = signatureTarget && signatureTarget.role !== "formateur" ? payload?.apprenants[signatureTarget.index] : null;
   useEffect(() => { setApercuId(null); setSignatureTarget(null); }, [payload?.source.orgId, payload?.source.sessionId]);
   const manquants = useMemo(() => (payload && cx0 ? [...champsManquants(payload), ...alertesGenerateur(cx0)] : []), [payload, cx0]);
 
   const visibles = pieces.filter((p) => categories.has(p.categorie) && (p.apprenantIdx === null || apprenants.has(p.apprenantIdx)));
-  const categoriesPresentes = CATEGORIES.filter((c) => pieces.some((p) => p.categorie === c.key));
+  const categoriesPresentes = CATEGORIES.filter((c) => pieces.some((p) => p.categorie === c.key))
+    .map((c) => app === "izilearn" && c.key === "agenda" ? { ...c, label: "AGENDA DE FORMATION EN LIGNE" } : c)
+    .sort((a, b) => app === "izilearn" ? Number(a.key === "agenda") - Number(b.key === "agenda") : 0);
 
   const rendre = (p: Piece) => { if (cx) setDocStyle(selectedStyle ?? getAutomaticDossierDesign(cx.o, 0).style); return cx ? applyLearnerSignatures(p.rendre(), p, cx) : p.rendre(); };
   const enregistrerSignature = (image: string) => {
