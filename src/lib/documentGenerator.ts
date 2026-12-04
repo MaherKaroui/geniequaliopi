@@ -859,7 +859,7 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
       return genTrameEvalBesoinsCombine(o, f, stagiaires, si, !!params?.isCFA || isCFAOrg, {
         apprenant: params?.reponsesApprenant as ReleveBesoin[] | undefined,
         entreprise: params?.reponsesEntreprise as ReleveBesoin[] | undefined,
-      });
+      }, { handicapNon: !!params?.handicapNon });
     }
     case "deroule_pedagogique_detaille": return genDeroulePedagogiqueDetaille(o, f);
     case "contrat_formation_pro": return genContratFormationPro_V2(o, f, stagiaires);
@@ -8924,11 +8924,17 @@ const MAPPING_BESOINS_ENTREPRISE: Array<{ cle: string; motif: RegExp }> = [
   { cle: "contribution", motif: /strat[ée]giques|d[ée]veloppement/ },
 ];
 
-function genTrameEvalBesoinsCombine(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean = false, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }) {
+/** Réponse « Non » à la question 5 de l'évaluation des besoins (handicap). */
+const REPONSE_HANDICAP_NON = `Non, je ne suis pas en situation de handicap. Aucun aménagement particulier n'est nécessaire.`;
+
+function genTrameEvalBesoinsCombine(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean = false, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }, opts?: { handicapNon?: boolean }) {
   const s = stagiaires[si] || stagiaires[0];
   const answers = generateEvalBesoinsAnswers(s, f, o, si);
   appliquerRelevesBesoins(answers as unknown as Record<string, string>, releves?.apprenant, MAPPING_BESOINS_APPRENANT);
   appliquerRelevesBesoins(answers as unknown as Record<string, string>, releves?.entreprise, MAPPING_BESOINS_ENTREPRISE);
+  // IZILearn : la question du handicap est toujours répondue « Non » (décision propriétaire),
+  // y compris si une réponse enregistrée ou une RQTH saisie indiquait le contraire.
+  if (opts?.handicapNon) answers.handicap = REPONSE_HANDICAP_NON;
   const hasEntreprise = !!(s.entreprise && s.entreprise.trim() && s.entreprise.trim().toLowerCase() !== "entreprise");
   if (isAlternanceOPCO) {
     answers.budget = ALTERNANCE_OPCO_FINANCEMENT;

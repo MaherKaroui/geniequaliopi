@@ -164,6 +164,8 @@ function piecesActionFormation(cx: Contexte): Piece[] {
         stagiaireIdx: i,
         reponsesApprenant: a.besoins?.reponses,
         reponsesEntreprise: a.besoinsEntreprise?.reponses,
+        // Question 5 (handicap) : toujours « Non » dans l'espace IZILearn.
+        handicapNon: true,
       }));
     // Test de positionnement : toujours celui de Génie Qualiopi (questions, réponses,
     // note et appréciation), les résultats IZILearn ne le remplacent pas.
