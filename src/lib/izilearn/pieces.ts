@@ -18,10 +18,11 @@ import { appliquerRevision, developperLivret } from "./presentation";
 import { definirPlateforme, marque } from "./plateforme";
 import { documentsGenerateur, generateurDedie } from "./generateurs";
 import { agendaEnLigne } from "@/lib/agendaFormation";
+import { pbncBlocsParcours, pbncDateEvaluation } from "@/lib/pbncEvaluations";
 
 export type CategorieKey =
   | "programme" | "besoins" | "positionnement" | "convocation" | "convention" | "cgv" | "ri"
-  | "cerfa" | "livret" | "support" | "exercices" | "examen_final" | "emargement" | "connexion" | "bilan_chaud" | "bilan_froid" | "certificat" | "mails" | "vae" | "bdc" | "agenda";
+  | "cerfa" | "livret" | "support" | "exercices" | "examen_final" | "evaluation_bloc" | "emargement" | "connexion" | "bilan_chaud" | "bilan_froid" | "certificat" | "mails" | "vae" | "bdc" | "agenda";
 
 export interface Categorie { key: CategorieKey; label: string; dossier: string; aide: string }
 
@@ -39,6 +40,7 @@ export const CATEGORIES: Categorie[] = [
   { key: "support", label: "Support de cours", dossier: "09_Support_de_cours", aide: "Support de cours de la formation." },
   { key: "exercices", label: "Exercices pratiques", dossier: "10_Exercices_pratiques", aide: "CFA : un exercice par semaine. Formation courte (≤ 12 jours) : un par jour. Formation longue : un par semaine." },
   { key: "examen_final", label: "Examen final", dossier: "10_Examen_final", aide: "Évaluation de fin de formation ; résultats IZILearn enregistrés, sinon examen à compléter." },
+  { key: "evaluation_bloc", label: "Évaluations par bloc (RNCP)", dossier: "10_Evaluations_par_bloc", aide: "Product Builder No-Code RNCP41480 : mise en situation professionnelle de chaque bloc selon le référentiel (dossier, soutenance, grille des critères), synthèse des 4 blocs pour le titre complet. Copie propre à chaque apprenant ; grille vierge tant que la soutenance n'a pas eu lieu." },
   { key: "emargement", label: "Feuille d'émargement", dossier: "11_Emargement", aide: "Demi-journées réelles de la session, signatures IZILearn horodatées." },
   { key: "connexion", label: "Temps de connexion", dossier: "11_Temps_de_connexion", aide: "Connexions Meet et e-learning relevées par IZILearn (formation à distance)." },
   { key: "bilan_chaud", label: "Bilan à chaud", dossier: "12_Bilan_a_chaud", aide: "Questionnaire de fin de formation." },
@@ -190,6 +192,19 @@ function piecesActionFormation(cx: Contexte): Piece[] {
     const termine = finSession.getTime() < new Date().setHours(0, 0, 0, 0);
     const examen = (a.examenFinal || []).some(hasRecordedQuiz);
     par("examen_final", "Examen final", "EXAMEN_FINAL", examen ? "izilearn" : termine ? "document" : "trame", () => T.examenFinal(c).html);
+    // Product Builder No-Code (RNCP41480) : évaluation de chaque bloc du parcours, synthèse pour le titre complet.
+    const blocsPbnc = pbncBlocsParcours(f);
+    const aujourdhui = new Date().setHours(0, 0, 0, 0);
+    blocsPbnc.forEach((b) => {
+      const date = pbncDateEvaluation(s, f, b);
+      par("evaluation_bloc", `Évaluation du bloc ${b} (RNCP41480BC0${b})`, `EVALUATION_BLOC_${b}`, date && date.getTime() < aujourdhui ? "document" : "trame",
+        gen(`pbnc_bloc${b}_${i}`, "pbnc_evaluation_bloc", { stagiaireIdx: i, bloc: b }), { id: `b${b}` });
+    });
+    if (blocsPbnc.length === 4) {
+      const date = pbncDateEvaluation(s, f, 4);
+      par("evaluation_bloc", "Synthèse des évaluations du titre RNCP41480", "SYNTHESE_TITRE_RNCP41480", date && date.getTime() < aujourdhui ? "document" : "trame",
+        gen(`pbnc_synthese_${i}`, "pbnc_synthese_titre", { stagiaireIdx: i }), { id: "titre" });
+    }
     if (!distanciel || mixte) par("emargement", "Feuille d'émargement", "EMARGEMENT", a.signatures.length ? "izilearn" : "document", () => T.emargement(c).html);
     if (distanciel || mixte) par("connexion", "Temps de connexion", "TEMPS_DE_CONNEXION", a.connexions.length ? "izilearn" : "document", () => T.tempsConnexion(c).html);
     const suivi = new Date(finSession);
