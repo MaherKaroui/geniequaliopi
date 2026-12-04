@@ -54,9 +54,9 @@ describe("Product Builder No-Code : évaluations par bloc", () => {
 
   it("dossier Qualiopi : une évaluation par bloc et la synthèse pour le titre", () => {
     const titre = buildFullCatalog([passe(0)], people, [], ["actions-formation"] as never).filter((d) => /pbnc/.test(d.template));
-    expect(titre.length).toBe(3 * 5);
+    expect(titre.length).toBe(3 * (5 + 4));
     const bloc = buildFullCatalog([passe(4)], people, [], ["actions-formation"] as never).filter((d) => /pbnc/.test(d.template));
-    expect(bloc.map((d) => d.params?.bloc)).toEqual([4, 4, 4]);
+    expect(bloc.map((d) => d.params?.bloc)).toEqual([4, 4, 4, 4, 4, 4]);
   });
 
   it("espace Orienta / IZILearn : pièces « Évaluations par bloc » par apprenant", () => {
@@ -73,7 +73,7 @@ describe("Product Builder No-Code : évaluations par bloc", () => {
       ],
     };
     const pieces = planPieces(contexte(p)).filter((x) => x.categorie === "evaluation_bloc");
-    expect(pieces.length).toBe(10);
+    expect(pieces.length).toBe(18);
     expect(pieces.every((x) => x.source === "document")).toBe(true);
     const [a, b] = [pieces.find((x) => x.id === "evaluation_bloc_0_b3")!, pieces.find((x) => x.id === "evaluation_bloc_1_b3")!].map((x) => x.rendre());
     expect(a).toContain("Ana LOPEZ");

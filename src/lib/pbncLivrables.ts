@@ -61,6 +61,36 @@ ${tableHTML(["Enjeu", "Description", "Priorité"], [["Métier", esc(p.probleme),
   ],
 };
 
+const OBJETS: Record<number, string> = {
+  1: "formaliser l'analyse du besoin et les choix de conception du produit avant tout développement",
+  2: "décrire l'organisation retenue pour piloter la production du produit et en assurer le suivi",
+  3: "documenter le produit développé, son architecture et les preuves de son bon fonctionnement",
+  4: "préparer la mise en production, l'accompagnement des utilisateurs et la pérennité du produit",
+};
+const VIGILANCE = (p: Projet) => [
+  `Disponibilité de ${p.equipeCourt} pendant les phases de recette : créneaux réservés dès le lancement.`,
+  `Protection des ${p.donnees} : registre de traitement mis à jour, accès limités par rôle.`,
+  `Dépendance à ${p.api} : quotas surveillés et solution de repli documentée.`,
+  `Accessibilité pour ${p.usagerCourt} : contrôle RGAA à chaque livraison.`,
+  `Coût des abonnements ${p.front} / ${p.auto} : revue mensuelle avec le commanditaire.`,
+  `Adoption : accompagnement au démarrage et mesure de l'indicateur « ${p.kpi} ».`,
+];
+
+function livrableComplet(bloc: number, k: number, titre: string, p: Projet, s: StagiaireInfo, remise: Date, r: () => number): string {
+  const vig = [...VIGILANCE(p)].sort(() => r() - 0.5).slice(0, 3);
+  const version = `1.${Math.floor(r() * 3)}`;
+  return `${tableHTML(["Document", "Informations"], [
+    ["Titre", esc(titre)], ["Projet", esc(p.produit)], ["Commanditaire", esc(p.commanditaire)],
+    ["Rédigé par", `${esc(nom(s))}, product builder`], ["Destinataires", `Direction de ${esc(p.commanditaire)}, ${esc(p.equipeCourt)}, jury`],
+    ["Version / date", `v${version} – ${fr(remise)}`],
+  ])}
+<h3>1. Objet du document</h3><p>Ce document a pour objet de ${OBJETS[bloc]}. Il constitue le livrable n° ${k + 1} du bloc ${bloc} du titre RNCP41480.</p>
+<h3>2. Contexte</h3><p>${esc(p.commanditaire)} est un(e) ${esc(p.structure)}. Constat de départ : ${esc(p.probleme)}. Le projet vise la réalisation d'une ${esc(p.produit)}, pour un périmètre de ${esc(p.volume)}. Indicateur de réussite retenu : ${esc(p.kpi)}.</p>
+<h3>3. Contenu</h3>${LIVRABLES[bloc][k](p, r)}
+<h3>4. Points de vigilance et décisions</h3>${ul(vig.map(esc))}
+<h3>5. Validation</h3>${tableHTML(["Étape", "Responsable", "Date", "Statut"], [["Relecture", esc(p.equipeCourt), fr(new Date(remise.getTime() - 3 * 86400000)), "Fait"], ["Validation", `Direction de ${esc(p.commanditaire)}`, fr(new Date(remise.getTime() - 86400000)), "Validé"], ["Remise au jury", esc(nom(s)), fr(remise), "Remis"]])}`;
+}
+
 export function genPbncLivrables(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, bloc: number, vierge = false): string {
   const s = stagiaires[si] || stagiaires[0];
   const b = PBNC_BLOCS[bloc - 1];
@@ -75,8 +105,9 @@ export function genPbncLivrables(o: OrganismeInfo, f: FormationInfo, stagiaires:
 <tr><th style="text-align:left">Date de remise</th><td>${rempli ? fr(remise!) : "____ / ____ / ________"}</td></tr></tbody></table>`;
   if (!rempli) h += `<p style="font-size:11px;color:#6b7280"><em>Livrables à produire par le candidat avant la soutenance du bloc.</em></p>`;
   b.livrables.forEach((l, k) => {
+    if (rempli) h += `<div class="page-break"></div>`;
     h += `<h2>Livrable ${k + 1} – ${esc(l)}</h2>`;
-    h += rempli ? LIVRABLES[b.num][k](p, r) : `<p>________________________________________________</p><p>________________________________________________</p>`;
+    h += rempli ? livrableComplet(b.num, k, l, p, s, remise!, r) : `<p>________________________________________________</p><p>________________________________________________</p>`;
   });
   return buildDocument({
     org: o, title: `LIVRABLES ATTENDUS – BLOC ${b.num}`, subtitle: `${nom(s)} – ${b.code}`,

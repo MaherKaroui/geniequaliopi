@@ -11,6 +11,11 @@ describe("livrables PBNC", () => {
     expect(a).toContain("Livrable 6");
     expect(a).not.toEqual(b);
   });
+  it("chaque livrable est un document rédigé complet", () => {
+    const h = genPbncLivrables(o, f, st, 0, 2);
+    expect(h.match(/Objet du document/g)?.length).toBe(4);
+    expect(h).toContain("En tant que");
+  });
   it("trame vierge avant la remise", () => {
     const h = genPbncLivrables(o, { ...f, dateDebut: "2099-01-05", dateFin: "2099-06-26" }, st, 0, 1);
     expect(h).toContain("Livrables à produire");

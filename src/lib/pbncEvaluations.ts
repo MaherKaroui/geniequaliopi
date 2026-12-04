@@ -355,7 +355,7 @@ function corpsBloc(s: StagiaireInfo, f: FormationInfo, b: PbncBloc, res: BlocRes
   h += `<h2>Temps 1 – Livrables remis</h2>`;
   h += tableHTML(["Livrable attendu (référentiel)", "Remis", "Observations"], b.livrables.map((l, k) => [
     esc(l), res ? "☒ Oui" : `${CASE} Oui ${CASE} Non`,
-    res ? (b.num === 3 && k === 0 ? `Application ${esc(res.projet.front)} accessible au jury par lien de démonstration, remise le ${fr(remise!)}` : `${res.pages[k]} pages, remis le ${fr(remise!)}`) : "",
+    res ? (b.num === 3 && k === 0 ? `Application ${esc(res.projet.front)} accessible au jury par lien de démonstration, remise le ${fr(remise!)}` : `Livrable n° ${k + 1} joint (dossier des livrables du bloc ${b.num}), remis le ${fr(remise!)}`) : "",
   ]));
 
   // Grille d'évaluation : compétences et critères du référentiel.
