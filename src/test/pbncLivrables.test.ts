@@ -11,6 +11,14 @@ describe("livrables PBNC", () => {
     expect(a).toContain("Livrable 6");
     expect(a).not.toEqual(b);
   });
+  it("blocs 1 à 4 : tous les livrables rédigés et différents entre 13 stagiaires", () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({ nom: `NOM${i}`, prenom: `P${i}` }));
+    for (const b of [1, 2, 3, 4]) {
+      const hs = many.map((_, i) => genPbncLivrables(o, f, many, i, b).replace(/NOM\d+|P\d+/g, ""));
+      expect(new Set(hs).size).toBe(13);
+      expect(hs[0].match(/Objet du document/g)?.length).toBe([6, 4, 3, 5][b - 1]);
+    }
+  });
   it("chaque livrable est un document rédigé complet", () => {
     const h = genPbncLivrables(o, f, st, 0, 2);
     expect(h.match(/Objet du document/g)?.length).toBe(4);

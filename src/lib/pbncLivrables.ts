@@ -84,8 +84,29 @@ function livrableComplet(bloc: number, k: number, titre: string, p: Projet, s: S
     ["Rédigé par", `${esc(nom(s))}, product builder`], ["Destinataires", `Direction de ${esc(p.commanditaire)}, ${esc(p.equipeCourt)}, jury`],
     ["Version / date", `v${version} – ${fr(remise)}`],
   ])}
-<h3>1. Objet du document</h3><p>Ce document a pour objet de ${OBJETS[bloc]}. Il constitue le livrable n° ${k + 1} du bloc ${bloc} du titre RNCP41480.</p>
-<h3>2. Contexte</h3><p>${esc(p.commanditaire)} est un(e) ${esc(p.structure)}. Constat de départ : ${esc(p.probleme)}. Le projet vise la réalisation d'une ${esc(p.produit)}, pour un périmètre de ${esc(p.volume)}. Indicateur de réussite retenu : ${esc(p.kpi)}.</p>
+<h3>1. Objet du document</h3><p>${pick([
+    `Ce document a pour objet de ${OBJETS[bloc]}. Il constitue le livrable n° ${k + 1} du bloc ${bloc}.`,
+    `Livrable n° ${k + 1} du bloc ${bloc} : il permet de ${OBJETS[bloc]}.`,
+    `Rédigé à la demande du commanditaire, ce livrable n° ${k + 1} vise à ${OBJETS[bloc]}.`,
+    `Le présent document (bloc ${bloc}, livrable ${k + 1}) sert à ${OBJETS[bloc]}, en vue de sa présentation au jury.`,
+  ], r)}</p>
+<h3>2. Contexte</h3><p>${pick([
+    `${esc(p.commanditaire)} est un(e) ${esc(p.structure)}. Constat de départ : ${esc(p.probleme)}.`,
+    `Le commanditaire, ${esc(p.commanditaire)} (${esc(p.structure)}), a fait le constat suivant : ${esc(p.probleme)}.`,
+    `Point de départ du projet chez ${esc(p.commanditaire)} : ${esc(p.probleme)}. La structure est un(e) ${esc(p.structure)}.`,
+  ], r)} ${pick([
+    `Le projet vise la réalisation d'une ${esc(p.produit)}, pour un périmètre de ${esc(p.volume)}.`,
+    `La réponse retenue est une ${esc(p.produit)}, dimensionnée pour ${esc(p.volume)}.`,
+    `Objectif : livrer une ${esc(p.produit)} couvrant ${esc(p.volume)}.`,
+  ], r)} Indicateur de réussite : ${esc(p.kpi)}, cible fixée à ${pick(["+20 %", "+25 %", "+30 %", "+35 %", "+40 %"], r)} en ${pick([3, 4, 6], r)} mois.</p>
+<p><em>Démarche du candidat :</em> ${pick([
+    `${esc(nom(s))} a privilégié des ateliers courts avec ${esc(p.equipeCourt)} pour valider chaque choix.`,
+    `${esc(nom(s))} a travaillé par itérations, en soumettant une version intermédiaire au commanditaire.`,
+    `${esc(nom(s))} s'est appuyé(e) sur des observations terrain et des retours d'usagers.`,
+    `${esc(nom(s))} a comparé plusieurs options avant de retenir la solution présentée.`,
+    `${esc(nom(s))} a documenté chaque décision dans ${esc(p.doc)} pour en garder la trace.`,
+    `${esc(nom(s))} a impliqué ${esc(p.usagerCourt)} dès la première version pour tester les hypothèses.`,
+  ], r)}</p>
 <h3>3. Contenu</h3>${LIVRABLES[bloc][k](p, r)}
 <h3>4. Points de vigilance et décisions</h3>${ul(vig.map(esc))}
 <h3>5. Validation</h3>${tableHTML(["Étape", "Responsable", "Date", "Statut"], [["Relecture", esc(p.equipeCourt), fr(new Date(remise.getTime() - 3 * 86400000)), "Fait"], ["Validation", `Direction de ${esc(p.commanditaire)}`, fr(new Date(remise.getTime() - 86400000)), "Validé"], ["Remise au jury", esc(nom(s)), fr(remise), "Remis"]])}`;
@@ -97,7 +118,7 @@ export function genPbncLivrables(o: OrganismeInfo, f: FormationInfo, stagiaires:
   const remise = pbncDateRemise(s, f, b.num);
   const rempli = !vierge && !!remise && remise.getTime() < new Date().setHours(0, 0, 0, 0);
   const p = projetDe(f, si);
-  const r = alea(`${s.nom}|${s.prenom}|${si}|livrables${b.num}`);
+  const r = alea(`${s.nom}|${s.prenom}|${s.email ?? ""}|${si}|livrables${b.num}`);
   let h = `<table style="width:100%;margin-bottom:12px"><tbody>
 <tr><th style="width:26%;text-align:left">Candidat</th><td>${esc(nom(s))}</td></tr>
 <tr><th style="text-align:left">Bloc</th><td>${b.code} – ${esc(b.intitule)}</td></tr>
