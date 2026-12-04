@@ -19,6 +19,7 @@ import { definirPlateforme, marque } from "./plateforme";
 import { documentsGenerateur, generateurDedie } from "./generateurs";
 import { agendaEnLigne } from "@/lib/agendaFormation";
 import { pbncBlocsParcours, pbncDateEvaluation } from "@/lib/pbncEvaluations";
+import { pbncDateRemise } from "@/lib/pbncLivrables";
 
 export type CategorieKey =
   | "programme" | "besoins" | "positionnement" | "convocation" | "convention" | "cgv" | "ri"
@@ -197,6 +198,9 @@ function piecesActionFormation(cx: Contexte): Piece[] {
     const aujourdhui = new Date().setHours(0, 0, 0, 0);
     blocsPbnc.forEach((b) => {
       const date = pbncDateEvaluation(s, f, b);
+      const remise = pbncDateRemise(s, f, b);
+      par("evaluation_bloc", `Livrables attendus du bloc ${b} (RNCP41480BC0${b})`, `LIVRABLES_BLOC_${b}`, remise && remise.getTime() < aujourdhui ? "document" : "trame",
+        gen(`pbnc_livrables${b}_${i}`, "pbnc_livrables", { stagiaireIdx: i, bloc: b }), { id: `l${b}` });
       par("evaluation_bloc", `Évaluation du bloc ${b} (RNCP41480BC0${b})`, `EVALUATION_BLOC_${b}`, date && date.getTime() < aujourdhui ? "document" : "trame",
         gen(`pbnc_bloc${b}_${i}`, "pbnc_evaluation_bloc", { stagiaireIdx: i, bloc: b }), { id: `b${b}` });
     });

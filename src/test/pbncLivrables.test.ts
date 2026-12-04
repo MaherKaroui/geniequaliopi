@@ -1,0 +1,18 @@
+import { describe, it, expect } from "vitest";
+import { genPbncLivrables } from "@/lib/pbncLivrables";
+
+const o: any = { nom: "OF TEST", siret: "1", nda: "1" };
+const f: any = { intitule: "Product Builder No-Code", codeRNCP: "RNCP41480", dateDebut: "2025-01-06", dateFin: "2025-06-27", formateur: "Jean Dupont" };
+const st: any[] = [{ nom: "MARTIN", prenom: "Paul" }, { nom: "DURAND", prenom: "Lina" }];
+
+describe("livrables PBNC", () => {
+  it("chaque stagiaire a un projet différent", () => {
+    const a = genPbncLivrables(o, f, st, 0, 1), b = genPbncLivrables(o, f, st, 1, 1);
+    expect(a).toContain("Livrable 6");
+    expect(a).not.toEqual(b);
+  });
+  it("trame vierge avant la remise", () => {
+    const h = genPbncLivrables(o, { ...f, dateDebut: "2099-01-05", dateFin: "2099-06-26" }, st, 0, 1);
+    expect(h).toContain("Livrables à produire");
+  });
+});

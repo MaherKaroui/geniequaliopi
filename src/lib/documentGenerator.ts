@@ -1,5 +1,6 @@
 import { presetBlankDocument, presetExerciceQcm } from "./formationPresets/blankDocuments";
 import { genPbncEvaluationBloc, genPbncSyntheseTitre } from "./pbncEvaluations";
+import { genPbncLivrables } from "./pbncLivrables";
 import { genAgendaFormation } from "./agendaFormation";
 import { isRegisteredFormationPreset } from "./formationPresets/registry";
 import { getOrientaEvalBesoins } from "./orientaBesoins";
@@ -644,6 +645,7 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
     }
 
     case "pbnc_evaluation_bloc": return genPbncEvaluationBloc(o, f, stagiaires, params?.stagiaireIdx ?? 0, params?.bloc ?? 1, params?.vierge === true);
+    case "pbnc_livrables": return genPbncLivrables(o, f, stagiaires, params?.stagiaireIdx ?? 0, params?.bloc ?? 1, params?.vierge === true);
     case "pbnc_synthese_titre": return genPbncSyntheseTitre(o, f, stagiaires, params?.stagiaireIdx ?? 0, params?.vierge === true);
     case "examen_final_stagiaire": {
       const si = params?.stagiaireIdx ?? 0;

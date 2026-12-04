@@ -39,7 +39,7 @@ function hash(graine: string): number {
   for (const ch of graine) a = Math.imul(a ^ ch.charCodeAt(0), 16777619);
   return a >>> 0;
 }
-function alea(graine: string): () => number {
+export function alea(graine: string): () => number {
   let a = hash(graine);
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -56,7 +56,7 @@ function tirer<T>(liste: T[], n: number, r: () => number): T[] {
 
 // ───────────────────────── projets fil rouge ─────────────────────────
 
-interface Projet {
+export interface Projet {
   commanditaire: string; structure: string; produit: string; probleme: string;
   usager: string; usagerCourt: string; equipe: string; equipeCourt: string;
   base: string; front: string; auto: string; api: string; apiUsage: string;
@@ -294,7 +294,7 @@ export function pbncDateEvaluation(s: StagiaireInfo, f: FormationInfo, bloc: num
 interface CompResult { code: string; note: number; criteres: ("S" | "P")[]; obs: string }
 interface BlocResult { projet: Projet; niveau: number; date: Date; note: number; comps: CompResult[]; axes: string[]; qr: { q: string; r: string }[]; appreciation: string; pages: number[] }
 
-function projetDe(f: FormationInfo, si: number): Projet {
+export function projetDe(f: FormationInfo, si: number): Projet {
   return PROJETS[(hash(`${norm(f.intitule)}|projet`) + si) % PROJETS.length];
 }
 function niveauDe(s: StagiaireInfo, si: number): number {

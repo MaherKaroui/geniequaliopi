@@ -1,0 +1,86 @@
+/**
+ * Product Builder No-Code (RNCP41480) : dossier des livrables attendus (référentiel) d'un bloc,
+ * rédigé pour le projet fil rouge propre au stagiaire (rang dans la session → projet distinct).
+ * Avant la date de remise (une semaine avant la soutenance du bloc) : trame vierge nominative.
+ */
+import type { FormationInfo, OrganismeInfo, StagiaireInfo } from "@/types/qualiopi";
+import { buildDocument, tableHTML } from "@/lib/docBuilder";
+import { PBNC_BLOCS } from "@/lib/pbncReferentiel";
+import { alea, pbncDateEvaluation, projetDe, type Projet } from "@/lib/pbncEvaluations";
+
+const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const fr = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+const nom = (s: StagiaireInfo) => `${s.prenom} ${s.nom}`.trim();
+const ul = (xs: string[]) => `<ul>${xs.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+const pick = <T,>(xs: T[], r: () => number) => xs[Math.floor(r() * xs.length)];
+
+/** Date de remise des livrables du bloc : 7 jours avant la soutenance. */
+export function pbncDateRemise(s: StagiaireInfo, f: FormationInfo, bloc: number): Date | null {
+  const d = pbncDateEvaluation(s, f, bloc);
+  return d ? new Date(d.getTime() - 7 * 86400000) : null;
+}
+
+type Liv = (p: Projet, r: () => number) => string;
+
+const ECRANS = (p: Projet) => [`Accueil / connexion`, `Tableau de bord ${p.usagerCourt}`, `Formulaire principal (${p.produit.split(" ")[0]})`, `Back-office ${p.equipeCourt}`, `Notifications et paramètres d'accessibilité`];
+
+const LIVRABLES: Record<number, Liv[]> = {
+  1: [
+    (p, r) => `<p><strong>Contexte :</strong> ${esc(p.commanditaire)}, ${esc(p.structure)}. Problème constaté : ${esc(p.probleme)}.</p>
+<p><strong>Parties prenantes interrogées :</strong> direction, ${esc(p.equipe)}, ${2 + Math.floor(r() * 4)} usagers représentatifs (trame d'entretien de 12 questions, entretiens adaptés aux situations de handicap).</p>
+${tableHTML(["Enjeu", "Description", "Priorité"], [["Métier", esc(p.probleme), "Haute"], ["Technique", `Intégration ${esc(p.api)} et outils existants`, "Moyenne"], ["Réglementaire", `RGPD — ${esc(p.donnees)} ; RGAA`, "Haute"], ["Calendrier", "MVP livré en 10 semaines", "Moyenne"]])}
+<p><strong>Préconisations priorisées :</strong> ${esc(p.produit)} en MVP ; indicateur clé : ${esc(p.kpi)}. Note validée par les décisionnaires.</p>`,
+    (p, r) => `<p><strong>Protocole :</strong> questionnaire en ligne (${30 + Math.floor(r() * 60)} répondants) et ${5 + Math.floor(r() * 4)} entretiens semi-directifs, consentement RGPD recueilli.</p>
+<p><strong>Constats :</strong></p>${ul([`${55 + Math.floor(r() * 30)} % des répondants confirment le problème : ${esc(p.probleme)}.`, `${esc(p.usagerCourt)} attend un parcours simple sur mobile, textes lisibles et contrastés.`, `${esc(p.equipeCourt)} souhaite réduire les saisies manuelles.`])}
+<p><strong>Veille :</strong> fiches datées (éditeurs ${esc(p.front)}, ${esc(p.auto)}, communautés no-code, CNIL) ; tendances : IA intégrée, hébergement souverain, auto-hébergement (${esc(p.autoHeberge)}).</p>`,
+    (p) => `${tableHTML(["Persona", "Profil", "Besoin principal"], [[esc(p.usagerCourt), esc(p.usager), "Agir en autonomie, en moins de 3 minutes"], [esc(p.equipeCourt), esc(p.equipe), "Suivre et traiter les demandes sans ressaisie"]])}
+<p><strong>User journey — ${esc(p.usagerCourt)} :</strong></p>${tableHTML(["Étape", "Action", "Point de friction", "Réponse produit"], [["Déclencheur", "Besoin identifié", "Ne sait pas où s'adresser", "Lien unique par SMS / e-mail"], ["Accès", "Ouvre le service", "Mot de passe oublié", "Lien magique"], ["Action", "Réalise la démarche", "Formulaire long", "3 champs, aide contextuelle"], ["Suivi", "Reçoit la confirmation", "Incertitude", `Notification via ${esc(p.api)}`]])}`,
+    (p) => `<p><strong>Spécifications fonctionnelles :</strong></p>${tableHTML(["Fonctionnalité", "Règle de gestion", "Cas limite"], [["Création de compte", "E-mail unique, consentement obligatoire", "Doublon → fusion proposée"], ["Démarche principale", `Enregistrée dans ${esc(p.base)}`, "Créneau indisponible → alternative"], ["Notifications", `Envoi via ${esc(p.api)} pour ${esc(p.apiUsage)}`, "Échec → nouvel essai à 15 min"], ["Back-office", `Accès réservé à ${esc(p.equipeCourt)} et à l'administrateur`, "Perte de droits → journalisée"]])}
+<p><strong>Spécifications techniques :</strong> base ${esc(p.base)} (tables Utilisateurs, Demandes, Ressources, Journal), interface ${esc(p.front)}, scénarios ${esc(p.auto)}, tests ${esc(p.tests)}. Planification en 4 étapes d'implémentation.</p>`,
+    (p) => `${tableHTML(["Critère (pondération)", esc(p.front), "Alternative 1", "Alternative 2"], [["Couverture fonctionnelle (30 %)", "4/5", "3/5", "4/5"], ["Coût mensuel (20 %)", "4/5", "5/5", "2/5"], ["RGPD / hébergement UE (20 %)", "4/5", "3/5", "4/5"], ["Accessibilité (15 %)", "4/5", "3/5", "3/5"], ["Courbe d'apprentissage (15 %)", "5/5", "4/5", "2/5"]])}
+<p><strong>Stack recommandée :</strong> ${esc(p.base)} + ${esc(p.front)} + ${esc(p.auto)} + ${esc(p.api)} ; dimensionnée pour ${esc(p.volume)}, sans surdimensionnement.</p>`,
+    (p) => `<p>Maquettes réalisées sous ${esc(p.maquette)} (contrastes AA, zones de clic ≥ 44 px, ordre de tabulation annoté) :</p>${tableHTML(["N°", "Interface", "Contenu"], ECRANS(p).map((e, k) => [String(k + 1), esc(e), k === 0 ? "Logo, connexion, aide" : k === 4 ? "Préférences, taille du texte" : "Liste, filtres, action principale"]))}`,
+  ],
+  2: [
+    (p, r) => `<p><strong>Méthode :</strong> hybride Scrum / Kanban (sprints de ${pick([2, 2, 3], r)} semaines), outil ${esc(p.pilotage)}.</p>${tableHTML(["Rituel", "Fréquence", "Durée", "Objectif"], [["Daily", "Quotidien", "15 min", "Synchroniser"], ["Sprint planning", "Début de sprint", "1 h", "Engager le périmètre"], ["Revue", "Fin de sprint", "45 min", `Démonstration à ${esc(p.equipeCourt)}`], ["Rétrospective", "Fin de sprint", "45 min", "Améliorer"]])}<p>Indicateurs : vélocité, délai de cycle, jalons.</p>`,
+    (p) => tableHTML(["Feature", "User story", "Critère d'acceptation", "MoSCoW"], [["Accès", `En tant que ${esc(p.usagerCourt)}, je veux me connecter sans mot de passe afin de gagner du temps`, "Lien valable 15 min", "Must"], ["Démarche", `En tant que ${esc(p.usagerCourt)}, je veux réaliser ma demande en ligne afin d'éviter d'appeler`, "Confirmation affichée et envoyée", "Must"], ["Suivi", `En tant que ${esc(p.equipeCourt)}, je veux voir les demandes du jour afin de les traiter`, "Liste filtrable", "Must"], ["Rappels", `En tant que ${esc(p.usagerCourt)}, je veux un rappel afin de ne pas oublier`, `Envoi via ${esc(p.api)}`, "Should"], ["Statistiques", `En tant que direction, je veux suivre « ${esc(p.kpi)} »`, "Tableau mensuel", "Could"]]),
+    (p) => tableHTML(["Rôle", "Profil", "Compétences attendues", "RACI"], [["Sponsor", `Direction de ${esc(p.commanditaire)}`, "Arbitrage, budget", "A"], ["Product owner", esc(p.equipe), "Connaissance métier", "R"], ["Product builder", "Stagiaire (candidat)", "No-code, UX, pilotage", "R"], ["UX designer", "Prestataire", esc(p.maquette), "C"], ["Testeur", "Usager volontaire", "Retours d'usage", "I"]]),
+    (p) => tableHTML(["Support", "Destinataire", "Rythme", "Canal"], [["Météo projet", esc(p.commanditaire), "Hebdomadaire", "E-mail accessible"], ["Démonstration", "Parties prenantes", "Fin de sprint", "Visio sous-titrée"], ["Burndown / jalons", "Équipe", "Continu", esc(p.pilotage)], ["Journal de décisions", "Tous", "À chaque arbitrage", esc(p.doc)]]),
+  ],
+  3: [
+    (p, r) => `<p><strong>URL de démonstration :</strong> application ${esc(p.front)} publiée (accès jury par compte de test). Parcours testables : connexion, démarche principale, suivi, back-office ${esc(p.equipeCourt)}.</p><p>${5 + Math.floor(r() * 4)} écrans, responsive mobile / ordinateur, contrastes et navigation clavier vérifiés.</p>`,
+    (p) => `${tableHTML(["Élément", "Description"], [["Base de données", `${esc(p.base)} : Utilisateurs, Demandes, Ressources, Journal ; champs typés, clés uniques, relations 1-n`], ["API", `${esc(p.api)} pour ${esc(p.apiUsage)} ; clé stockée en secret`], ["Automatisations", `${esc(p.auto)} : création → notification ; échec → alerte e-mail ; rapport d'exécution`], ["Sécurité", `Rôles usager / ${esc(p.equipeCourt)} / administrateur, HTTPS, journal d'accès ; ${esc(p.donnees)} protégées`]])}<p>Documentation tenue dans ${esc(p.doc)} (conventions de nommage).</p>`,
+    (p, r) => { const n = 24 + Math.floor(r() * 16); const ko = 1 + Math.floor(r() * 4); return `${tableHTML(["Indicateur", "Valeur"], [["Cas de test exécutés", String(n)], ["Réussis au premier passage", String(n - ko)], ["Anomalies corrigées", `${ko} (suivies dans ${esc(p.anomalies)})`], ["Second passage", "100 % réussis"], ["Outil", esc(p.tests)]])}`; },
+  ],
+  4: [
+    (p, r) => `<p><strong>Protocole :</strong> ${5 + Math.floor(r() * 4)} testeurs (personas ${esc(p.usagerCourt)} et ${esc(p.equipeCourt)}), 4 tâches chronométrées, questionnaire SUS, consentement recueilli.</p>${tableHTML(["Résultat", "Valeur"], [["Score SUS moyen", String(72 + Math.floor(r() * 15))], ["Taux de réussite des tâches", `${85 + Math.floor(r() * 14)} %`], ["Axe prioritaire", "Simplifier le libellé du bouton principal"]])}`,
+    (p) => tableHTML(["Public", "Module", "Format", "Durée"], [["Usagers", "Prise en main", "Tutoriel vidéo sous-titré", "10 min"], [esc(p.equipeCourt), "Traitement des demandes", "Atelier pratique", "1 h"], ["Administrateur", "Droits et paramétrage", "Guide + exercice", "2 h"]]),
+    (p) => `<p>Console ${esc(p.monitoring)} : objectifs, événements, entonnoir de conversion.</p>${tableHTML(["Rapport", "Contenu", "Rythme"], [["Rapport d'usage", `Trafic, parcours, « ${esc(p.kpi)} »`, "Mensuel"], ["Rapport de performance", "Pages de sortie, erreurs, temps de chargement", "Hebdomadaire"]])}`,
+    (p) => `<p>Cycle : collecte (retours, ${esc(p.monitoring)}) → priorisation dans ${esc(p.pilotage)} → itération → tests de non-régression (${esc(p.tests)}) → mise à jour. Comité produit mensuel avec ${esc(p.commanditaire)} ; journal de décisions.</p>`,
+    (p) => tableHTML(["Volet", "Contenu"], [["Hébergement", `${esc(p.hebergeur)}, dimensionné pour ${esc(p.volume)} ; sauvegardes quotidiennes`], ["Auto-hébergement", `${esc(p.autoHeberge)}, reverse proxy, TLS`], ["Livraison", "Export base et scénarios, transfert scripté SSH, recette post-déploiement"], ["Réversibilité", `Dépendances ${esc(p.front)}, ${esc(p.auto)}, ${esc(p.api)} ; plan de mitigation`], ["Passation", `Dossier structuré dans ${esc(p.doc)}`]]),
+  ],
+};
+
+export function genPbncLivrables(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, bloc: number, vierge = false): string {
+  const s = stagiaires[si] || stagiaires[0];
+  const b = PBNC_BLOCS[bloc - 1];
+  const remise = pbncDateRemise(s, f, b.num);
+  const rempli = !vierge && !!remise && remise.getTime() < new Date().setHours(0, 0, 0, 0);
+  const p = projetDe(f, si);
+  const r = alea(`${s.nom}|${s.prenom}|${si}|livrables${b.num}`);
+  let h = `<table style="width:100%;margin-bottom:12px"><tbody>
+<tr><th style="width:26%;text-align:left">Candidat</th><td>${esc(nom(s))}</td></tr>
+<tr><th style="text-align:left">Bloc</th><td>${b.code} – ${esc(b.intitule)}</td></tr>
+<tr><th style="text-align:left">Projet</th><td>${rempli ? `${esc(p.produit)} pour ${esc(p.commanditaire)}` : "______________________________________________"}</td></tr>
+<tr><th style="text-align:left">Date de remise</th><td>${rempli ? fr(remise!) : "____ / ____ / ________"}</td></tr></tbody></table>`;
+  if (!rempli) h += `<p style="font-size:11px;color:#6b7280"><em>Livrables à produire par le candidat avant la soutenance du bloc.</em></p>`;
+  b.livrables.forEach((l, k) => {
+    h += `<h2>Livrable ${k + 1} – ${esc(l)}</h2>`;
+    h += rempli ? LIVRABLES[b.num][k](p, r) : `<p>________________________________________________</p><p>________________________________________________</p>`;
+  });
+  return buildDocument({
+    org: o, title: `LIVRABLES ATTENDUS – BLOC ${b.num}`, subtitle: `${nom(s)} – ${b.code}`,
+    formation: f, showFormationInfo: false, stagiaires: [s], extraHtml: h,
+    signatures: { type: "2", labels: ["Le candidat", "Le formateur"], names: [nom(s), f.formateur || ""], ...(rempli ? { dates: [fr(remise!), fr(remise!)] } : {}) },
+  });
+}

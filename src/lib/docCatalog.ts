@@ -330,6 +330,7 @@ export function buildFullCatalog(
         // Product Builder No-Code (RNCP41480) : évaluation de synthèse de chaque bloc du parcours
         // (mise en situation du référentiel), plus la synthèse des 4 blocs pour le titre complet.
         const blocsPbnc = pbncBlocsParcours(f);
+        blocsPbnc.forEach((b) => add(`af_c3i11_pbnc_livrables${b}_${fi}_${si}`, `CT3 - IND 11 LIVRABLES ATTENDUS BLOC ${b} RNCP41480BC0${b} – ${s.prenom} ${s.nom}`, 3, 11, "pbnc_livrables", { fi, stagiaireIdx: si, bloc: b }));
         blocsPbnc.forEach((b) => add(`af_c3i11_pbnc_bloc${b}_${fi}_${si}`, `CT3 - IND 11 ÉVALUATION BLOC ${b} RNCP41480BC0${b} – ${s.prenom} ${s.nom}`, 3, 11, "pbnc_evaluation_bloc", { fi, stagiaireIdx: si, bloc: b }));
         if (blocsPbnc.length === 4) add(`af_c3i11_pbnc_synthese_${fi}_${si}`, `CT3 - IND 11 SYNTHÈSE DES ÉVALUATIONS DU TITRE RNCP41480 – ${s.prenom} ${s.nom}`, 3, 11, "pbnc_synthese_titre", { fi, stagiaireIdx: si });
 
