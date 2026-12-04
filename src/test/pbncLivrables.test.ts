@@ -12,7 +12,7 @@ describe("livrables PBNC", () => {
     expect(a).not.toEqual(b);
   });
   it("blocs 1 à 4 : tous les livrables rédigés et différents entre 13 stagiaires", () => {
-    const many = Array.from({ length: 13 }, (_, i) => ({ nom: `NOM${i}`, prenom: `P${i}` }));
+    const many: any[] = Array.from({ length: 13 }, (_, i) => ({ nom: `NOM${i}`, prenom: `P${i}` }));
     for (const b of [1, 2, 3, 4]) {
       const hs = many.map((_, i) => genPbncLivrables(o, f, many, i, b).replace(/NOM\d+|P\d+/g, ""));
       expect(new Set(hs).size).toBe(13);
