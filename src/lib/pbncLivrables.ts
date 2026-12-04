@@ -3,7 +3,7 @@
  * rédigé pour le projet fil rouge propre au stagiaire (rang dans la session → projet distinct).
  * Avant la date de remise (une semaine avant la soutenance du bloc) : trame vierge nominative.
  */
-import { ecransApplication, galerieHTML, verbatims, appNom } from "./pbncMaquettes";
+import { ecransApplication, galerieHTML, verbatims, appNom, schemaLivrable } from "./pbncMaquettes";
 import type { FormationInfo, OrganismeInfo, StagiaireInfo } from "@/types/qualiopi";
 import { buildDocument, tableHTML } from "@/lib/docBuilder";
 import { PBNC_BLOCS } from "@/lib/pbncReferentiel";
@@ -140,7 +140,7 @@ function livrableComplet(bloc: number, k: number, titre: string, p: Projet, s: S
     `${esc(nom(s))} a documenté chaque décision dans ${esc(p.doc)} pour en garder la trace.`,
     `${esc(nom(s))} a impliqué ${esc(p.usagerCourt)} dès la première version pour tester les hypothèses.`,
   ], r)}</p>
-<h3>3. Contenu</h3>${LIVRABLES[bloc][k](p, r, { s, remise })}
+<h3>3. Contenu</h3>${LIVRABLES[bloc][k](p, r, { s, remise })}${(() => { const sc = schemaLivrable(bloc, k, p, r, nom(s)); return sc.length ? `<p><strong>Illustration :</strong></p>${galerieHTML(sc, "Illustration")}` : ""; })()}
 <h3>4. Points de vigilance et décisions</h3>${ul(vig.map(esc))}
 <h3>5. Validation</h3>${tableHTML(["Étape", "Responsable", "Date", "Statut"], [["Relecture", esc(p.equipeCourt), fr(new Date(remise.getTime() - 3 * 86400000)), "Fait"], ["Validation", `Direction de ${esc(p.commanditaire)}`, fr(new Date(remise.getTime() - 86400000)), "Validé"], ["Remise au jury", esc(nom(s)), fr(remise), "Remis"]])}`;
 }
