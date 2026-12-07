@@ -39,7 +39,8 @@ describe("RS7121 TOUPIE MakeUp", () => {
     for (const r of reps) {
       expect(r.note).toBeGreaterThanOrEqual(SEUIL_RS7121);
       expect(r.admis).toBe(true);
-      expect(new Set(r.hygiene).size).toBe(5);
+      expect(r.hygiene).toHaveLength(5);
+      expect(r.hygiene.filter((h) => h.element >= 0).length).toBeGreaterThanOrEqual(4);
       r.grille.forEach((g) => expect(g).toHaveLength(4));
     }
   });
@@ -58,6 +59,7 @@ describe("RS7121 TOUPIE MakeUp", () => {
     const sujets = fichiers.filter((f) => f.chemin.endsWith("1_Epreuve_ecrite_RS7121.pdf"));
     expect(sujets).toHaveLength(6);
     expect(fichiers.filter((f) => f.chemin.endsWith("5_Feuille_d_emargement.pdf"))).toHaveLength(6);
+    expect(fichiers.filter((f) => f.chemin.endsWith("2_Grille_jury_RS7121.xlsx"))).toHaveLength(6);
     const pv = fichiers.find((f) => f.chemin.includes("PV_session_2026-12-04"))!;
     expect((await PDFDocument.load(pv.donnees)).getPageCount()).toBe(2);
     expect((await PDFDocument.load(sujets[0].donnees)).getPageCount()).toBe(15);

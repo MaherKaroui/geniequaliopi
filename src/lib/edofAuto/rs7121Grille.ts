@@ -1,0 +1,158 @@
+/**
+ * RS7121 — grille de notation officielle du jury (public/edof-auto/rs7121/grilles-jury.xlsx), remplie pour chaque
+ * candidat. On écrit directement dans le XML des feuilles : mise en forme, logos et formules du certificateur restent
+ * intacts, et Excel recalcule les totaux (onglet SCORE) à l'ouverture.
+ */
+import JSZip from "jszip";
+import { frDate, type EdofCandidat } from "./candidats";
+import { CORRIGE_GRILLE, CORRIGE_MOUSTACHES, CORRIGE_VISAGES, LIGNES_PRATIQUE, pointsEcrit, type ReponsesRS7121 } from "./rs7121";
+import type { ChargeurModele, ContexteRS7650, Jure } from "./rs7650Pdf";
+
+const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+type Valeur = string | number | { f: string };
+
+const colonne = (ref: string) => ref.replace(/\d+$/, "");
+const indexColonne = (col: string) => [...col].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+
+/** Écrit des valeurs dans une feuille en gardant le style de chaque cellule. */
+function ecrireCellules(xml: string, valeurs: Record<string, Valeur>): string {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const data = doc.getElementsByTagNameNS(NS, "sheetData")[0];
+  const lignes = new Map<number, Element>();
+  for (const row of Array.from(data.getElementsByTagNameNS(NS, "row"))) lignes.set(+row.getAttribute("r")!, row);
+  for (const [ref, v] of Object.entries(valeurs)) {
+    const r = +ref.replace(/^[A-Z]+/, "");
+    let row = lignes.get(r);
+    if (!row) {
+      row = doc.createElementNS(NS, "row");
+      row.setAttribute("r", String(r));
+      const suivante = [...lignes.keys()].sort((a, b) => a - b).find((k) => k > r);
+      data.insertBefore(row, suivante ? lignes.get(suivante)! : null);
+      lignes.set(r, row);
+    }
+    let c = Array.from(row.getElementsByTagNameNS(NS, "c")).find((x) => x.getAttribute("r") === ref);
+    if (!c) {
+      c = doc.createElementNS(NS, "c");
+      c.setAttribute("r", ref);
+      const apres = Array.from(row.getElementsByTagNameNS(NS, "c")).find((x) => indexColonne(colonne(x.getAttribute("r")!)) > indexColonne(colonne(ref)));
+      row.insertBefore(c, apres || null);
+    }
+    while (c.firstChild) c.removeChild(c.firstChild);
+    c.removeAttribute("t");
+    if (typeof v === "number") {
+      const e = doc.createElementNS(NS, "v"); e.textContent = String(v); c.appendChild(e);
+    } else if (typeof v === "object") {
+      const e = doc.createElementNS(NS, "f"); e.textContent = v.f; c.appendChild(e);
+    } else {
+      c.setAttribute("t", "inlineStr");
+      const is = doc.createElementNS(NS, "is"), t = doc.createElementNS(NS, "t");
+      t.setAttribute("xml:space", "preserve");
+      t.textContent = v;
+      is.appendChild(t); c.appendChild(is);
+    }
+  }
+  return new XMLSerializer().serializeToString(doc);
+}
+
+/** « 14:00 » + minutes → « 15 h 01 ». */
+function heurePlus(hhmm: string, minutes: number) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const t = (h || 0) * 60 + (m || 0) + minutes;
+  return `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, "0")}`;
+}
+
+/** « Prénom Nom » → « NOM Prénom », comme dans le modèle (« ALTAMURA Angela »). */
+const nomGrille = (j?: Jure) => {
+  if (!j?.nom) return "";
+  const [prenom, ...reste] = j.nom.trim().split(/\s+/);
+  return reste.length ? `${reste.join(" ").toUpperCase()} ${prenom}` : j.nom;
+};
+
+const NIVEAUX = ["C", "D", "E", "F", "G"]; // a … e
+const COMMENTAIRES_PRATIQUE = [
+  "Gestes sûrs et précis, hygiène respectée tout au long de la prestation.",
+  "Bonne maîtrise du rasoir ; contours à affiner sur la nuque.",
+  "Prestation soignée, bonne écoute du modèle et résultat harmonieux.",
+  "Technique maîtrisée, temps respecté ; vigilance sur l'étirement de la peau.",
+];
+
+export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat, rep: ReponsesRS7121): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(await charger("grilles-jury.xlsx"));
+  const debut = ctx.epreuve?.debut || "14:00";
+  const date = frDate(c.dateFin);
+  const candidat = `${c.nom} ${c.prenom}`.trim();
+  const evaluateur = ctx.jury[0], responsable = ctx.jury[2], delivrance = ctx.jury[3]?.nom ? ctx.jury[3] : ctx.jury[2];
+  // Écrit 1 h 01, puis matériel 15 min, puis pratique et oral 2 h 30 : 3 h 46 de passage.
+  const horaires = { ecrit: [0, 61], materiel: [61, 76], pratique: [76, 226] } as const;
+
+  const entete = (ligneDate: number, ligneCandidat: number, [d, f]: readonly [number, number]): Record<string, Valeur> => {
+    const out: Record<string, Valeur> = {
+      [`B${ligneDate}`]: date,
+      [`G${ligneDate}`]: heurePlus(debut, d),
+      [`K${ligneDate}`]: `Horaires fin: ${heurePlus(debut, f)}`,
+    };
+    ([[0, c.telephone, c.email, candidat], [1, evaluateur?.telephone, evaluateur?.email, nomGrille(evaluateur)],
+      [2, responsable?.telephone, responsable?.email, nomGrille(responsable)], [3, delivrance?.telephone, delivrance?.email, nomGrille(delivrance)]] as const)
+      .forEach(([k, tel, mail, nom]) => {
+        if (nom) out[`B${ligneCandidat + k}`] = nom;
+        if (tel) out[`J${ligneCandidat + k}`] = tel;
+        if (mail) out[`K${ligneCandidat + k}`] = mail;
+      });
+    return out;
+  };
+  const juste = (ligne: number, ok: boolean): Record<string, Valeur> => ({ [`${ok ? "C" : "G"}${ligne}`]: "x" });
+
+  // Épreuve écrite : une ligne par dessin, dans l'ordre des photos.
+  const ecrit: Record<string, Valeur> = { ...entete(10, 14, horaires.ecrit), A64: `Prénom et nom du/de la candidat(e) : ${c.prenom} ${c.nom}` };
+  const pts = pointsEcrit(rep);
+  rep.barbes.forEach((x, n) => Object.assign(ecrit, juste(32 + n, x === n)));
+  rep.moustaches.forEach((x, n) => Object.assign(ecrit, juste(44 + n, x === CORRIGE_MOUSTACHES[n])));
+  rep.favoris.forEach((x, n) => Object.assign(ecrit, juste(58 + n, x === n)));
+  rep.visages.forEach((x, n) => Object.assign(ecrit, juste(68 + n, x === CORRIGE_VISAGES[n])));
+  [76, 82, 88, 94].forEach((l0, v) => CORRIGE_GRILLE[v].forEach((d, k) => Object.assign(ecrit, juste(l0 + k, rep.grille[v].includes(d)))));
+  [0, 1, 2, 3, 4].forEach((e) => Object.assign(ecrit, juste(100 + e, rep.hygiene.some((h) => h.element === e))));
+  ecrit.A106 = `Commentaires : ${pts.barbes + pts.moustaches + pts.favoris === 26 ? "identification des barbes, moustaches et favoris sans erreur" : "identification des barbes, moustaches et favoris globalement maîtrisée"} ; `
+    + `étude des visages ${pts.visages + pts.grille.reduce((a, b) => a + b, 0)}/20 ; hygiène ${pts.hygiene}/5. Écrit ${rep.note}/51.`;
+
+  // Épreuve matérielle : élément présenté (a) ou absent (e).
+  const materiel: Record<string, Valeur> = entete(8, 10, horaires.materiel);
+  const lignesMateriel = [...Array.from({ length: 18 }, (_, i) => 26 + i), ...Array.from({ length: 8 }, (_, i) => 47 + i), 57, 58];
+  lignesMateriel.forEach((l, i) => Object.assign(materiel, juste(l, rep.materiel[i])));
+
+  // Épreuve pratique et orale : niveau a à e par geste, oral noté directement.
+  const pratique: Record<string, Valeur> = {
+    ...entete(9, 12, horaires.pratique),
+    A61: `Prénom et nom du/de la candidat(e) : ${c.prenom} ${c.nom}`,
+    A121: `Prénom et nom du/de la candidat(e) : ${c.prenom} ${c.nom}`,
+    C30: "x", C31: "x",
+    // Le modèle laisse 0 en H155 : la note de la ligne 156 (résultat final) est reprise dans le total.
+    H155: { f: "H156" },
+    H160: rep.oral[0], H161: rep.oral[1], H162: rep.oral[2],
+    A165: `Commentaires : ${COMMENTAIRES_PRATIQUE[(c.nom.length + c.prenom.length) % COMMENTAIRES_PRATIQUE.length]}`,
+  };
+  LIGNES_PRATIQUE.forEach((l, i) => { pratique[`${NIVEAUX[rep.pratique[i]]}${l}`] = "x"; });
+
+  // Synthèse : identité, date, jury.
+  const score: Record<string, Valeur> = {
+    A3: candidat, B3: date,
+    C3: [nomGrille(ctx.jury[0]), nomGrille(ctx.jury[1])].filter(Boolean).join(" / "),
+    H3: nomGrille(responsable),
+  };
+
+  const feuilles: Record<string, Record<string, Valeur>> = {
+    "xl/worksheets/sheet1.xml": score, "xl/worksheets/sheet2.xml": ecrit,
+    "xl/worksheets/sheet3.xml": materiel, "xl/worksheets/sheet4.xml": pratique,
+  };
+  for (const [chemin, valeurs] of Object.entries(feuilles)) zip.file(chemin, ecrireCellules(await zip.file(chemin)!.async("string"), valeurs));
+  // Recalcul complet à l'ouverture (totaux et onglet SCORE) ; l'ancienne chaîne de calcul est retirée.
+  const wb = (await zip.file("xl/workbook.xml")!.async("string")).replace(/<calcPr([^>]*?)\/>/, (_, a) => `<calcPr${a.replace(/\s*fullCalcOnLoad="[^"]*"/, "")} fullCalcOnLoad="1"/>`);
+  zip.file("xl/workbook.xml", wb);
+  if (zip.file("xl/calcChain.xml")) {
+    zip.remove("xl/calcChain.xml");
+    const ct = await zip.file("[Content_Types].xml")!.async("string");
+    zip.file("[Content_Types].xml", ct.replace(/<Override[^>]*calcChain[^>]*\/>/, ""));
+    const rels = await zip.file("xl/_rels/workbook.xml.rels")!.async("string");
+    zip.file("xl/_rels/workbook.xml.rels", rels.replace(/<Relationship[^>]*calcChain[^>]*\/>/, ""));
+  }
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}

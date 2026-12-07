@@ -490,11 +490,13 @@ export default function AutomatisationEDOF() {
                   </div>
                 )}
                 {(jurys[code] || []).map((j, i) => (
-                  <div key={i} className="grid grid-cols-[70px_1fr_0.7fr_1fr_auto] gap-2 items-center">
+                  <div key={i} className="grid grid-cols-[60px_1fr_0.6fr_1fr_0.7fr_1fr_auto] gap-2 items-center">
                     <Input value={j.civilite} onChange={(e) => setJure(code, i, "civilite", e.target.value)} />
                     <Input value={j.nom} placeholder="Nom et prénom" onChange={(e) => setJure(code, i, "nom", e.target.value)} />
                     <Input value={j.statut} placeholder="Statut" onChange={(e) => setJure(code, i, "statut", e.target.value)} />
                     <Input value={j.qualite} placeholder="Qualité" onChange={(e) => setJure(code, i, "qualite", e.target.value)} />
+                    <Input value={j.telephone ?? ""} placeholder="Téléphone" onChange={(e) => setJure(code, i, "telephone", e.target.value)} />
+                    <Input type="email" value={j.email ?? ""} placeholder="E-mail" onChange={(e) => setJure(code, i, "email", e.target.value)} />
                     <SignatureChamp compact libelle={`Signature de ${j.nom || `juré ${i + 1}`}`} valeur={sigJurys[code]?.[i]}
                       onChange={(v) => setSigJurys((s) => { const l = [...(s[code] || [])]; l[i] = v; return { ...s, [code]: l }; })} />
                   </div>

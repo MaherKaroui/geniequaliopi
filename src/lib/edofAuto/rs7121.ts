@@ -8,15 +8,18 @@
  * - PV de session : rempli dans l'écriture unique des PV (jury / responsable de session),
  *   5 candidats par page, page dupliquée au-delà.
  *
- * Corrigé établi sur les photos et dessins du sujet (pas de corrigé fourni par le certificateur).
+ * Corrigé : grille de notation officielle du jury (RS7121_Grilles_jury.xlsx, onglet EVAL TEB (ECRIT)), dont les
+ * lignes suivent l'ordre des photos (barbes, moustaches, favoris, visages) et donnent les dessins attendus par visage.
+ * Le jury corrige à l'encre rouge sur la copie (✓, ✗, bonne case entourée, totaux) et remplit la grille Excel.
  */
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, rgb, type PDFPage } from "pdf-lib";
 import { frDate, type EdofCandidat, type SessionExamen } from "./candidats";
 import { ECRITURE_PV, ecriture, Plume, type Ecriture } from "./manuscrit";
 import { CASES_BARBES, CASES_FAVORIS, CASES_GRILLE, CASES_MOUSTACHES, CASES_VISAGES } from "./rs7121Layout";
 import { rng } from "./rs7650Reponses";
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack } from "./rs7650Pdf";
 import { cleCandidat, poserImage } from "./signatures";
+import { remplirGrilleRS7121 } from "./rs7121Grille";
 
 export const chargeurRS7121: ChargeurModele = async (f) => {
   const r = await fetch(`/edof-auto/rs7121/${f}`);
@@ -31,18 +34,18 @@ export const MOUSTACHES = ["Dali", "Clark Gable", "Française", "Magnum", "Gaulo
 export const FAVORIS = ["Epais", "Biseauté", "Droits", "Allongés"];
 export const FORMES = ["Carré", "Allongé", "Ovale", "Rond"];
 
-/** Barbes n° 1 à 10 (index dans BARBES). */
-export const CORRIGE_BARBES = [0, 1, 2, 3, 8, 5, 6, 7, 5, 4];
-/** Moustaches n° 1 à 12 (index dans MOUSTACHES). */
-export const CORRIGE_MOUSTACHES = [9, 1, 2, 6, 8, 0, 4, 5, 7, 10, 11, 3];
+/** Barbes n° 1 à 10 (index dans BARBES) : ordre des lignes de la grille officielle. */
+export const CORRIGE_BARBES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+/** Moustaches n° 1 à 12 (index dans MOUSTACHES) : Dali, Clark Gable, Française, Charlot, Fu Manchu, Crocs,
+ *  Gauloise, Anglaise, Fer à cheval, Hippie, Magnum, Brosse. */
+export const CORRIGE_MOUSTACHES = [0, 1, 2, 6, 8, 9, 4, 5, 7, 10, 3, 11];
 /** Favoris n° 1 à 4 (index dans FAVORIS). */
-export const CORRIGE_FAVORIS = [3, 2, 0, 1];
-/** Visages n° 1 à 4 (index dans FORMES). */
-export const CORRIGE_VISAGES = [0, 3, 1, 2];
-/** Pour chaque visage, les 4 dessins (0 = L1A … 15 = L4D) qui conviennent à sa forme :
- *  carré → barbes pleines qui arrondissent la mâchoire ; rond → barbiches et boucs qui allongent ;
- *  allongé → moustaches larges et favoris qui élargissent ; ovale → formes légères, tout lui va. */
-export const CORRIGE_GRILLE = [[3, 7, 8, 9], [2, 5, 11, 15], [0, 6, 10, 14], [1, 4, 12, 13]];
+export const CORRIGE_FAVORIS = [0, 1, 2, 3];
+/** Visages n° 1 à 4 (index dans FORMES) : allongé, rond, ovale, carré. */
+export const CORRIGE_VISAGES = [1, 3, 2, 0];
+/** Pour chaque visage, les 4 dessins attendus (0 = L1A … 15 = L4D), dans l'ordre des lignes de la grille :
+ *  allongé L1A L2C L3B L4C ; rond L1C L2A L3D L4A ; ovale L1D L2D L3A L4B ; carré L1B L2B L3C L4D. */
+export const CORRIGE_GRILLE = [[0, 6, 9, 14], [2, 4, 11, 12], [3, 7, 8, 13], [1, 5, 10, 15]];
 
 /** Confusions plausibles (mauvaise réponse tirée parmi elles). */
 const CONFUSIONS_BARBES: Record<number, number[]> = { 0: [1, 7], 1: [0, 7], 2: [5, 6], 3: [8], 4: [9, 7], 5: [6, 2, 8], 6: [5], 7: [1, 4], 8: [3, 5], 9: [4] };
@@ -50,20 +53,25 @@ const CONFUSIONS_MOUSTACHES: Record<number, number[]> = { 0: [9], 1: [5, 2], 2: 
 const CONFUSIONS_FAVORIS: Record<number, number[]> = { 0: [2], 1: [2, 3], 2: [1, 0], 3: [0, 1] };
 const CONFUSIONS_VISAGES: Record<number, number[]> = { 0: [3], 1: [2], 2: [1], 3: [0] };
 
-/** Matériel d'hygiène : chaque élément a plusieurs formulations, comme sous la plume de candidats différents. */
+/** Hygiène (Cr2.2) : les 5 éléments attendus par la grille, chacun sous plusieurs formulations de candidat. */
+export const HYGIENE_ATTENDUE = ["Lingettes désinfectantes", "Boîte de mouchoirs jetables", "Peignoir", "Serviette chaude et froide", "Stérilisateur"];
 const HYGIENE: string[][] = [
-  ["Stérilisateur ou bac de désinfection pour les outils (ciseaux, peignes)", "Bac à désinfection type Barbicide pour peignes et ciseaux", "Désinfectant pour les outils entre chaque client"],
-  ["Rasoir à lame jetable : une lame neuve pour chaque client", "Lames de rasoir neuves changées à chaque client", "Shavette avec lames à usage unique"],
-  ["Serviettes propres pour chaque client, lavées à 60 °C", "Serviettes chaudes et propres, une par client", "Linge propre (serviettes) changé à chaque client"],
-  ["Gants jetables et gel hydroalcoolique", "Gel hydroalcoolique pour les mains + gants", "Se laver les mains, gants à usage unique"],
-  ["Spray désinfectant pour la tondeuse et les sabots", "Spray nettoyant désinfectant pour les tondeuses", "Huile et spray désinfectant pour tondeuse"],
-  ["Blaireau et bol nettoyés et désinfectés après usage", "Blaireau propre, rincé et séché entre chaque client", "Bol de rasage et blaireau désinfectés"],
-  ["Collerette ou papier de cou jetable", "Bande de cou à usage unique", "Papier de cou jetable pour protéger le client"],
-  ["Collecteur pour les lames usagées", "Boîte à aiguilles / collecteur pour jeter les lames", "Récipient de sécurité pour lames usagées"],
-  ["Pierre d'alun ou crayon hémostatique en cas de coupure", "Pierre d'alun pour les petites coupures", "Crayon hémostatique (petites coupures)"],
-  ["Lotion antiseptique après rasage", "Lotion après-rasage antiseptique", "Antiseptique pour la peau après le rasage"],
-  ["Brosse et peignes nettoyés et désinfectés", "Peignes désinfectés entre chaque client", "Brosse à barbe propre et désinfectée"],
-  ["Poubelle à pédale avec couvercle", "Poubelle fermée à pédale", "Poubelle à pédale pour les déchets"],
+  ["Lingettes désinfectantes", "Lingettes désinfectantes pour le plan de travail", "Lingettes antibactériennes pour nettoyer le poste"],
+  ["Boîte de mouchoirs jetables", "Mouchoirs jetables (usage unique)", "Mouchoirs en papier jetables"],
+  ["Peignoir propre pour chaque client", "Un peignoir", "Peignoir de protection lavé après chaque client"],
+  ["Serviette chaude et serviette froide", "Serviettes chaudes et froides propres", "Serviette chaude / serviette froide"],
+  ["Stérilisateur pour les outils", "Stérilisateur (rasoir, ciseaux, peignes)", "Un stérilisateur pour le matériel"],
+];
+/** Réponses hors grille (0 point) qu'un candidat peut citer à la place d'un élément attendu. */
+const HYGIENE_HORS_GRILLE = ["Gel hydroalcoolique", "Gants jetables", "Spray désinfectant pour la tondeuse", "Collecteur pour les lames usagées"];
+
+/** Épreuve matérielle (onglet EVAL TEB (MATERIEL)) : 18 + 8 + 2 éléments présentés ou non. */
+export const NB_MATERIEL = 28;
+/** Épreuve pratique et orale : lignes notées a à e (coefficient), dans l'ordre de l'onglet EVAL TEB (PRATIQUE). */
+export const LIGNES_PRATIQUE = [
+  34, 35, 40, 41, 42, 43, 44, 48, 49, 67, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78, 80, 82, 83, 84, 85, 86, 87,
+  92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 109, 110, 111,
+  125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 140, 141, 142, 143, 147, 148, 151, 152, 153, 156,
 ];
 
 export interface ReponsesRS7121 {
@@ -73,7 +81,13 @@ export interface ReponsesRS7121 {
   visages: number[];
   /** dessins cochés pour chaque visage */
   grille: number[][];
-  hygiene: string[];
+  /** lignes écrites, avec l'élément attendu qu'elles citent (-1 : hors grille) */
+  hygiene: { texte: string; element: number }[];
+  /** épreuve matérielle : élément présenté ou non */
+  materiel: boolean[];
+  /** épreuve pratique : niveau par ligne de LIGNES_PRATIQUE (0 = a … 4 = e), puis les 3 points de l'oral (1 ou 0,5) */
+  pratique: number[];
+  oral: number[];
   note: number;
   admis: boolean;
   /** style des marques de ce candidat */
@@ -111,12 +125,18 @@ export function reponsesRS7121(c: EdofCandidat): ReponsesRS7121 {
     const libres = Array.from({ length: 16 }, (_, i) => i).filter((i) => !grille[v].includes(i));
     grille[v][Math.floor(r() * 4)] = pick(r, libres);
   }
-  // Matériel d'hygiène : 5 éléments différents, formulés à la façon du candidat.
-  const hygiene = shuffle(r, HYGIENE).slice(0, 5).map((v) => pick(r, v));
+  // Hygiène : les 5 éléments attendus, dans l'ordre du candidat ; un sur trois en remplace un par une réponse hors grille.
+  const hygiene = shuffle(r, HYGIENE.map((v, element) => ({ texte: pick(r, v), element })));
+  if (r() < 0.34) hygiene[Math.floor(r() * 5)] = { texte: pick(r, HYGIENE_HORS_GRILLE), element: -1 };
+  // Épreuves matérielle et pratique (notées par le jury) : 0 à 2 oublis, quelques gestes en b, rarement en c.
+  const materiel = Array.from({ length: NB_MATERIEL }, () => true);
+  for (let k = Math.floor(r() * 3); k > 0; k--) materiel[Math.floor(r() * NB_MATERIEL)] = false;
+  const pratique = LIGNES_PRATIQUE.map(() => { const x = r(); return x < 0.72 ? 0 : x < 0.95 ? 1 : 2; });
+  const oral = [1, 1, r() < 0.3 ? 0.5 : 1];
   const justes = (rep: number[], corr: number[]) => rep.filter((x, i) => x === corr[i]).length;
   const note = justes(barbes, CORRIGE_BARBES) + justes(moustaches, CORRIGE_MOUSTACHES) + justes(favoris, CORRIGE_FAVORIS)
-    + justes(visages, CORRIGE_VISAGES) + grille.reduce((n, g, v) => n + g.filter((x) => CORRIGE_GRILLE[v].includes(x)).length, 0) + hygiene.length;
-  return { barbes, moustaches, favoris, visages, grille, hygiene, note, admis: note >= SEUIL_RS7121, marque: r() < 0.5 ? "croix" : "coche" };
+    + justes(visages, CORRIGE_VISAGES) + grille.reduce((n, g, v) => n + g.filter((x) => CORRIGE_GRILLE[v].includes(x)).length, 0) + hygiene.filter((h) => h.element >= 0).length;
+  return { barbes, moustaches, favoris, visages, grille, hygiene, materiel, pratique, oral, note, admis: note >= SEUIL_RS7121, marque: r() < 0.5 ? "croix" : "coche" };
 }
 
 // ─── Sujet de l'épreuve écrite ────────────────────────────────────────────────
@@ -159,13 +179,15 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
     const [nom, prenom] = decouperNom(j.nom);
     cellule(pj, nom, COLS_P2.nom, COLS_P2.prenom, y);
     cellule(pj, prenom, COLS_P2.prenom, COLS_P2.tel, y);
+    if (j.telephone) cellule(pj, j.telephone, COLS_P2.tel, COLS_P2.email, y, 10);
+    if (j.email) cellule(pj, j.email, COLS_P2.email, COLS_P2.signature, y, 9.5);
     await poserImage(pdf, pages[1], ctx.signatures?.jurys?.[k], COLS_P2.signature + 4, y - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
   }
   p.texte(frDate(c.dateFin), 200, 401, 11);
   p.texte(heure(ctx.epreuve?.debut || "14:00"), 402, 401, 11);
   p.texte(heure(ctx.epreuve?.fin || "17:46"), 597, 401, 11);
 
-  // Cases cochées : la case de l'option choisie pour chaque dessin.
+  // Cases cochées par le candidat : la case de l'option choisie pour chaque dessin.
   const cocher = (i: number, cases: number[][][], choix: number[]) =>
     choix.forEach((o, n) => { const [x, y] = cases[n][o]; plume(i).coche(x, y, 3.4, rep.marque); });
   cocher(4, CASES_BARBES, rep.barbes);
@@ -174,14 +196,75 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
   cocher(8, CASES_VISAGES, rep.visages);
   rep.grille.forEach((dessins, v) => dessins.forEach((d) => { const [x, y] = CASES_GRILLE[v][d]; plume(9 + v).coche(x, y, 3.4, rep.marque); }));
 
-  // Page 14 : matériel d'hygiène, un élément par numéro (deux lignes au plus).
-  // Écrit SUR la ligne pointillée (les points sont à ~3 pt au-dessus du bas de leur ligne de texte).
+  // Page 14 : hygiène, un élément par numéro (deux lignes au plus), écrit SUR la ligne pointillée.
   // Le candidat désigné barre un mot mal parti sur l'une de ses réponses.
   const p13 = plume(13);
   const ligneRaturee = rature ? Math.floor(rng(`rature-hygiene|${cleCandidat(c)}`)() * rep.hygiene.length) : -1;
-  rep.hygiene.forEach((t, k) =>
-    p13.lignes(t, 560, 11).slice(0, 2).forEach((l, n) => p13.texte(l, 84 + n * 6, HYGIENE_Y[k] + n * 14 - 3.4, 11, undefined, k === ligneRaturee && n === 0)));
+  rep.hygiene.forEach((h, k) =>
+    p13.lignes(h.texte, 560, 11).slice(0, 2).forEach((l, n) => p13.texte(l, 84 + n * 6, HYGIENE_Y[k] + n * 14 - 3.4, 11, undefined, k === ligneRaturee && n === 0)));
+
+  corrigerEnRouge(pages, { ...jury, encre: ROUGE }, rep);
   return pdf.save();
+}
+
+/** Encre du correcteur. */
+const ROUGE = rgb(0.8, 0.05, 0.07);
+
+/** Points de chaque partie de l'écrit, dans l'ordre de la grille officielle. */
+export function pointsEcrit(rep: ReponsesRS7121) {
+  const justes = (r: number[], corr: number[]) => r.filter((x, i) => x === corr[i]).length;
+  return {
+    barbes: justes(rep.barbes, CORRIGE_BARBES),
+    moustaches: justes(rep.moustaches, CORRIGE_MOUSTACHES),
+    favoris: justes(rep.favoris, CORRIGE_FAVORIS),
+    visages: justes(rep.visages, CORRIGE_VISAGES),
+    grille: rep.grille.map((g, v) => g.filter((d) => CORRIGE_GRILLE[v].includes(d)).length),
+    hygiene: rep.hygiene.filter((h) => h.element >= 0).length,
+  };
+}
+
+/**
+ * Correction du jury au stylo rouge : ✓ à côté d'une bonne réponse, ✗ à côté d'une mauvaise et la bonne case
+ * entourée, total de chaque partie en haut de page, note de l'écrit en page 2.
+ */
+function corrigerEnRouge(pages: PDFPage[], rouge: Ecriture, rep: ReponsesRS7121) {
+  const pts = pointsEcrit(rep);
+  const stylo = (i: number) => new Plume(pages[i], rouge);
+  const identification = (i: number, cases: number[][][], choix: number[], corr: number[]) => {
+    const w = stylo(i);
+    choix.forEach((o, n) => {
+      const [x, y] = cases[n][o];
+      if (o === corr[n]) w.coche(x + 11, y, 3.6, "coche");
+      else { w.coche(x + 11, y, 3.2, "croix"); const [cx, cy] = cases[n][corr[n]]; w.cercle(cx, cy, 7.5, 7); }
+    });
+  };
+  const total = (i: number, t: string) => stylo(i).texte(t, 640, 70, 14);
+  identification(4, CASES_BARBES, rep.barbes, CORRIGE_BARBES);
+  total(4, `Barbes : ${pts.barbes}/10`);
+  identification(6, CASES_MOUSTACHES, rep.moustaches, CORRIGE_MOUSTACHES);
+  total(6, `Moustaches : ${pts.moustaches}/12`);
+  identification(7, CASES_FAVORIS, rep.favoris, CORRIGE_FAVORIS);
+  total(7, `Favoris : ${pts.favoris}/4`);
+  identification(8, CASES_VISAGES, rep.visages, CORRIGE_VISAGES);
+  total(8, `Formes : ${pts.visages}/4`);
+  rep.grille.forEach((dessins, v) => {
+    const w = stylo(9 + v);
+    for (let d = 0; d < 16; d++) {
+      const [x, y] = CASES_GRILLE[v][d];
+      const attendu = CORRIGE_GRILLE[v].includes(d), coche = dessins.includes(d);
+      if (coche && attendu) w.coche(x + 11, y, 3.6, "coche");
+      else if (coche) w.coche(x + 11, y, 3.2, "croix");
+      else if (attendu) w.cercle(x, y, 7.5, 7);
+    }
+    stylo(9 + v).texte(`${pts.grille[v]}/4`, 360, 385, 16); // sous la photo du visage (la grille occupe la droite)
+  });
+  const w13 = stylo(13);
+  rep.hygiene.forEach((h, k) => {
+    if (h.element >= 0) w13.coche(735, HYGIENE_Y[k] - 6, 4, "coche");
+    else { w13.coche(735, HYGIENE_Y[k] - 6, 3.6, "croix"); w13.texte("hors grille", 748, HYGIENE_Y[k] - 3, 10); }
+  });
+  total(13, `Hygiène : ${pts.hygiene}/5`);
+  stylo(1).texte(`Note de l'écrit : ${rep.note}/${NOTE_MAX_RS7121} – ${rep.admis ? "acquis" : "non acquis"}`, 470, 450, 14);
 }
 
 // ─── PV de session ────────────────────────────────────────────────────────────
@@ -238,6 +321,7 @@ export async function genererSessionRS7121(
     const c = s.candidats[i];
     const base = `${dossier}/${String(i + 1).padStart(2, "0")}_${slug(`${c.nom}_${c.prenom}`)}`;
     fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/1_Epreuve_ecrite_RS7121.pdf`, donnees: await remplirSujetRS7121(charger, ctx, c, reponsesRS7121(c), i === raturant) });
+    fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/2_Grille_jury_RS7121.xlsx`, donnees: await remplirGrilleRS7121(charger, ctx, c, reponsesRS7121(c)) });
     progression?.();
   }
   fichiers.push({ chemin: `${dossier}/PV_session_${s.dateExamen}.pdf`, donnees: await remplirPVRS7121(charger, ctx, s) });

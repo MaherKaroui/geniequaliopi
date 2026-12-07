@@ -14,7 +14,7 @@ import { PRAT_CRITERES, THEO_QUESTIONS, THEO_TOTAUX_P6 } from "./rs7650Layout";
 import { CORRIGE_THEO, genererReponses, NOTE_MAX_THEO, type ReponsesCandidat } from "./rs7650Reponses";
 import { cleCandidat, marqueCentre, poserImage, type SignaturesEval } from "./signatures";
 
-export interface Jure { civilite: string; nom: string; statut: string; qualite: string }
+export interface Jure { civilite: string; nom: string; statut: string; qualite: string; telephone?: string; email?: string }
 
 export interface ContexteRS7650 {
   centre: { nom: string; adresse: string; ville: string };
