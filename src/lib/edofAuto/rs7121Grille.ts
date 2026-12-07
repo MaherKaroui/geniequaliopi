@@ -1,7 +1,8 @@
 /**
  * RS7121 — grille de notation officielle du jury (public/edof-auto/rs7121/grilles-jury.xlsx), remplie pour chaque
  * candidat. On écrit directement dans le XML des feuilles : mise en forme, logos et formules du certificateur restent
- * intacts, et Excel recalcule les totaux (onglet SCORE) à l'ouverture.
+ * intacts. Les résultats des formules (notes, totaux, onglet SCORE) sont calculés ici et enregistrés dans le fichier :
+ * ils s'affichent même sans recalcul (Excel en mode protégé, aperçu, pièce jointe) ; Excel les recalcule à l'ouverture.
  */
 import JSZip from "jszip";
 import { frDate, type EdofCandidat } from "./candidats";
@@ -14,19 +15,22 @@ type Valeur = string | number | { f: string };
 const colonne = (ref: string) => ref.replace(/\d+$/, "");
 const indexColonne = (col: string) => [...col].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
 
+const ligneDe = (ref: string) => +ref.replace(/^[A-Z]+/, "");
+const nomColonne = (n: number): string => (n > 26 ? nomColonne(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(65 + ((n - 1) % 26));
+const cellules = (doc: Document) => Array.from(doc.getElementsByTagNameNS(NS, "c"));
+
 /** Écrit des valeurs dans une feuille en gardant le style de chaque cellule. */
-function ecrireCellules(xml: string, valeurs: Record<string, Valeur>): string {
-  const doc = new DOMParser().parseFromString(xml, "application/xml");
+function ecrireCellules(doc: Document, valeurs: Record<string, Valeur>) {
   const data = doc.getElementsByTagNameNS(NS, "sheetData")[0];
   const lignes = new Map<number, Element>();
   for (const row of Array.from(data.getElementsByTagNameNS(NS, "row"))) lignes.set(+row.getAttribute("r")!, row);
   for (const [ref, v] of Object.entries(valeurs)) {
-    const r = +ref.replace(/^[A-Z]+/, "");
+    const r = ligneDe(ref);
     let row = lignes.get(r);
     if (!row) {
       row = doc.createElementNS(NS, "row");
       row.setAttribute("r", String(r));
-      const suivante = [...lignes.keys()].sort((a, b) => a - b).find((k) => k > r);
+      const suivante = [...lignes.keys()].sort((x, y) => x - y).find((k) => k > r);
       data.insertBefore(row, suivante ? lignes.get(suivante)! : null);
       lignes.set(r, row);
     }
@@ -51,7 +55,109 @@ function ecrireCellules(xml: string, valeurs: Record<string, Valeur>): string {
       is.appendChild(t); c.appendChild(is);
     }
   }
-  return new XMLSerializer().serializeToString(doc);
+}
+
+// ─── Calcul des formules du modèle ────────────────────────────────────────────
+
+type Val = number | string | boolean;
+
+/** Décale les références relatives d'une formule partagée (A1 → B3…), comme le fait Excel. */
+function decaler(f: string, dl: number, dc: number) {
+  return f.replace(/('[^']*'!)?(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\d(])/g, (_m, feuille = "", absC, col, absL, lig) =>
+    `${feuille}${absC}${absC ? col : nomColonne(indexColonne(col) + dc)}${absL}${absL ? lig : +lig + dl}`);
+}
+
+/** Petit évaluateur des formules utilisées par la grille : références, plages, SUM, IF, + - * / et =. */
+function evaluer(f: string, feuille: string, lire: (feuille: string, ref: string) => Val): Val {
+  const jetons = f.match(/'[^']*'!\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?|\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?|[A-Z]+(?=\()|\d+(?:\.\d+)?|"[^"]*"|[-+*/=(),<>]/g) || [];
+  let i = 0;
+  const num = (v: Val) => (typeof v === "number" ? v : typeof v === "boolean" ? +v : v === "" ? 0 : Number(v) || 0);
+  const plage = (t: string): Val[] => {
+    const [, fe = feuille, de, a] = t.replace(/\$/g, "").match(/^(?:'([^']*)'!)?([A-Z]+\d+)(?::([A-Z]+\d+))?$/)!;
+    if (!a) return [lire(fe, de)];
+    const out: Val[] = [];
+    for (let l = ligneDe(de); l <= ligneDe(a); l++)
+      for (let c = indexColonne(colonne(de)); c <= indexColonne(colonne(a)); c++) out.push(lire(fe, `${nomColonne(c)}${l}`));
+    return out;
+  };
+  const primaire = (): Val => {
+    const t = jetons[i++];
+    if (t === "(") { const v = comparaison(); i++; return v; }
+    if (t === "-") return -num(primaire());
+    if (/^"/.test(t)) return t.slice(1, -1);
+    if (/^\d/.test(t)) return +t;
+    if (jetons[i] === "(") {
+      i++;
+      const args: Val[][] = [];
+      if (jetons[i] !== ")") for (;;) {
+        args.push(/[A-Z]+\$?\d+:/.test(jetons[i]) && jetons[i + 1] !== "(" ? plage(jetons[i++]) : [comparaison()]);
+        if (jetons[i] === ",") { i++; continue; }
+        break;
+      }
+      i++;
+      if (t === "SUM") return args.flat().reduce<number>((n, v) => n + (typeof v === "number" ? v : 0), 0);
+      if (t === "IF") return args[0][0] === true || (typeof args[0][0] === "number" && args[0][0] !== 0) ? args[1]?.[0] ?? 0 : args[2]?.[0] ?? false;
+      return 0;
+    }
+    return plage(t)[0];
+  };
+  const produit = (): Val => { let v = primaire(); while (jetons[i] === "*" || jetons[i] === "/") { const op = jetons[i++]; const d = num(primaire()); v = op === "*" ? num(v) * d : d ? num(v) / d : 0; } return v; };
+  const somme = (): Val => { let v = produit(); while (jetons[i] === "+" || jetons[i] === "-") { const op = jetons[i++]; const d = num(produit()); v = op === "+" ? num(v) + d : num(v) - d; } return v; };
+  const comparaison = (): Val => { const v = somme(); if (jetons[i] === "=") { i++; const d = somme(); return String(v) === String(d); } return v; };
+  return comparaison();
+}
+
+/** Calcule toutes les formules des feuilles et enregistre leur résultat dans chaque cellule (<v>). */
+function calculerFormules(feuilles: Record<string, Document>, partages: string[]) {
+  const formules = new Map<string, { c: Element; f: string }>();
+  const valeurs = new Map<string, Val>();
+  for (const [nom, doc] of Object.entries(feuilles)) {
+    const maitres = new Map<string, { ref: string; f: string }>();
+    for (const c of cellules(doc)) {
+      const fe = c.getElementsByTagNameNS(NS, "f")[0];
+      if (fe?.getAttribute("t") === "shared" && fe.textContent) maitres.set(fe.getAttribute("si")!, { ref: c.getAttribute("r")!, f: fe.textContent });
+    }
+    for (const c of cellules(doc)) {
+      const ref = c.getAttribute("r")!, cle = `${nom}!${ref}`;
+      const fe = c.getElementsByTagNameNS(NS, "f")[0];
+      if (fe) {
+        let f = fe.textContent || "";
+        if (!f && fe.getAttribute("t") === "shared") {
+          const m = maitres.get(fe.getAttribute("si")!);
+          if (m) f = decaler(m.f, ligneDe(ref) - ligneDe(m.ref), indexColonne(colonne(ref)) - indexColonne(colonne(m.ref)));
+        }
+        if (f) { formules.set(cle, { c, f }); continue; }
+      }
+      const t = c.getAttribute("t"), v = c.getElementsByTagNameNS(NS, "v")[0]?.textContent ?? "";
+      if (t === "inlineStr") valeurs.set(cle, c.getElementsByTagNameNS(NS, "t")[0]?.textContent ?? "");
+      else if (t === "s") valeurs.set(cle, partages[+v] ?? "");
+      else if (t === "str" || t === "b") valeurs.set(cle, v);
+      else valeurs.set(cle, v === "" ? "" : +v);
+    }
+  }
+  const enCours = new Set<string>();
+  const lire = (feuille: string, ref: string): Val => {
+    const cle = `${feuille}!${ref}`;
+    if (valeurs.has(cle)) return valeurs.get(cle)!;
+    const fo = formules.get(cle);
+    if (!fo || enCours.has(cle)) return "";
+    enCours.add(cle);
+    const v = evaluer(fo.f, feuille, lire);
+    enCours.delete(cle);
+    valeurs.set(cle, v);
+    return v;
+  };
+  for (const [cle, { c }] of formules) {
+    const [feuille, ref] = [cle.slice(0, cle.lastIndexOf("!")), cle.slice(cle.lastIndexOf("!") + 1)];
+    let v = lire(feuille, ref);
+    if (typeof v === "boolean") v = v ? 1 : 0;
+    const doc = c.ownerDocument!;
+    for (const ancien of Array.from(c.getElementsByTagNameNS(NS, "v"))) c.removeChild(ancien);
+    const e = doc.createElementNS(NS, "v");
+    if (typeof v === "number") { c.removeAttribute("t"); e.textContent = String(Math.round(v * 1e6) / 1e6); }
+    else { c.setAttribute("t", "str"); e.textContent = v; }
+    c.appendChild(e);
+  }
 }
 
 /** « 14:00 » + minutes → « 15 h 01 ». */
@@ -139,11 +245,19 @@ export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: Contexte
     H3: nomGrille(responsable),
   };
 
-  const feuilles: Record<string, Record<string, Valeur>> = {
-    "xl/worksheets/sheet1.xml": score, "xl/worksheets/sheet2.xml": ecrit,
-    "xl/worksheets/sheet3.xml": materiel, "xl/worksheets/sheet4.xml": pratique,
-  };
-  for (const [chemin, valeurs] of Object.entries(feuilles)) zip.file(chemin, ecrireCellules(await zip.file(chemin)!.async("string"), valeurs));
+  const feuilles: [string, string, Record<string, Valeur>][] = [
+    ["SCORE", "xl/worksheets/sheet1.xml", score], ["EVAL TEB (ECRIT)", "xl/worksheets/sheet2.xml", ecrit],
+    ["EVAL TEB (MATERIEL)", "xl/worksheets/sheet3.xml", materiel], ["EVAL TEB (PRATIQUE)", "xl/worksheets/sheet4.xml", pratique],
+  ];
+  const docs: Record<string, Document> = {};
+  for (const [nom, chemin, valeurs] of feuilles) {
+    docs[nom] = new DOMParser().parseFromString(await zip.file(chemin)!.async("string"), "application/xml");
+    ecrireCellules(docs[nom], valeurs);
+  }
+  const sst = new DOMParser().parseFromString(await zip.file("xl/sharedStrings.xml")!.async("string"), "application/xml");
+  const partages = Array.from(sst.getElementsByTagNameNS(NS, "si")).map((si) => Array.from(si.getElementsByTagNameNS(NS, "t")).map((t) => t.textContent).join(""));
+  calculerFormules(docs, partages);
+  for (const [nom, chemin] of feuilles) zip.file(chemin, new XMLSerializer().serializeToString(docs[nom]));
   // Recalcul complet à l'ouverture (totaux et onglet SCORE) ; l'ancienne chaîne de calcul est retirée.
   const wb = (await zip.file("xl/workbook.xml")!.async("string")).replace(/<calcPr([^>]*?)\/>/, (_, a) => `<calcPr${a.replace(/\s*fullCalcOnLoad="[^"]*"/, "")} fullCalcOnLoad="1"/>`);
   zip.file("xl/workbook.xml", wb);

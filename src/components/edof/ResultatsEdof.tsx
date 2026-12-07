@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { saveAs } from "file-saver";
+import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { CheckCircle2, Download, Eye, FileText, FolderArchive, Loader2, Mail, Save, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,18 @@ export interface ResultatEdof {
   meta: Pick<Automatisation, "name" | "export_name" | "siret" | "centre" | "jurys" | "resume">;
 }
 
-const libelle = (chemin: string) => nomFichier(chemin).replace(/^\d+_/, "").replace(/\.pdf$/i, "").replace(/_/g, " ");
+const libelle = (chemin: string) => nomFichier(chemin).replace(/^\d+_/, "").replace(/\.(pdf|xlsx)$/i, "").replace(/_/g, " ");
+const estExcel = (chemin: string) => /\.xlsx$/i.test(chemin);
+const typeMime = (chemin: string) => (estExcel(chemin) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf");
+
+/** Aperçu d'un classeur : chaque onglet en tableau (valeurs calculées enregistrées dans le fichier). */
+function apercuExcel(octets: Uint8Array): string {
+  const wb = XLSX.read(octets, { type: "array" });
+  const onglets = wb.SheetNames.filter((n) => !/template/i.test(n))
+    .map((n) => `<h2>${n}</h2>${XLSX.utils.sheet_to_html(wb.Sheets[n], { header: "", footer: "" })}`).join("");
+  return `<!doctype html><meta charset="utf-8"><style>body{font:12px system-ui,sans-serif;margin:12px}h2{font-size:14px;margin:18px 0 6px;color:#7a1238}
+table{border-collapse:collapse}td{border:1px solid #ddd;padding:2px 5px;vertical-align:top;max-width:340px}</style>${onglets}`;
+}
 
 export default function ResultatsEdof({ resultat, connecte, onEnvois, onEnregistrer }: { resultat: ResultatEdof; connecte: boolean; onEnvois: (envois: EnvoiMail[]) => void; onEnregistrer: () => Promise<void> }) {
   const [sauvegarde, setSauvegarde] = useState(false);
@@ -56,9 +68,12 @@ export default function ResultatsEdof({ resultat, connecte, onEnvois, onEnregist
   const dernierEnvoi = (cle: string) => [...resultat.envois].reverse().find((e) => e.candidat === cle);
 
   const ouvrir = (f: FichierPack) => {
-    setApercu({ titre: libelle(f.chemin), url: URL.createObjectURL(new Blob([f.donnees as BlobPart], { type: "application/pdf" })) });
+    const blob = estExcel(f.chemin)
+      ? new Blob([apercuExcel(f.donnees)], { type: "text/html" })
+      : new Blob([f.donnees as BlobPart], { type: "application/pdf" });
+    setApercu({ titre: libelle(f.chemin), url: URL.createObjectURL(blob) });
   };
-  const telecharger = (f: FichierPack) => saveAs(new Blob([f.donnees as BlobPart], { type: "application/pdf" }), nomFichier(f.chemin));
+  const telecharger = (f: FichierPack) => saveAs(new Blob([f.donnees as BlobPart], { type: typeMime(f.chemin) }), nomFichier(f.chemin));
   const toutTelecharger = async () => saveAs(await zipper(resultat.fichiers), resultat.nomZip);
 
   const pretEnvoi = connecte && reglages.expediteur.includes("@") && reglages.motDePasse.length >= 8;

@@ -116,10 +116,10 @@ export function reponsesRS7121(c: EdofCandidat): ReponsesRS7121 {
     ...favoris.map((_, i): [number[], Record<number, number[]>, number] => [favoris, CONFUSIONS_FAVORIS, i]),
     ...visages.map((_, i): [number[], Record<number, number[]>, number] => [visages, CONFUSIONS_VISAGES, i]),
   ];
-  const nbErreurs = 1 + Math.floor(r() * 5);
+  const nbErreurs = 2 + Math.floor(r() * 6); // 2 à 7
   for (const [tab, conf, i] of shuffle(r, items).slice(0, nbErreurs)) tab[i] = pick(r, conf[tab[i]]);
-  // Grille : 0 à 3 dessins mal choisis (un bon dessin remplacé par un autre).
-  const nbGrille = Math.floor(r() * 4);
+  // Grille : 0 à 4 dessins mal choisis (un bon dessin remplacé par un autre).
+  const nbGrille = Math.floor(r() * 5);
   for (let k = 0; k < nbGrille; k++) {
     const v = Math.floor(r() * 4);
     const libres = Array.from({ length: 16 }, (_, i) => i).filter((i) => !grille[v].includes(i));
@@ -127,12 +127,13 @@ export function reponsesRS7121(c: EdofCandidat): ReponsesRS7121 {
   }
   // Hygiène : les 5 éléments attendus, dans l'ordre du candidat ; un sur trois en remplace un par une réponse hors grille.
   const hygiene = shuffle(r, HYGIENE.map((v, element) => ({ texte: pick(r, v), element })));
-  if (r() < 0.34) hygiene[Math.floor(r() * 5)] = { texte: pick(r, HYGIENE_HORS_GRILLE), element: -1 };
-  // Épreuves matérielle et pratique (notées par le jury) : 0 à 2 oublis, quelques gestes en b, rarement en c.
+  if (r() < 0.5) hygiene[Math.floor(r() * 5)] = { texte: pick(r, HYGIENE_HORS_GRILLE), element: -1 };
+  // Épreuves matérielle et pratique (notées par le jury) : 0 à 3 oublis, des gestes en b et c, rarement en d.
   const materiel = Array.from({ length: NB_MATERIEL }, () => true);
-  for (let k = Math.floor(r() * 3); k > 0; k--) materiel[Math.floor(r() * NB_MATERIEL)] = false;
-  const pratique = LIGNES_PRATIQUE.map(() => { const x = r(); return x < 0.72 ? 0 : x < 0.95 ? 1 : 2; });
-  const oral = [1, 1, r() < 0.3 ? 0.5 : 1];
+  for (let k = Math.floor(r() * 4); k > 0; k--) materiel[Math.floor(r() * NB_MATERIEL)] = false;
+  const niveau = 0.5 + r() * 0.3; // part des gestes notés a, propre au candidat
+  const pratique = LIGNES_PRATIQUE.map(() => { const x = r(); return x < niveau ? 0 : x < 0.9 ? 1 : x < 0.98 ? 2 : 3; });
+  const oral = [r() < 0.2 ? 0.5 : 1, 1, r() < 0.4 ? 0.5 : 1];
   const justes = (rep: number[], corr: number[]) => rep.filter((x, i) => x === corr[i]).length;
   const note = justes(barbes, CORRIGE_BARBES) + justes(moustaches, CORRIGE_MOUSTACHES) + justes(favoris, CORRIGE_FAVORIS)
     + justes(visages, CORRIGE_VISAGES) + grille.reduce((n, g, v) => n + g.filter((x) => CORRIGE_GRILLE[v].includes(x)).length, 0) + hygiene.filter((h) => h.element >= 0).length;

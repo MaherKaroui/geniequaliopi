@@ -46,7 +46,7 @@ function base64(octets: Uint8Array): string {
 }
 
 export const nomFichier = (chemin: string) => chemin.split("/").pop() || chemin;
-const libelleDocument = (chemin: string) => nomFichier(chemin).replace(/^\d+_/, "").replace(/\.pdf$/i, "").replace(/_/g, " ");
+const libelleDocument = (chemin: string) => nomFichier(chemin).replace(/^\d+_/, "").replace(/\.(pdf|xlsx)$/i, "").replace(/_/g, " ");
 
 /** Envoie au stagiaire (ou à l'adresse de test) ses documents. Renvoie l'adresse réellement utilisée. */
 export async function envoyerAuStagiaire(r: ReglagesMail, c: EdofCandidat, fichiers: FichierPack[], v: VariablesMail): Promise<string> {
