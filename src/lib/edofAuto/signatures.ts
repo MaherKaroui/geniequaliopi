@@ -4,7 +4,8 @@
  * Règle des dossiers : le centre est représenté par son tampon seul s'il existe, sinon par la signature
  * de son représentant (jamais les deux).
  */
-import { PDFDocument, PDFImage, PDFPage, degrees } from "pdf-lib";
+import { PDFDocument, PDFImage, PDFPage, degrees, type RGB } from "pdf-lib";
+import UPNG from "@pdf-lib/upng";
 import type { EdofCandidat } from "./candidats";
 
 export interface SignaturesEval {
@@ -28,6 +29,34 @@ export function dataUrlEnOctets(dataUrl: string): Uint8Array {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+const teintes = new WeakMap<Uint8Array, Map<string, Uint8Array>>();
+
+/**
+ * Signature repassée à l'encre de son auteur (PNG) : le trait prend la couleur donnée, son opacité suit
+ * l'intensité du tracé d'origine et le fond clair devient transparent. Une image JPEG est laissée telle quelle.
+ */
+export function teinterSignature(octets: Uint8Array | undefined, encre: RGB): Uint8Array | undefined {
+  if (!octets || octets[0] !== 0x89 || octets[1] !== 0x50) return octets;
+  const cle = `${encre.red}|${encre.green}|${encre.blue}`;
+  let m = teintes.get(octets);
+  if (!m) { m = new Map(); teintes.set(octets, m); }
+  if (m.has(cle)) return m.get(cle);
+  let out = octets;
+  try {
+    const img = UPNG.decode(octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength) as ArrayBuffer);
+    const px = new Uint8Array(UPNG.toRGBA8(img)[0]);
+    const [r, g, b] = [encre.red, encre.green, encre.blue].map((v) => Math.round(v * 255));
+    for (let i = 0; i < px.length; i += 4) {
+      const fonce = 1 - (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
+      px[i] = r; px[i + 1] = g; px[i + 2] = b;
+      px[i + 3] = Math.round(px[i + 3] * Math.min(1, fonce * 1.6));
+    }
+    out = new Uint8Array(UPNG.encode([px.buffer], img.width, img.height, 0));
+  } catch { out = octets; }
+  m.set(cle, out);
   return out;
 }
 

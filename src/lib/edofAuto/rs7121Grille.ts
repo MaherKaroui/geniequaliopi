@@ -8,7 +8,8 @@ import JSZip from "jszip";
 import { frDate, type EdofCandidat } from "./candidats";
 import { BARBES, CORRIGE_BARBES, CORRIGE_GRILLE, CORRIGE_MOUSTACHES, CORRIGE_VISAGES, FAVORIS, FORMES, HYGIENE_ATTENDUE, LIGNES_PRATIQUE, MOUSTACHES, pointsEcrit, type ReponsesRS7121 } from "./rs7121";
 import { rng } from "./rs7650Reponses";
-import { cleCandidat } from "./signatures";
+import { cleCandidat, teinterSignature } from "./signatures";
+import { ECRITURE_PV, encreDe } from "./manuscrit";
 import type { ChargeurModele, ContexteRS7650, Jure } from "./rs7650Pdf";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -401,14 +402,16 @@ export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: Contexte
   calculerFormules(docs, partages);
   for (const [nom, chemin] of feuilles) zip.file(chemin, new XMLSerializer().serializeToString(docs[nom]));
   // Recalcul complet à l'ouverture (totaux et onglet SCORE) ; l'ancienne chaîne de calcul est retirée.
-  // Signatures : candidat, juré d'évaluation, responsable de session, jury de délivrance.
+  // Signatures du jury seulement (grille du jury : le candidat n'y signe pas), à l'encre du jury :
+  // juré d'évaluation, responsable de session, jury de délivrance.
   const sig = ctx.signatures;
   const indexDelivrance = ctx.jury[3]?.nom ? 3 : 2;
-  const quatre = (l0: number): [number, Uint8Array | undefined][] =>
-    [[l0, sig?.candidats?.[cleCandidat(c)]], [l0 + 1, sig?.jurys?.[0]], [l0 + 2, sig?.jurys?.[2]], [l0 + 3, sig?.jurys?.[indexDelivrance]]];
-  await poserSignatures(zip, "xl/worksheets/sheet2.xml", quatre(14), `${cleCandidat(c)}|sig-ecrit`);
-  await poserSignatures(zip, "xl/worksheets/sheet3.xml", quatre(10), `${cleCandidat(c)}|sig-materiel`);
-  await poserSignatures(zip, "xl/worksheets/sheet4.xml", quatre(12), `${cleCandidat(c)}|sig-pratique`);
+  const encreJury = encreDe(ECRITURE_PV);
+  const jures = (l0: number): [number, Uint8Array | undefined][] =>
+    ([[l0 + 1, 0], [l0 + 2, 2], [l0 + 3, indexDelivrance]] as const).map(([l, k]) => [l, teinterSignature(sig?.jurys?.[k], encreJury)]);
+  await poserSignatures(zip, "xl/worksheets/sheet2.xml", jures(14), `${cleCandidat(c)}|sig-ecrit`);
+  await poserSignatures(zip, "xl/worksheets/sheet3.xml", jures(10), `${cleCandidat(c)}|sig-materiel`);
+  await poserSignatures(zip, "xl/worksheets/sheet4.xml", jures(12), `${cleCandidat(c)}|sig-pratique`);
   const wb = (await zip.file("xl/workbook.xml")!.async("string")).replace(/<calcPr([^>]*?)\/>/, (_, a) => `<calcPr${a.replace(/\s*fullCalcOnLoad="[^"]*"/, "")} fullCalcOnLoad="1"/>`);
   zip.file("xl/workbook.xml", wb);
   if (zip.file("xl/calcChain.xml")) {

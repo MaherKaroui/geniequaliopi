@@ -14,11 +14,11 @@
  */
 import { PDFDocument, rgb, type PDFPage } from "pdf-lib";
 import { frDate, type EdofCandidat, type SessionExamen } from "./candidats";
-import { ECRITURE_PV, ecriture, Plume, type Ecriture } from "./manuscrit";
+import { ECRITURE_PV, ecriture, encreDe, Plume, type Ecriture } from "./manuscrit";
 import { CASES_BARBES, CASES_FAVORIS, CASES_GRILLE, CASES_MOUSTACHES, CASES_VISAGES } from "./rs7121Layout";
 import { rng } from "./rs7650Reponses";
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack } from "./rs7650Pdf";
-import { cleCandidat, poserImage } from "./signatures";
+import { cleCandidat, poserImage, teinterSignature } from "./signatures";
 import { remplirGrilleRS7121 } from "./rs7121Grille";
 
 export const chargeurRS7121: ChargeurModele = async (f) => {
@@ -171,7 +171,7 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
   cellule(p, c.prenom, COLS_P2.prenom, COLS_P2.tel, LIGNES_P2.candidat);
   cellule(p, c.telephone, COLS_P2.tel, COLS_P2.email, LIGNES_P2.candidat, 10);
   cellule(p, c.email, COLS_P2.email, COLS_P2.signature, LIGNES_P2.candidat, 9.5);
-  await poserImage(pdf, pages[1], ctx.signatures?.candidats?.[cleCandidat(c)], COLS_P2.signature + 4, LIGNES_P2.candidat - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
+  await poserImage(pdf, pages[1], teinterSignature(ctx.signatures?.candidats?.[cleCandidat(c)], moi.encre), COLS_P2.signature + 4, LIGNES_P2.candidat - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
   // Jury de délivrance : 4e membre s'il est saisi, sinon le responsable de session (président du jury).
   const delivrance = ctx.jury[3]?.nom ? 3 : 2;
   for (const [k, y] of [[0, LIGNES_P2.jury], [2, LIGNES_P2.responsable], [delivrance, LIGNES_P2.delivrance]] as const) {
@@ -182,7 +182,7 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
     cellule(pj, prenom, COLS_P2.prenom, COLS_P2.tel, y);
     if (j.telephone) cellule(pj, j.telephone, COLS_P2.tel, COLS_P2.email, y, 10);
     if (j.email) cellule(pj, j.email, COLS_P2.email, COLS_P2.signature, y, 9.5);
-    await poserImage(pdf, pages[1], ctx.signatures?.jurys?.[k], COLS_P2.signature + 4, y - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
+    await poserImage(pdf, pages[1], teinterSignature(ctx.signatures?.jurys?.[k], jury.encre), COLS_P2.signature + 4, y - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
   }
   p.texte(frDate(c.dateFin), 200, 401, 11);
   p.texte(heure(ctx.epreuve?.debut || "14:00"), 402, 401, 11);
@@ -297,14 +297,14 @@ export async function remplirPVRS7121(charger: ChargeurModele, ctx: ContexteRS76
       const y = PV_LIGNES[k];
       w.texte(`${c.nom} ${c.prenom}`, PV_COLS[0][0] + 4, y + 4, 10, PV_COLS[0][1] - PV_COLS[0][0] - 8);
       [c.civilite === "Mme" ? "Présente" : "Présent", "passée", "passée", "passée"].forEach((t, i) => w.texteCentre(t, (PV_COLS[i + 1][0] + PV_COLS[i + 1][1]) / 2, y, 10, PV_COLS[i + 1][1] - PV_COLS[i + 1][0] - 6));
-      await poserImage(pdf, page, ctx.signatures?.candidats?.[cleCandidat(c)], PV_COLS[5][0] + 2, y - 10.5, PV_COLS[5][1] - PV_COLS[5][0] - 4, 21, k);
+      await poserImage(pdf, page, teinterSignature(ctx.signatures?.candidats?.[cleCandidat(c)], encreDe(cleCandidat(c))), PV_COLS[5][0] + 2, y - 10.5, PV_COLS[5][1] - PV_COLS[5][0] - 4, 21, k);
     }
     w.texte("Néant", 42, 404, 11);
     for (let k = 0; k < 3; k++) {
       const j = ctx.jury[k];
       const [x0, x1] = PV_SIGNATAIRES[k];
       if (j?.nom) w.texte(j.nom, x0 + 2, 507, 10, x1 - x0 - 4);
-      await poserImage(pdf, page, ctx.signatures?.jurys?.[k], x0, 514, x1 - x0, 32);
+      await poserImage(pdf, page, teinterSignature(ctx.signatures?.jurys?.[k], jury.encre), x0, 514, x1 - x0, 32);
     }
   }
   return pdf.save();

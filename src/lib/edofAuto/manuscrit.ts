@@ -19,6 +19,10 @@ export const POLICES_STAGIAIRES = [
   "justmeagaindownhere.ttf", "labelleaurore.ttf", "lovedbytheking.ttf", "overtherainbow.ttf",
   "reeniebeanie.ttf", "shadowsintolight.ttf", "sueellenfrancisco.ttf", "waitingforthesunrise.ttf", "zeyada.ttf",
 ];
+/** Encre d'un scripteur : bleu nuit pour le jury, stylo bille bleu propre à chaque stagiaire (signatures comprises). */
+export const encreDe = (cle: string): RGB =>
+  cle === ECRITURE_PV ? ENCRE_JURY : ENCRES_STAGIAIRES[Math.floor(rng(`encre|${cle}`)() * ENCRES_STAGIAIRES.length)];
+
 /** Clé réservée à l'écriture des PV / du jury. */
 export const ECRITURE_PV = "__PV__";
 
@@ -68,9 +72,10 @@ export async function ecriture(pdf: PDFDocument, cle: string): Promise<Ecriture>
   const ref = (await pdf.embedFont(StandardFonts.HelveticaOblique)).widthOfTextAtSize(REFERENCE, 10);
   const echelle = Math.min(1.45, Math.max(0.72, ref / police.widthOfTextAtSize(REFERENCE, 10)));
   const r = rng(`encre|${cle}`);
+  r(); // premier tirage : l'encre (encreDe)
   return {
     police, echelle,
-    encre: cle === ECRITURE_PV ? ENCRE_JURY : ENCRES_STAGIAIRES[Math.floor(r() * ENCRES_STAGIAIRES.length)],
+    encre: encreDe(cle),
     graine: Math.floor(r() * 1e6),
     jeu: new Set(police.getCharacterSet()),
     ratures: faitDesRatures(cle),
