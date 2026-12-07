@@ -11,7 +11,8 @@ import { fetchEntreprise } from "@/lib/bpfAnalyse";
 import { cleFormation, formationRealisee, frDate, grouperSessions, lireDossierPdfEdof, lireExportEdof, type EdofCandidat, type EdofExport } from "@/lib/edofAuto/candidats";
 import { readPdf } from "@/lib/stagiaireFileExtractor";
 import { reponsesDe, type Epreuve, type Jure } from "@/lib/edofAuto/rs7650Pdf";
-import { completerJury, juryParDefaut } from "@/lib/edofAuto/jury";
+import { completerJury, juryInitial } from "@/lib/edofAuto/jury";
+import { memoriserJury, signaturesMemorisees } from "@/lib/edofAuto/juryMemorise";
 import { construireSujet, genererReponsesGeneriques, type SujetCertification } from "@/lib/edofAuto/generique";
 import { estOfficiel, genererPack, resoudreReferentiels, type Referentiel } from "@/lib/edofAuto/pack";
 import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
@@ -46,6 +47,12 @@ export default function AutomatisationEDOF() {
   const [formateur, setFormateur] = useState("");
   const [signatureFormateur, setSignatureFormateur] = useState<string>();
   const [sigJurys, setSigJurys] = useState<Record<string, (string | undefined)[]>>({});
+  // Jury et signatures gardés par certification dès la saisie ; la signature d'un juré revient dès que son nom est saisi.
+  useEffect(() => { for (const [code, jury] of Object.entries(jurys)) memoriserJury(code, jury, sigJurys[code]); }, [jurys, sigJurys]);
+  useEffect(() => {
+    const ajouts = Object.entries(jurys).flatMap(([code, jury]) => { const s = signaturesMemorisees(code, jury, sigJurys[code]); return s ? [[code, s] as const] : []; });
+    if (ajouts.length) setSigJurys((s) => ({ ...s, ...Object.fromEntries(ajouts) }));
+  }, [jurys]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sigCandidats, setSigCandidats] = useState<Record<string, string | undefined>>({});
   const [resultat, setResultat] = useState<ResultatEdof | null>(null);
   const [rafraichirHist, setRafraichirHist] = useState(0);
@@ -159,7 +166,7 @@ export default function AutomatisationEDOF() {
       setChargement(true);
       const refs = await resoudreReferentiels(exp.candidats);
       setReferentiels(refs);
-      setJurys((j) => Object.fromEntries(Object.keys(refs).map((code) => [code, j[code] || juryParDefaut(code)])));
+      setJurys((j) => Object.fromEntries(Object.keys(refs).map((code) => [code, j[code] || juryInitial(code)])));
     } catch (err: any) {
       toast.error(`Lecture de l'export impossible : ${err.message || err}`);
     } finally {
@@ -178,7 +185,7 @@ export default function AutomatisationEDOF() {
     try {
       const refs = await resoudreReferentiels([c]);
       setReferentiels((r) => ({ ...r, ...refs }));
-      setJurys((j) => ({ ...j, [code]: j[code] || juryParDefaut(code) }));
+      setJurys((j) => ({ ...j, [code]: j[code] || juryInitial(code) }));
     } catch (err) {
       toast.error(`Référentiel introuvable : ${err instanceof Error ? err.message : err}`);
     } finally {
@@ -338,7 +345,7 @@ export default function AutomatisationEDOF() {
       const refs = await resoudreReferentiels(exp.candidats);
       setReferentiels(refs);
       const enregistres = (a.jurys || {}) as Record<string, Jure[]>;
-      setJurys(Object.fromEntries(Object.keys(refs).map((code) => [code, enregistres[code]?.length ? completerJury(code, enregistres[code]) : juryParDefaut(code)])));
+      setJurys(Object.fromEntries(Object.keys(refs).map((code) => [code, enregistres[code]?.length ? completerJury(code, enregistres[code]) : juryInitial(code)])));
       toast.success(`${exp.candidats.length} stagiaire(s) repris : complétez puis regénérez`);
     } catch (err) {
       toast.error(`Reprise impossible : ${err instanceof Error ? err.message : err}`);

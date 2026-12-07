@@ -47,7 +47,7 @@ import type { DocStyleConfig } from "@/types/qualiopi";
 import { applyLearnerSignatures, contexteAvecSignatures, signatureKey, validSignatureImage, type LearnerSignatures, type SignatureRole } from "@/lib/izilearn/documentSignature";
 import { ceder } from "@/lib/arrierePlan";
 import IzilearnExamenJury from "@/components/IzilearnExamenJury";
-import { chargerReglages, codeExamen, enregistrerReglages, genererExamen, libelleFichier, LIBELLE_CERTIFICATEUR, type FichierExamen, type ReglagesExamen } from "@/lib/izilearn/examenCertificateur";
+import { avecSignaturesMemorisees, chargerReglages, codeExamen, enregistrerReglages, genererExamen, libelleFichier, LIBELLE_CERTIFICATEUR, type FichierExamen, type ReglagesExamen } from "@/lib/izilearn/examenCertificateur";
 import { apercuExcel } from "@/lib/edofAuto/apercuExcel";
 
 type Format = "pdf" | "word";
@@ -144,7 +144,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
   const examen = cx0 && !dedie ? codeExamen(cx0) : null;
   const [reglagesExamen, setReglagesExamen] = useState<ReglagesExamen | null>(null);
   useEffect(() => { setReglagesExamen(cx0 && examen ? chargerReglages(cx0, examen) : null); }, [payload?.source.orgId, payload?.source.sessionId, examen]); // eslint-disable-line react-hooks/exhaustive-deps
-  const changerReglagesExamen = (r: ReglagesExamen) => { setReglagesExamen(r); if (cx0 && examen) enregistrerReglages(cx0, examen, r); };
+  const changerReglagesExamen = (saisie: ReglagesExamen) => { const r = examen ? avecSignaturesMemorisees(examen, saisie, reglagesExamen) : saisie; setReglagesExamen(r); if (cx0 && examen) enregistrerReglages(cx0, examen, r); };
   const [fichiersExamen, setFichiersExamen] = useState<FichierExamen[]>([]);
   const [etatExamen, setEtatExamen] = useState<{ enCours: boolean; nb: number; erreur?: string }>({ enCours: false, nb: 0 });
   useEffect(() => {

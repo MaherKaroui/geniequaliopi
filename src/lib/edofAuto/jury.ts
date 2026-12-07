@@ -2,6 +2,7 @@
  * Jurys par défaut des sessions d'examen (Automatisation EDOF et espace IZILearn).
  */
 import type { Jure } from "./rs7650Pdf";
+import { juryPropose } from "./juryMemorise";
 
 // Jury du PV exemple fourni par le certificateur EYES PERFECT — à confirmer pour chaque session.
 export const JURY_RS7650: Jure[] = [
@@ -28,3 +29,6 @@ export const juryParDefaut = (code: string) => (code === "RS7650" ? JURY_RS7650 
 /** Un jury repris (profil du centre, historique) reçoit la ligne « jury de délivrance » qui lui manque en RS7121. */
 export const completerJury = (code: string, jury: Jure[]): Jure[] =>
   code === "RS7121" && jury.length === 3 ? [...jury, { ...DELIVRANCE_RS7121 }] : jury;
+
+/** Jury d'une nouvelle session : le dernier saisi pour cette certification, sinon celui par défaut. */
+export const juryInitial = (code: string) => juryPropose(code, juryParDefaut(code));

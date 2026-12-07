@@ -82,3 +82,29 @@ describe("Espace IZILearn — session d'examen du certificateur", () => {
     expect(f.filter((x) => x.apprenantIdx === 1).length).toBeGreaterThanOrEqual(2);
   }, 60000);
 });
+
+describe("Jury mémorisé par certification", () => {
+  const store = new Map<string, string>();
+  beforeAll(() => vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }));
+
+  it("propose le dernier jury saisi et reprend la signature de chaque juré par son nom", async () => {
+    const { enregistrerReglages, chargerReglages, avecSignaturesMemorisees } = await import("@/lib/izilearn/examenCertificateur");
+    const cx = cxDe("RS7121", "Barbe");
+    const r = reglagesParDefaut("RS7121", cx);
+    r.jury = r.jury.map((j, k) => ({ ...j, nom: k < 3 ? `Juré ${k + 1}` : "" }));
+    r.signaturesJury = ["data:image/png;base64,AAA", "data:image/png;base64,BBB"];
+    enregistrerReglages(cx, "RS7121", r);
+
+    // Autre organisme : même jury et mêmes signatures, remplis automatiquement.
+    const autre = { ...cx, p: { ...cx.p, source: { ...cx.p.source, orgId: "autre" } } } as Contexte;
+    const repris = chargerReglages(autre, "RS7121");
+    expect(repris.jury.map((j) => j.nom)).toEqual(["Juré 1", "Juré 2", "Juré 3", ""]);
+    expect(repris.signaturesJury.slice(0, 2)).toEqual(["data:image/png;base64,AAA", "data:image/png;base64,BBB"]);
+
+    // Juré déplacé : sa signature le suit ; signature retirée à la main : elle ne revient pas.
+    const inverse = { ...repris, jury: [repris.jury[1], repris.jury[0], ...repris.jury.slice(2)], signaturesJury: [] };
+    expect(avecSignaturesMemorisees("RS7121", inverse, repris).signaturesJury.slice(0, 2)).toEqual(["data:image/png;base64,BBB", "data:image/png;base64,AAA"]);
+    const retiree = { ...repris, signaturesJury: [undefined, repris.signaturesJury[1]] };
+    expect(avecSignaturesMemorisees("RS7121", retiree, repris).signaturesJury[0]).toBeUndefined();
+  });
+});

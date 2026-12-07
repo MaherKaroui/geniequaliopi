@@ -9,7 +9,8 @@ import type { EdofCandidat, SessionExamen } from "@/lib/edofAuto/candidats";
 import { genererPack, MODELES_OFFICIELS } from "@/lib/edofAuto/pack";
 import type { Epreuve, FichierPack, Jure } from "@/lib/edofAuto/rs7650Pdf";
 import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
-import { juryParDefaut } from "@/lib/edofAuto/jury";
+import { juryInitial } from "@/lib/edofAuto/jury";
+import { memoriserJury, signaturesMemorisees } from "@/lib/edofAuto/juryMemorise";
 import type { Contexte } from "./pieces";
 
 export type CodeExamen = "RS7650" | "RS7121";
@@ -34,7 +35,7 @@ export interface ReglagesExamen {
 
 export function reglagesParDefaut(code: CodeExamen, cx: Contexte): ReglagesExamen {
   return {
-    jury: juryParDefaut(code).map((j) => ({ ...j })),
+    jury: juryInitial(code).map((j) => ({ ...j })),
     signaturesJury: [],
     ville: cx.o.ville || "",
     epreuve: {},
@@ -48,13 +49,26 @@ export function chargerReglages(cx: Contexte, code: CodeExamen): ReglagesExamen 
   const defaut = reglagesParDefaut(code, cx);
   try {
     const v = JSON.parse(localStorage.getItem(cleStockage(cx, code)) || "null");
-    if (v && Array.isArray(v.jury) && v.jury.length === defaut.jury.length) return { ...defaut, ...v, epreuve: { ...v.epreuve } };
+    if (v && Array.isArray(v.jury) && v.jury.length === defaut.jury.length) return avecSignaturesMemorisees(code, { ...defaut, ...v, epreuve: { ...v.epreuve } });
   } catch { /* stockage illisible : jury par défaut */ }
-  return defaut;
+  return avecSignaturesMemorisees(code, defaut);
 }
 
 export function enregistrerReglages(cx: Contexte, code: CodeExamen, r: ReglagesExamen) {
   try { localStorage.setItem(cleStockage(cx, code), JSON.stringify(r)); } catch { /* stockage plein : jury non conservé */ }
+  memoriserJury(code, r.jury, r.signaturesJury);
+}
+
+/**
+ * Signatures manquantes reprises du jury mémorisé (même juré = même signature, quelle que soit la session).
+ * Avec `avant` (saisie en cours), seuls les jurés dont le nom vient de changer sont complétés : une
+ * signature retirée à la main ne revient pas.
+ */
+export function avecSignaturesMemorisees(code: CodeExamen, r: ReglagesExamen, avant?: ReglagesExamen | null): ReglagesExamen {
+  const s = signaturesMemorisees(code, r.jury, r.signaturesJury);
+  if (!s) return r;
+  const signaturesJury = s.map((v, i) => (!avant || avant.jury[i]?.nom !== r.jury[i]?.nom ? v : r.signaturesJury[i]));
+  return { ...r, signaturesJury };
 }
 
 /** Jurés obligatoires (les 3 premiers) encore sans nom. */
