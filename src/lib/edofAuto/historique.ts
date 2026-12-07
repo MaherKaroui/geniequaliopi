@@ -4,7 +4,7 @@
  */
 import JSZip from "jszip";
 import { supabase } from "@/integrations/supabase/client";
-import type { FichierPack } from "./rs7650Pdf";
+import type { Epreuve, FichierPack } from "./rs7650Pdf";
 
 const BUCKET = "edof-automatisations";
 // Table créée par la migration 20261102170000 (absente des types générés tant que Lovable ne les régénère pas)
@@ -19,7 +19,8 @@ export interface Automatisation {
   siret: string;
   centre: { nom: string; adresse: string; ville: string };
   jurys: Record<string, unknown>;
-  resume: { formations: { code: string; intitule: string; nb: number }[]; candidats: unknown[] };
+  /** candidats générés et, par formation, l'épreuve saisie (horaires, lieu, référence) : de quoi reprendre le dossier */
+  resume: { formations: { code: string; intitule: string; nb: number }[]; candidats: unknown[]; epreuves?: Record<string, Epreuve> };
   fichiers: { chemin: string; candidat?: string }[];
   zip_path: string | null;
   envois: EnvoiMail[];

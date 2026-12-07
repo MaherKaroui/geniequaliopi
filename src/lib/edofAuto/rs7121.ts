@@ -121,6 +121,9 @@ export function reponsesRS7121(c: EdofCandidat): ReponsesRS7121 {
 
 // ─── Sujet de l'épreuve écrite ────────────────────────────────────────────────
 
+/** « 09:05 » → « 9 h 05 », comme écrit à la main. */
+const heure = (hhmm: string) => { const m = hhmm.match(/^(\d{1,2}):(\d{2})/); return m ? `${+m[1]} h ${m[2]}` : hhmm; };
+
 /** « Prénom Nom » → [NOM, Prénom]. */
 const decouperNom = (s: string): [string, string] => {
   const [prenom, ...reste] = s.trim().split(/\s+/);
@@ -156,8 +159,8 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
     await poserImage(pdf, pages[1], ctx.signatures?.jurys?.[k], COLS_P2.signature + 4, y - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
   }
   p.texte(frDate(c.dateFin), 200, 401, 11);
-  p.texte("9 h 00", 402, 401, 11);
-  p.texte("10 h 01", 597, 401, 11);
+  p.texte(heure(ctx.epreuve?.debut || "09:00"), 402, 401, 11);
+  p.texte(heure(ctx.epreuve?.fin || "10:01"), 597, 401, 11);
 
   // Cases cochées : la case de l'option choisie pour chaque dessin.
   const cocher = (i: number, cases: number[][][], choix: number[]) =>
@@ -195,7 +198,8 @@ export async function remplirPVRS7121(charger: ChargeurModele, ctx: ContexteRS76
     pdf.addPage(page);
     const w = new Plume(page, jury);
     w.texte(ctx.centre.nom, 40, 118, 10, 288);
-    w.texte(ctx.centre.ville || ctx.centre.adresse, 344, 118, 10, 220);
+    w.texte(ctx.epreuve?.lieu || ctx.centre.ville || ctx.centre.adresse, 344, 118, 10, 220);
+    if (ctx.epreuve?.reference) w.texte(ctx.epreuve.reference, 579, 118, 10, 224);
     w.texte(frDate(session.dateExamen), 40, 151, 10.5);
     w.texte(String(n), 344, 151, 10.5);
     w.texte(String(n), 579, 151, 10.5);

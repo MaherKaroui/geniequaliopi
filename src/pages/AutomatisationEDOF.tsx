@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, Download, FileUp, Loader2, Users, Workflow, Info, Award, Stamp, Trash2 } from "lucide-react";
+import { ArrowLeft, Building2, Download, FileUp, Loader2, Users, Workflow, Info, Award, Stamp, Trash2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { fetchEntreprise } from "@/lib/bpfAnalyse";
 import { cleFormation, formationRealisee, frDate, grouperSessions, lireDossierPdfEdof, lireExportEdof, type EdofCandidat, type EdofExport } from "@/lib/edofAuto/candidats";
 import { readPdf } from "@/lib/stagiaireFileExtractor";
-import { reponsesDe, type Jure } from "@/lib/edofAuto/rs7650Pdf";
+import { reponsesDe, type Epreuve, type Jure } from "@/lib/edofAuto/rs7650Pdf";
 import { construireSujet, genererReponsesGeneriques, type SujetCertification } from "@/lib/edofAuto/generique";
 import { estOfficiel, genererPack, resoudreReferentiels, type Referentiel } from "@/lib/edofAuto/pack";
 import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
@@ -57,6 +57,7 @@ export default function AutomatisationEDOF() {
   const [realisesSeulement, setRealisesSeulement] = useState(true);
   const [centre, setCentre] = useState({ nom: "", adresse: "", ville: "" });
   const [jurys, setJurys] = useState<Record<string, Jure[]>>({});
+  const [epreuves, setEpreuves] = useState<Record<string, Epreuve>>({});
   const [recherche, setRecherche] = useState(false);
   const [generation, setGeneration] = useState<{ fait: number; total: number } | null>(null);
   const [tampon, setTampon] = useState<string>();
@@ -241,6 +242,7 @@ export default function AutomatisationEDOF() {
         centre,
         jury: jurys[code],
         formateur,
+        epreuve: epreuves[code],
         signatures: {
           formateur: octets(signatureFormateur),
           tamponCentre: octets(tampon),
@@ -258,7 +260,7 @@ export default function AutomatisationEDOF() {
         meta: {
           name: nomFichier || "Export EDOF", export_name: nomFichier, siret: exportEdof?.siret || "", centre,
           jurys: Object.fromEntries(codesGenerables.map((code) => [code, jurys[code]])),
-          resume: { formations: certifs.filter((c) => codesGenerables.includes(c.code)), candidats: generes },
+          resume: { formations: certifs.filter((c) => codesGenerables.includes(c.code)), candidats: generes, epreuves },
         },
       };
       setResultat(r);
@@ -277,6 +279,22 @@ export default function AutomatisationEDOF() {
       toast.error(`Génération impossible : ${err.message || err}`);
     } finally {
       setGeneration(null);
+    }
+  };
+
+  /** Brouillon : stagiaires, centre, jury et horaires enregistrés SANS documents, pour compléter plus tard (« Reprendre »). */
+  const enregistrerBrouillon = async () => {
+    if (!user || !exportEdof) return;
+    try {
+      await enregistrer(user.id, {
+        name: `Brouillon – ${nomFichier || "Saisie manuelle"}`, export_name: nomFichier, siret: exportEdof.siret || "", centre,
+        jurys: Object.fromEntries(Object.keys(referentiels).map((code) => [code, jurys[code]])),
+        resume: { formations: certifs, candidats, epreuves },
+      }, []);
+      setRafraichirHist((n) => n + 1);
+      toast.success("Brouillon enregistré dans l'historique : « Reprendre » pour le compléter");
+    } catch (e) {
+      toast.error(`Brouillon non enregistré : ${e instanceof Error ? e.message : e}`);
     }
   };
 
@@ -324,6 +342,32 @@ export default function AutomatisationEDOF() {
     setTimeout(() => document.getElementById("resultats-edof")?.scrollIntoView({ behavior: "smooth" }), 100);
   };
 
+  /** Recharge un dossier de l'historique dans le formulaire : on complète (jury, horaires…) puis on regénère. */
+  const reprendre = async (a: Automatisation) => {
+    const exp: EdofExport = { siret: a.siret || "", candidats: (a.resume?.candidats || []) as EdofCandidat[] };
+    setExportEdof(exp);
+    setNomFichier(a.export_name || a.name);
+    setRealisesSeulement(false);
+    if (a.centre) setCentre(a.centre);
+    setEpreuves(a.resume?.epreuves || {});
+    setResultat(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setChargement(true);
+    try {
+      const refs = await resoudreReferentiels(exp.candidats);
+      setReferentiels(refs);
+      const enregistres = (a.jurys || {}) as Record<string, Jure[]>;
+      setJurys(Object.fromEntries(Object.keys(refs).map((code) => [code, enregistres[code]?.length ? enregistres[code] : juryParDefaut(code)])));
+      toast.success(`${exp.candidats.length} stagiaire(s) repris : complétez puis regénérez`);
+    } catch (err) {
+      toast.error(`Reprise impossible : ${err instanceof Error ? err.message : err}`);
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  const setEpreuve = (code: string, patch: Epreuve) => setEpreuves((e) => ({ ...e, [code]: { ...e[code], ...patch } }));
+
   const setJure = (code: string, i: number, champ: keyof Jure, v: string) =>
     setJurys((js) => ({ ...js, [code]: js[code].map((j, k) => (k === i ? { ...j, [champ]: v } : j)) }));
 
@@ -342,6 +386,11 @@ export default function AutomatisationEDOF() {
             <Button variant="ghost" size="sm" onClick={() => navigate("/")} className="gap-1"><ArrowLeft className="w-4 h-4" /> Accueil</Button>
             <h1 className="font-bold text-lg flex items-center gap-2"><Workflow className="w-5 h-5 text-primary" /> Automatisation EDOF</h1>
           </div>
+          {user && candidats.length > 0 && (
+            <Button size="sm" variant="outline" onClick={enregistrerBrouillon} className="gap-1 ml-auto mr-2">
+              <Save className="w-4 h-4" /> Enregistrer le brouillon
+            </Button>
+          )}
           {nbRetenus > 0 && (
             <Button size="sm" onClick={generer} disabled={!!generation || manquants.length > 0} className="gap-1 bg-gradient-hero border-0 text-primary-foreground">
               {generation ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
@@ -426,6 +475,14 @@ export default function AutomatisationEDOF() {
                   {code === "RS7121" ? "Jury RS7121 (2 membres du jury d'évaluation, puis le responsable de session)" : `Jury ${code} (3 membres, le premier préside)`}
                   {code === "RS7650" && !(profil && profil.cle === cle && profil.jury?.some((j) => j.nom)) && <span className="text-muted-foreground font-normal"> — repris du PV exemple du certificateur, à confirmer</span>}
                 </p>
+                {code === "RS7121" && (
+                  <div className="grid md:grid-cols-4 gap-2">
+                    <div className="space-y-1"><Label className="text-xs">Épreuve écrite : début</Label><Input type="time" value={epreuves[code]?.debut ?? "09:00"} onChange={(e) => setEpreuve(code, { debut: e.target.value })} /></div>
+                    <div className="space-y-1"><Label className="text-xs">Épreuve écrite : fin</Label><Input type="time" value={epreuves[code]?.fin ?? "10:01"} onChange={(e) => setEpreuve(code, { fin: e.target.value })} /></div>
+                    <div className="space-y-1"><Label className="text-xs">Lieu de la session</Label><Input placeholder={centre.ville || "Ville"} value={epreuves[code]?.lieu ?? ""} onChange={(e) => setEpreuve(code, { lieu: e.target.value })} /></div>
+                    <div className="space-y-1"><Label className="text-xs">Référence de session ProCertif</Label><Input value={epreuves[code]?.reference ?? ""} onChange={(e) => setEpreuve(code, { reference: e.target.value })} /></div>
+                  </div>
+                )}
                 {(jurys[code] || []).map((j, i) => (
                   <div key={i} className="grid grid-cols-[70px_1fr_0.7fr_1fr_auto] gap-2 items-center">
                     <Input value={j.civilite} onChange={(e) => setJure(code, i, "civilite", e.target.value)} />
@@ -540,7 +597,7 @@ export default function AutomatisationEDOF() {
           </div>
         )}
 
-        <HistoriqueEdof connecte={!!user} rafraichir={rafraichirHist} onOuvrir={ouvrirHistorique} />
+        <HistoriqueEdof connecte={!!user} rafraichir={rafraichirHist} onOuvrir={ouvrirHistorique} onReprendre={reprendre} />
       </main>
     </div>
   );

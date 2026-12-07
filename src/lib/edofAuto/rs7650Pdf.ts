@@ -24,7 +24,11 @@ export interface ContexteRS7650 {
   signatures?: SignaturesEval;
   /** formateur de la session (feuille d'émargement) */
   formateur?: string;
+  /** épreuve écrite saisie par l'utilisateur (RS7121) : horaires « HH:MM », lieu, référence de session du certificateur */
+  epreuve?: Epreuve;
 }
+
+export interface Epreuve { debut?: string; fin?: string; lieu?: string; reference?: string }
 
 export type ChargeurModele = (fichier: string) => Promise<ArrayBuffer | Uint8Array>;
 export const chargeurHttp: ChargeurModele = async (f) => {

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { FolderOpen, History, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { FolderOpen, History, Loader2, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { lister, supprimer, type Automatisation } from "@/lib/edofAuto/historique";
 
-/** Historique des automatisations de l'utilisateur connecté ; « Ouvrir » recharge documents, stagiaires et envois. */
-export default function HistoriqueEdof({ connecte, rafraichir, onOuvrir }: { connecte: boolean; rafraichir: number; onOuvrir: (a: Automatisation) => Promise<void> }) {
+/** Historique des automatisations de l'utilisateur connecté ; « Ouvrir » recharge documents, stagiaires et envois,
+ *  « Reprendre » recharge stagiaires, centre, jury et horaires dans le formulaire pour compléter et regénérer. */
+export default function HistoriqueEdof({ connecte, rafraichir, onOuvrir, onReprendre }: {
+  connecte: boolean; rafraichir: number; onOuvrir: (a: Automatisation) => Promise<void>; onReprendre: (a: Automatisation) => void;
+}) {
   const [lignes, setLignes] = useState<Automatisation[]>([]);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -49,6 +52,9 @@ export default function HistoriqueEdof({ connecte, rafraichir, onOuvrir }: { con
                     <Button size="sm" variant="outline" className="gap-1 mr-1" disabled={ouverture === a.id}
                       onClick={async () => { setOuverture(a.id); try { await onOuvrir(a); } catch (e: any) { toast.error(e.message); } finally { setOuverture(undefined); } }}>
                       {ouverture === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderOpen className="w-4 h-4" />} Ouvrir
+                    </Button>
+                    <Button size="sm" variant="outline" className="gap-1 mr-1" onClick={() => onReprendre(a)} title="Recharger stagiaires, centre, jury et horaires pour compléter puis regénérer">
+                      <Pencil className="w-4 h-4" /> Reprendre
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => effacer(a)}><Trash2 className="w-4 h-4" /></Button>
                   </td>
