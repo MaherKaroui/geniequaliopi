@@ -5,6 +5,7 @@
  */
 import { estJourFerie } from "@/lib/joursFeries";
 import { frDate, type EdofCandidat } from "./candidats";
+import { ECRITURE_PV } from "./manuscrit";
 import { DocPdf } from "./pdfMiseEnPage";
 import { nomComplet, type ContexteRS7650 } from "./rs7650Pdf";
 import { cleCandidat, marqueCentre } from "./signatures";
@@ -62,7 +63,9 @@ const jourLong = (d: string) => `${JOURS[new Date(`${d}T12:00:00`).getDay()]} ${
 
 export async function docEmargement(ctx: ContexteRS7650, c: EdofCandidat): Promise<Uint8Array> {
   const formation = c.codeCertif && c.intitule ? `${c.intitule} (${c.codeCertif})` : c.intitule || c.codeCertif;
-  const doc = await DocPdf.creer({ organisme: ctx.centre.nom, titre: "FEUILLE D'ÉMARGEMENT", sousTitre: formation, reference: `Dossier CPF ${c.numeroDossier}` });
+  // RS7650 : feuille remplie à la main, dans l'écriture du centre (celle des PV et du jury).
+  const scripteur = c.codeCertif === "RS7650" ? ECRITURE_PV : undefined;
+  const doc = await DocPdf.creer({ organisme: ctx.centre.nom, titre: "FEUILLE D'ÉMARGEMENT", sousTitre: formation, reference: `Dossier CPF ${c.numeroDossier}` }, false, scripteur);
   const planning = planningEmargement(c);
   const total = planning.reduce((n, p) => n + p.minutes, 0);
   doc.tableau(["Stagiaire", "Session", "Lieu", "Formateur"], [[
