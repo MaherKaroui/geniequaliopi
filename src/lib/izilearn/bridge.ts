@@ -4,7 +4,7 @@
  * Seules les origines de la plateforme sont acceptées ; aucune donnée ne transite par un serveur.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { IzFichierRetour, IzPayload } from "./types";
+import type { IzFichierRetour, IzJuryExamen, IzPayload } from "./types";
 import { PLATEFORMES, definirPlateforme, type AppSource } from "./plateforme";
 
 export const origineAutorisee = (o: string, app: AppSource = "izilearn") => PLATEFORMES[app].origines.some((r) => r.test(o));
@@ -54,5 +54,11 @@ export function useIzilearn(app: AppSource = "izilearn") {
     }, 10 * 60 * 1000);
   }), [IZ_MSG, nom]);
 
-  return { payload, etat, actualiser, envoyer };
+  /** Jury d'examen gardé par la plateforme pour l'organisme (sans réponse attendue). */
+  const envoyerJury = useCallback((jury: IzJuryExamen) => {
+    const c = cible.current;
+    if (c && IZ_MSG.jury) c.win.postMessage({ type: IZ_MSG.jury, jury }, c.origin);
+  }, [IZ_MSG]);
+
+  return { payload, etat, actualiser, envoyer, envoyerJury };
 }

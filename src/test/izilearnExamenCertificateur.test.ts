@@ -43,6 +43,8 @@ describe("Espace IZILearn — session d'examen du certificateur", () => {
   it("ne concerne que RS7650 et RS7121", () => {
     expect(codeExamen(cxDe("RS7650", "Cils"))).toBe("RS7650");
     expect(codeExamen(cxDe("RS7121", "Barbe"))).toBe("RS7121");
+    expect(codeExamen(cxDe("RS7302", "Ongles"))).toBe("RS7302");
+    expect(codeExamen(cxDe("RS6861", "Formation"))).toBe("RS6861");
     expect(codeExamen(cxDe("RS7814", "Cils"))).toBeNull();
     expect(codeExamen(cxDe("", "Formation Word"))).toBeNull();
   });
@@ -83,6 +85,30 @@ describe("Espace IZILearn — session d'examen du certificateur", () => {
   }, 60000);
 });
 
+describe("Espace IZILearn — session d'examen sur la fiche France Compétences", () => {
+  for (const code of ["RS7302", "RS6861"] as const) {
+    it(`${code} : 4 rendus par stagiaire et le PV, construits sur la fiche`, async () => {
+      const cx = cxDe(code, "Formation");
+      const r = reglagesParDefaut(code, cx);
+      r.jury = r.jury.map((j, k) => ({ ...j, nom: `Juré ${k + 1}` }));
+      const f = await genererExamen(cx, code, r);
+      const noms = f.map((x) => x.chemin.split("/").pop());
+      expect(noms.filter((n) => n === "3_Evaluation_des_connaissances.pdf")).toHaveLength(2);
+      expect(noms.filter((n) => n === "4_Grille_evaluation_des_competences.pdf")).toHaveLength(2);
+      expect(noms).toContain("PV_session_2026-11-06.pdf");
+      expect(noms.some((n) => /emargement/i.test(n || ""))).toBe(false);
+      expect(f.filter((x) => x.apprenantIdx === 0)).toHaveLength(4);
+      const texte = new TextDecoder("latin1").decode(f.find((x) => x.chemin.includes("PV_session"))!.donnees);
+      expect(texte.length).toBeGreaterThan(1000);
+      if (process.env.EXAMEN_OUT) {
+        const { mkdirSync, writeFileSync } = await import("fs");
+        const { dirname } = await import("path");
+        for (const x of f) { const p = join(process.env.EXAMEN_OUT, x.chemin); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, x.donnees); }
+      }
+    }, 60000);
+  }
+});
+
 describe("Jury mémorisé par certification", () => {
   const store = new Map<string, string>();
   beforeAll(() => vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }));
@@ -106,5 +132,29 @@ describe("Jury mémorisé par certification", () => {
     expect(avecSignaturesMemorisees("RS7121", inverse, repris).signaturesJury.slice(0, 2)).toEqual(["data:image/png;base64,BBB", "data:image/png;base64,AAA"]);
     const retiree = { ...repris, signaturesJury: [undefined, repris.signaturesJury[1]] };
     expect(avecSignaturesMemorisees("RS7121", retiree, repris).signaturesJury[0]).toBeUndefined();
+  });
+});
+
+describe("Jury gardé par IZILearn", () => {
+  it("reprend le jury et les signatures envoyés par la plateforme, et les renvoie rangés par nom", async () => {
+    const { chargerReglages, versJuryPlateforme } = await import("@/lib/izilearn/examenCertificateur");
+    const cx = cxDe("RS7650", "Cils");
+    cx.p.jurysExamen = [{
+      code: "RS7650",
+      jury: [
+        { civilite: "Mme", nom: "Juré Alpha", statut: "Jury", qualite: "Co-gérante" },
+        { civilite: "Mme", nom: "Juré Beta", statut: "Jury", qualite: "Membre externe" },
+        { civilite: "Mme", nom: "Juré Gamma", statut: "Jury", qualite: "Membre externe" },
+      ],
+      signatures: { "alpha jure": "data:image/png;base64,AAA", "beta jure": "data:image/png;base64,BBB" },
+      ville: "Saint-Denis",
+    }];
+    const r = chargerReglages(cx, "RS7650");
+    expect(r.jury.map((j) => j.nom)).toEqual(["Juré Alpha", "Juré Beta", "Juré Gamma"]);
+    expect(r.signaturesJury).toEqual(["data:image/png;base64,AAA", "data:image/png;base64,BBB", undefined]);
+    expect(r.ville).toBe("Saint-Denis");
+    const retour = versJuryPlateforme("RS7650", r);
+    expect(retour.code).toBe("RS7650");
+    expect(retour.signatures).toEqual({ "alpha jure": "data:image/png;base64,AAA", "beta jure": "data:image/png;base64,BBB" });
   });
 });

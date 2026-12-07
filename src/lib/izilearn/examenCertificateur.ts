@@ -1,27 +1,33 @@
 /**
- * Espace IZILearn / CRM LMS — session d'examen des certifications dont le certificateur a fourni
- * ses propres documents (RS7650 EYES PERFECT, RS7121 TOUPIE MakeUp) : mêmes fichiers que
+ * Espace IZILearn / CRM LMS — session d'examen de certaines certifications : mêmes fichiers que
  * l'Automatisation EDOF (rendus de chaque stagiaire, PV de session, documents communs), remplis
  * avec les apprenants de la session et le jury saisi dans l'espace.
+ * - RS7650 EYES PERFECT, RS7121 TOUPIE MakeUp : documents officiels du certificateur ;
+ * - RS7302, RS6861 : documents construits sur la fiche officielle France Compétences.
  * Les autres formations gardent leurs pièces habituelles.
  */
 import type { EdofCandidat, SessionExamen } from "@/lib/edofAuto/candidats";
-import { genererPack, MODELES_OFFICIELS } from "@/lib/edofAuto/pack";
+import { genererPack, MODELES_OFFICIELS, resoudreReferentiels, type Referentiel } from "@/lib/edofAuto/pack";
 import type { Epreuve, FichierPack, Jure } from "@/lib/edofAuto/rs7650Pdf";
 import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
 import { juryInitial } from "@/lib/edofAuto/jury";
 import { memoriserJury, signaturesMemorisees } from "@/lib/edofAuto/juryMemorise";
+import { clePersonne } from "@/lib/edofAuto/profilsCentre";
+import type { IzJuryExamen } from "./types";
 import type { Contexte } from "./pieces";
 
-export type CodeExamen = "RS7650" | "RS7121";
+export const CODES_EXAMEN = ["RS7650", "RS7121", "RS7302", "RS6861"] as const;
+export type CodeExamen = (typeof CODES_EXAMEN)[number];
 
-/** Code de la certification si la session relève d'un certificateur aux documents officiels, sinon null. */
+/** Code de la certification si la session a sa session d'examen dans l'espace, sinon null. */
 export function codeExamen(cx: Contexte): CodeExamen | null {
   const code = (cx.f.codeRNCP || "").toUpperCase();
-  return code in MODELES_OFFICIELS ? (code as CodeExamen) : null;
+  return (CODES_EXAMEN as readonly string[]).includes(code) ? (code as CodeExamen) : null;
 }
 
-export const LIBELLE_CERTIFICATEUR: Record<CodeExamen, string> = { RS7650: "EYES PERFECT", RS7121: "TOUPIE MakeUp" };
+export const LIBELLE_CERTIFICATEUR: Record<CodeExamen, string> = {
+  RS7650: "EYES PERFECT", RS7121: "TOUPIE MakeUp", RS7302: "fiche France Compétences", RS6861: "fiche France Compétences",
+};
 
 export interface ReglagesExamen {
   jury: Jure[];
@@ -44,9 +50,22 @@ export function reglagesParDefaut(code: CodeExamen, cx: Contexte): ReglagesExame
 
 const cleStockage = (cx: Contexte, code: CodeExamen) => `izilearn-examen-${cx.p.source.app}-${cx.p.source.orgId}-${code}`;
 
-/** Jury et épreuve enregistrés pour l'organisme (repris d'une session à l'autre). */
+/**
+ * Jury et épreuve de la session : d'abord ceux gardés par la plateforme pour l'organisme (base IZILearn),
+ * sinon ceux de ce navigateur, sinon le jury par défaut.
+ */
 export function chargerReglages(cx: Contexte, code: CodeExamen): ReglagesExamen {
   const defaut = reglagesParDefaut(code, cx);
+  const garde = (cx.p.jurysExamen || []).find((j) => j.code?.toUpperCase() === code);
+  if (garde && Array.isArray(garde.jury) && garde.jury.some((j) => j?.nom)) {
+    const jury = defaut.jury.map((d, i) => ({ ...d, ...garde.jury[i] }));
+    return avecSignaturesMemorisees(code, {
+      jury,
+      signaturesJury: jury.map((j) => (j.nom ? garde.signatures?.[clePersonne(j.nom)] : undefined)),
+      ville: garde.ville || defaut.ville,
+      epreuve: { ...garde.epreuve },
+    });
+  }
   try {
     const v = JSON.parse(localStorage.getItem(cleStockage(cx, code)) || "null");
     if (v && Array.isArray(v.jury) && v.jury.length === defaut.jury.length) return avecSignaturesMemorisees(code, { ...defaut, ...v, epreuve: { ...v.epreuve } });
@@ -69,6 +88,13 @@ export function avecSignaturesMemorisees(code: CodeExamen, r: ReglagesExamen, av
   if (!s) return r;
   const signaturesJury = s.map((v, i) => (!avant || avant.jury[i]?.nom !== r.jury[i]?.nom ? v : r.signaturesJury[i]));
   return { ...r, signaturesJury };
+}
+
+/** Jury à renvoyer à la plateforme : signatures rangées par nom de juré. */
+export function versJuryPlateforme(code: CodeExamen, r: ReglagesExamen): IzJuryExamen {
+  const signatures: Record<string, string> = {};
+  r.jury.forEach((j, i) => { const s = r.signaturesJury[i]; if (j.nom.trim() && s) signatures[clePersonne(j.nom)] = s; });
+  return { code, jury: r.jury, signatures, ville: r.ville, epreuve: r.epreuve };
 }
 
 /** Jurés obligatoires (les 3 premiers) encore sans nom. */
@@ -144,7 +170,10 @@ export async function genererExamen(cx: Contexte, code: CodeExamen, r: ReglagesE
       formateur: await octets(cx.f.formateurSignatureUrl),
     },
   };
-  const fichiers = await genererPack([session], { [code]: contexte }, { [code]: { officiel: true, origine: MODELES_OFFICIELS[code] } });
+  const referentiel: Referentiel = MODELES_OFFICIELS[code]
+    ? { officiel: true, origine: MODELES_OFFICIELS[code] }
+    : (await resoudreReferentiels(candidats.slice(0, 1)))[code];
+  const fichiers = await genererPack([session], { [code]: contexte }, { [code]: referentiel });
   const index = new Map(candidats.map((c, i) => [cleCandidat(c), i]));
   return fichiers
     .filter((f) => !/Feuille_d_emargement/i.test(f.chemin))

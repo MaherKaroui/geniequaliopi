@@ -3,7 +3,7 @@
  * Les données (organisme, formation, session, apprenants, preuves) arrivent d'IZILearn ;
  * les pièces générées peuvent être renvoyées dans les documents de la session.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { preloadFranceCompetences } from "@/lib/franceCompetences";
 import JSZip from "jszip";
 import { limiterCheminsZip } from "@/lib/fileNaming";
@@ -47,7 +47,7 @@ import type { DocStyleConfig } from "@/types/qualiopi";
 import { applyLearnerSignatures, contexteAvecSignatures, signatureKey, validSignatureImage, type LearnerSignatures, type SignatureRole } from "@/lib/izilearn/documentSignature";
 import { ceder } from "@/lib/arrierePlan";
 import IzilearnExamenJury from "@/components/IzilearnExamenJury";
-import { avecSignaturesMemorisees, chargerReglages, codeExamen, enregistrerReglages, genererExamen, libelleFichier, LIBELLE_CERTIFICATEUR, type FichierExamen, type ReglagesExamen } from "@/lib/izilearn/examenCertificateur";
+import { avecSignaturesMemorisees, chargerReglages, codeExamen, versJuryPlateforme, enregistrerReglages, genererExamen, libelleFichier, LIBELLE_CERTIFICATEUR, type FichierExamen, type ReglagesExamen } from "@/lib/izilearn/examenCertificateur";
 import { apercuExcel } from "@/lib/edofAuto/apercuExcel";
 
 type Format = "pdf" | "word";
@@ -96,7 +96,7 @@ const telecharger = (blob: Blob, nom: string) => {
 export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }) {
   definirPlateforme(app);
   const { nom: nomApp, url: urlApp } = PLATEFORMES[app];
-  const { payload: payloadRecu, etat, actualiser, envoyer } = useIzilearn(app);
+  const { payload: payloadRecu, etat, actualiser, envoyer, envoyerJury } = useIzilearn(app);
   const presetRev = useSyncExternalStore(subscribePresets, presetRevision);
   const [ficheRev, setContentRevision] = useState(0);
   const contentRevision = `${presetRev}-${ficheRev}`;
@@ -144,7 +144,14 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
   const examen = cx0 && !dedie ? codeExamen(cx0) : null;
   const [reglagesExamen, setReglagesExamen] = useState<ReglagesExamen | null>(null);
   useEffect(() => { setReglagesExamen(cx0 && examen ? chargerReglages(cx0, examen) : null); }, [payload?.source.orgId, payload?.source.sessionId, examen]); // eslint-disable-line react-hooks/exhaustive-deps
-  const changerReglagesExamen = (saisie: ReglagesExamen) => { const r = examen ? avecSignaturesMemorisees(examen, saisie, reglagesExamen) : saisie; setReglagesExamen(r); if (cx0 && examen) enregistrerReglages(cx0, examen, r); };
+  const changerReglagesExamen = (saisie: ReglagesExamen) => { const r = examen ? avecSignaturesMemorisees(examen, saisie, reglagesExamen) : saisie; juryAEnvoyer.current = r; setReglagesExamen(r); if (cx0 && examen) enregistrerReglages(cx0, examen, r); };
+  // Jury renvoyé à la plateforme (gardé pour l'organisme) une fois la saisie terminée.
+  const juryAEnvoyer = useRef<ReglagesExamen | null>(null);
+  useEffect(() => {
+    if (!reglagesExamen || !examen || juryAEnvoyer.current !== reglagesExamen) return;
+    const t = setTimeout(() => envoyerJury(versJuryPlateforme(examen, reglagesExamen)), 1200);
+    return () => clearTimeout(t);
+  }, [reglagesExamen, examen, envoyerJury]);
   const [fichiersExamen, setFichiersExamen] = useState<FichierExamen[]>([]);
   const [etatExamen, setEtatExamen] = useState<{ enCours: boolean; nb: number; erreur?: string }>({ enCours: false, nb: 0 });
   useEffect(() => {

@@ -46,7 +46,8 @@ export default function IzilearnExamenJury({ code, reglages, onChange, etat, dis
       <p className="text-xs text-muted-foreground">
         {code === "RS7121"
           ? "2 membres du jury d'évaluation, le responsable de session, puis le jury de délivrance (vide = le responsable de session, président du jury)."
-          : "3 membres, le premier préside. Jury proposé : celui du PV exemple du certificateur, à confirmer."}
+          : code === "RS7650" ? "3 membres, le premier préside. Jury proposé : celui du PV exemple du certificateur, à confirmer."
+          : "3 membres, le premier préside."}
         {" "}Enregistré pour l'organisme et repris aux sessions suivantes. Sans image, le cadre de signature reste vide.
       </p>
       <div className="space-y-2">

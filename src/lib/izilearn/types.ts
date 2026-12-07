@@ -145,6 +145,17 @@ export interface IzPayload {
   apprenants: IzApprenant[];
   /** Questions de la trame d'évaluation des besoins d'IZILearn (même libellés que le formulaire en ligne). */
   questionsBesoins?: { apprenant: string[]; entreprise: string[] };
+  /** Jurys d'examen enregistrés pour l'organisme, un par certification (saisis dans l'espace, gardés par IZILearn). */
+  jurysExamen?: IzJuryExamen[];
+}
+
+export interface IzJuryExamen {
+  code: string;
+  jury: { civilite: string; nom: string; statut: string; qualite: string; telephone?: string; email?: string }[];
+  /** signature de chaque juré (data URL), par nom normalisé (clePersonne) */
+  signatures: Record<string, string>;
+  ville?: string;
+  epreuve?: { debut?: string; fin?: string; lieu?: string; reference?: string };
 }
 
 /** Fichier renvoyé à IZILearn pour être rangé dans les documents de la session. */

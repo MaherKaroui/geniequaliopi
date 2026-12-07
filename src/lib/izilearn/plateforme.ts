@@ -13,7 +13,8 @@ export interface Plateforme {
   /** Libellé des connexions de classe virtuelle. */
   visio: string;
   origines: RegExp[];
-  msg: { ready: string; data: string; save: string; saved: string };
+  /** `jury` : jury d'examen renvoyé à la plateforme pour être gardé (IZILearn seulement). */
+  msg: { ready: string; data: string; save: string; saved: string; jury?: string };
 }
 
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
@@ -23,7 +24,7 @@ export const PLATEFORMES: Record<AppSource, Plateforme> = {
     app: "izilearn", nom: "IZILearn", url: "https://izilearn.net/sessions", visio: "Google Meet",
     // Domaine izilearn.net (et www), site Netlify et aperçus de déploiement.
     origines: [/^https:\/\/(www\.)?izilearn\.net$/, /^https:\/\/izilearn\.netlify\.app$/, /^https:\/\/[a-z0-9-]+--izilearn\.netlify\.app$/, LOCAL],
-    msg: { ready: "geniequaliopi:ready", data: "izilearn:data", save: "geniequaliopi:save", saved: "izilearn:saved" },
+    msg: { ready: "geniequaliopi:ready", data: "izilearn:data", save: "geniequaliopi:save", saved: "izilearn:saved", jury: "geniequaliopi:jury" },
   },
   crmlms: {
     app: "crmlms", nom: "CRM LMS", url: "https://crmlms.lovable.app/sessions", visio: "classe virtuelle",
