@@ -1,7 +1,7 @@
 /**
  * Écriture manuscrite des documents EDOF : polices d'écriture à la main (Google Fonts, licences
  * OFL / Apache, public/edof-auto/polices) posées comme au stylo — mots légèrement décalés et
- * inclinés, encre propre à chaque scripteur.
+ * inclinés ; stagiaires toujours au stylo bille bleu, jury en bleu nuit.
  *
  * - les PV et tout ce que remplit le jury / le responsable de session : UNE seule écriture ;
  * - les rendus de chaque stagiaire : une écriture différente par stagiaire (tirée de sa clé),
@@ -22,8 +22,10 @@ export const POLICES_STAGIAIRES = [
 /** Clé réservée à l'écriture des PV / du jury. */
 export const ECRITURE_PV = "__PV__";
 
-/** Encres de stylo : bleu bille, bleu nuit, bleu roi, noir. */
-const ENCRES: RGB[] = [rgb(0.08, 0.17, 0.55), rgb(0.05, 0.1, 0.35), rgb(0.12, 0.22, 0.68), rgb(0.1, 0.1, 0.14)];
+/** Encres des stagiaires : toujours un stylo bille bleu, en nuances proches d'un stylo à l'autre. */
+const ENCRES_STAGIAIRES: RGB[] = [rgb(0.08, 0.2, 0.62), rgb(0.1, 0.24, 0.72), rgb(0.06, 0.17, 0.56), rgb(0.12, 0.2, 0.66)];
+/** Encre du jury et des PV : bleu nuit. */
+const ENCRE_JURY = rgb(0.05, 0.1, 0.35);
 
 export type ChargeurPolice = (fichier: string) => Promise<ArrayBuffer | Uint8Array>;
 let chargeur: ChargeurPolice = async (f) => {
@@ -68,7 +70,7 @@ export async function ecriture(pdf: PDFDocument, cle: string): Promise<Ecriture>
   const r = rng(`encre|${cle}`);
   return {
     police, echelle,
-    encre: cle === ECRITURE_PV ? ENCRES[1] : ENCRES[Math.floor(r() * ENCRES.length)],
+    encre: cle === ECRITURE_PV ? ENCRE_JURY : ENCRES_STAGIAIRES[Math.floor(r() * ENCRES_STAGIAIRES.length)],
     graine: Math.floor(r() * 1e6),
     jeu: new Set(police.getCharacterSet()),
     ratures: faitDesRatures(cle),

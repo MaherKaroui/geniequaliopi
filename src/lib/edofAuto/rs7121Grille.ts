@@ -6,7 +6,9 @@
  */
 import JSZip from "jszip";
 import { frDate, type EdofCandidat } from "./candidats";
-import { CORRIGE_GRILLE, CORRIGE_MOUSTACHES, CORRIGE_VISAGES, LIGNES_PRATIQUE, pointsEcrit, type ReponsesRS7121 } from "./rs7121";
+import { BARBES, CORRIGE_BARBES, CORRIGE_GRILLE, CORRIGE_MOUSTACHES, CORRIGE_VISAGES, FAVORIS, FORMES, HYGIENE_ATTENDUE, LIGNES_PRATIQUE, MOUSTACHES, pointsEcrit, type ReponsesRS7121 } from "./rs7121";
+import { rng } from "./rs7650Reponses";
+import { cleCandidat } from "./signatures";
 import type { ChargeurModele, ContexteRS7650, Jure } from "./rs7650Pdf";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -182,6 +184,95 @@ const COMMENTAIRES_PRATIQUE = [
   "Technique maîtrisée, temps respecté ; vigilance sur l'étirement de la peau.",
 ];
 
+// ─── Commentaires du jury ─────────────────────────────────────────────────────
+
+/** Formulations du jury : tirées pour chaque candidat et chaque bloc, elles ne se répètent pas d'une copie à l'autre. */
+const PHRASES = {
+  parfait: [
+    "Sans faute, réponses sûres.", "Parfaitement maîtrisé.", "Très bonne maîtrise, aucune erreur.", "RAS, connaissances solides.",
+    "Excellent, réponses justes et rapides.", "Tout est juste, bonne assurance.", "Maîtrise complète du sujet.",
+  ],
+  bon: [
+    "Bonne base ; à revoir : {d}.", "Quelques hésitations : {d}.", "Globalement juste ; erreur : {d}.",
+    "Bien dans l'ensemble ; attention : {d}.", "Acquis, petite erreur : {d}.", "Satisfaisant ; à revoir : {d}.",
+  ],
+  moyen: ["À consolider : {d}.", "Plusieurs erreurs : {d}.", "Connaissances partielles : {d}.", "Fragile, à retravailler : {d}."],
+  geste_parfait: [
+    "Gestes précis et sûrs.", "Technique maîtrisée, très propre.", "Exécution fluide et soignée.", "Très bon travail, hygiène respectée.",
+    "Gestes professionnels, bonne aisance.", "Excellente maîtrise, rien à signaler.",
+  ],
+  geste_bon: [
+    "Bonne exécution ; à affiner : {d}.", "Gestes corrects ; manque de précision : {d}.", "Bien ; à travailler : {d}.",
+    "Acquis ; vigilance : {d}.", "Bon niveau ; encore hésitant : {d}.", "Travail propre ; perfectible : {d}.",
+  ],
+  geste_moyen: ["À reprendre : {d}.", "Manque d'aisance : {d}.", "À consolider : {d}.", "Plusieurs reprises nécessaires : {d}."],
+};
+
+function commentaire(graine: string, ratio: number, details: string[], gestes = false): string {
+  const r = rng(graine);
+  const niveau = ratio >= 0.999 ? "parfait" : ratio >= 0.75 ? "bon" : "moyen";
+  const banque = PHRASES[(gestes ? `geste_${niveau}` : niveau) as keyof typeof PHRASES];
+  const d = details.slice(0, 2).join(", ") || "quelques points";
+  return banque[Math.floor(r() * banque.length)].replace("{d}", d);
+}
+
+/** Texte d'une cellule (chaîne partagée ou en ligne). */
+function texteCellule(doc: Document, ref: string, partages: string[]): string {
+  const c = cellules(doc).find((x) => x.getAttribute("r") === ref);
+  if (!c) return "";
+  if (c.getAttribute("t") === "s") return partages[+(c.getElementsByTagNameNS(NS, "v")[0]?.textContent || -1)] || "";
+  return c.getElementsByTagNameNS(NS, "t")[0]?.textContent || c.getElementsByTagNameNS(NS, "v")[0]?.textContent || "";
+}
+
+// ─── Signatures dans les grilles ──────────────────────────────────────────────
+
+const XDR = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
+
+function dimensionsImage(o: Uint8Array): [number, number] {
+  if (o[0] === 0x89 && o[1] === 0x50) return [(o[16] << 24) | (o[17] << 16) | (o[18] << 8) | o[19], (o[20] << 24) | (o[21] << 16) | (o[22] << 8) | o[23]];
+  for (let i = 2; i + 9 < o.length;) {
+    if (o[i] !== 0xff) { i++; continue; }
+    const m = o[i + 1], l = (o[i + 2] << 8) | o[i + 3];
+    if (m >= 0xc0 && m <= 0xc3) return [(o[i + 7] << 8) | o[i + 8], (o[i + 5] << 8) | o[i + 6]];
+    i += 2 + l;
+  }
+  return [300, 100];
+}
+
+/** Pose des images de signature dans la colonne « Signature » (F à I) des lignes indiquées. */
+async function poserSignatures(zip: JSZip, cheminFeuille: string, signatures: [number, Uint8Array | undefined][], graine: string) {
+  const aPoser = signatures.filter((x): x is [number, Uint8Array] => !!x[1]);
+  if (!aPoser.length) return;
+  const relsFeuille = await zip.file(cheminFeuille.replace("worksheets/", "worksheets/_rels/") + ".rels")?.async("string");
+  const cible = relsFeuille?.match(/Target="\.\.\/drawings\/([^"]+)"/)?.[1];
+  if (!cible) return;
+  const cheminDessin = `xl/drawings/${cible}`, cheminRels = `xl/drawings/_rels/${cible}.rels`;
+  let dessin = await zip.file(cheminDessin)!.async("string");
+  let rels = await zip.file(cheminRels)!.async("string");
+  const r = rng(graine);
+  let ancres = "";
+  for (const [k, [ligne, octets]] of aPoser.entries()) {
+    const png = octets[0] === 0x89;
+    const media = `sig_${cible.replace(/\W/g, "")}_${k}.${png ? "png" : "jpeg"}`;
+    zip.file(`xl/media/${media}`, octets);
+    const rid = `rIdSig${k}`;
+    rels = rels.replace("</Relationships>", `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${media}"/></Relationships>`);
+    const [w, h] = dimensionsImage(octets);
+    const hauteur = 21 * (0.85 + r() * 0.15), largeur = Math.min(140, (hauteur * w) / Math.max(1, h));
+    const cy = Math.round(hauteur * 9525), cx = Math.round(largeur * 9525);
+    ancres += `<xdr:oneCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:colOff>${Math.round((4 + r() * 22) * 9525)}</xdr:colOff><xdr:row>${ligne - 1}</xdr:row><xdr:rowOff>${Math.round((1 + r() * 2) * 9525)}</xdr:rowOff></xdr:from>`
+      + `<xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${900 + k}" name="Signature ${k + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>`
+      + `<xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>`
+      + `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+  }
+  dessin = dessin.replace(/<\/xdr:wsDr>\s*$/, `${ancres}</xdr:wsDr>`);
+  if (!dessin.includes(XDR)) return;
+  zip.file(cheminDessin, dessin);
+  zip.file(cheminRels, rels);
+  const ct = await zip.file("[Content_Types].xml")!.async("string");
+  if (!/Extension="jpeg"/i.test(ct)) zip.file("[Content_Types].xml", ct.replace("</Types>", '<Default Extension="jpeg" ContentType="image/jpeg"/></Types>'));
+}
+
 export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat, rep: ReponsesRS7121): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(await charger("grilles-jury.xlsx"));
   const debut = ctx.epreuve?.debut || "14:00";
@@ -217,13 +308,28 @@ export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: Contexte
   rep.visages.forEach((x, n) => Object.assign(ecrit, juste(68 + n, x === CORRIGE_VISAGES[n])));
   [76, 82, 88, 94].forEach((l0, v) => CORRIGE_GRILLE[v].forEach((d, k) => Object.assign(ecrit, juste(l0 + k, rep.grille[v].includes(d)))));
   [0, 1, 2, 3, 4].forEach((e) => Object.assign(ecrit, juste(100 + e, rep.hygiene.some((h) => h.element === e))));
-  ecrit.A106 = `Commentaires : ${pts.barbes + pts.moustaches + pts.favoris === 26 ? "identification des barbes, moustaches et favoris sans erreur" : "identification des barbes, moustaches et favoris globalement maîtrisée"} ; `
-    + `étude des visages ${pts.visages + pts.grille.reduce((a, b) => a + b, 0)}/20 ; hygiène ${pts.hygiene}/5. Écrit ${rep.note}/51.`;
+  const cle = cleCandidat(c);
+  const erreurs = (choix: number[], corr: number[], noms: string[]) =>
+    choix.map((x, n) => (x === corr[n] ? "" : `${noms[corr[n]]} / ${noms[x]} (n° ${n + 1})`)).filter(Boolean);
+  const visagesNoms = ["allongé", "rond", "ovale", "carré"];
+  Object.assign(ecrit, {
+    J31: commentaire(`${cle}|barbes`, pts.barbes / 10, erreurs(rep.barbes, CORRIGE_BARBES, BARBES)),
+    J43: commentaire(`${cle}|moustaches`, pts.moustaches / 12, erreurs(rep.moustaches, CORRIGE_MOUSTACHES, MOUSTACHES)),
+    J57: commentaire(`${cle}|favoris`, pts.favoris / 4, erreurs(rep.favoris, [0, 1, 2, 3], FAVORIS)),
+    J67: commentaire(`${cle}|formes`, pts.visages / 4, erreurs(rep.visages, CORRIGE_VISAGES, FORMES).map((t) => t.replace("(n°", "(visage"))),
+    J99: commentaire(`${cle}|hygiene`, pts.hygiene / 5, HYGIENE_ATTENDUE.filter((_, e) => !rep.hygiene.some((h) => h.element === e)).map((t) => `${t.toLowerCase()} non cité`)),
+  });
+  [75, 81, 87, 93].forEach((l, v) => {
+    const manques = CORRIGE_GRILLE[v].filter((d) => !rep.grille[v].includes(d)).map((d) => `L${Math.floor(d / 4) + 1}${"ABCD"[d % 4]}`);
+    ecrit[`J${l}`] = commentaire(`${cle}|grille${v}`, pts.grille[v] / 4, manques.map((m) => `dessin ${m} non coché (visage ${visagesNoms[v]})`));
+  });
+  ecrit.A106 = `Commentaires : ${commentaire(`${cle}|ecrit`, rep.note / 51, ["l'étude des visages"])} Écrit ${rep.note}/51.`;
 
   // Épreuve matérielle : élément présenté (a) ou absent (e).
   const materiel: Record<string, Valeur> = entete(8, 10, horaires.materiel);
   const lignesMateriel = [...Array.from({ length: 18 }, (_, i) => 26 + i), ...Array.from({ length: 8 }, (_, i) => 47 + i), 57, 58];
   lignesMateriel.forEach((l, i) => Object.assign(materiel, juste(l, rep.materiel[i])));
+  const blocsMateriel: [string, number, number][] = [["J25", 0, 18], ["J46", 18, 26], ["J56", 26, 28]];
 
   // Épreuve pratique et orale : niveau a à e par geste, oral noté directement.
   const pratique: Record<string, Valeur> = {
@@ -234,8 +340,15 @@ export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: Contexte
     // Le modèle laisse 0 en H155 : la note de la ligne 156 (résultat final) est reprise dans le total.
     H155: { f: "H156" },
     H160: rep.oral[0], H161: rep.oral[1], H162: rep.oral[2],
-    A165: `Commentaires : ${COMMENTAIRES_PRATIQUE[(c.nom.length + c.prenom.length) % COMMENTAIRES_PRATIQUE.length]}`,
+    A165: `Commentaires : ${COMMENTAIRES_PRATIQUE[Math.floor(rng(`${cleCandidat(c)}|pratique`)() * COMMENTAIRES_PRATIQUE.length)]}`,
+    J29: commentaire(`${cleCandidat(c)}|protection`, 1, [], true),
+    J160: rep.oral.every((v) => v === 1) ? commentaire(`${cleCandidat(c)}|oral`, 1, [], true) : commentaire(`${cleCandidat(c)}|oral`, 0.8, ["la réglementation à l'oral"], true),
   };
+  /** Blocs notés a à e : [cellule du commentaire, première et dernière ligne]. */
+  const blocsPratique: [string, number, number][] = [
+    ["J33", 34, 35], ["J39", 40, 44], ["J47", 48, 49], ["J65", 67, 87], ["J91", 92, 105], ["J108", 109, 111],
+    ["J124", 125, 135], ["J139", 140, 143], ["J146", 147, 148], ["J151", 151, 153], ["J156", 156, 156],
+  ];
   LIGNES_PRATIQUE.forEach((l, i) => { pratique[`${NIVEAUX[rep.pratique[i]]}${l}`] = "x"; });
 
   // Synthèse : identité, date, jury.
@@ -267,9 +380,35 @@ export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: Contexte
   }
   const sst = new DOMParser().parseFromString(await zip.file("xl/sharedStrings.xml")!.async("string"), "application/xml");
   const partages = Array.from(sst.getElementsByTagNameNS(NS, "si")).map((si) => Array.from(si.getElementsByTagNameNS(NS, "t")).map((t) => t.textContent).join(""));
+  // Commentaires des blocs notés : ils citent les éléments oubliés ou les gestes à travailler (libellés du modèle).
+  const libelle = (nom: string, l: number) => texteCellule(docs[nom], `A${l}`, partages).replace(/^\s*\d+\s*[.:]\s*/, "").split("//")[0].replace(/\s+/g, " ").trim().toLowerCase();
+  const materielLignes = [...Array.from({ length: 18 }, (_, i) => 26 + i), ...Array.from({ length: 8 }, (_, i) => 47 + i), 57, 58];
+  const commMateriel: Record<string, Valeur> = {};
+  for (const [cell, a, b] of blocsMateriel) {
+    const manque = materielLignes.slice(a, b).filter((_, i) => !rep.materiel[a + i]).map((l) => `${libelle("EVAL TEB (MATERIEL)", l).replace(/,$/, "")} manquant`);
+    commMateriel[cell] = commentaire(`${cleCandidat(c)}|${cell}`, 1 - manque.length / (b - a), manque);
+  }
+  ecrireCellules(docs["EVAL TEB (MATERIEL)"], commMateriel);
+  const commPratique: Record<string, Valeur> = {};
+  for (const [cell, l0, l1] of blocsPratique) {
+    const idx = LIGNES_PRATIQUE.map((l, i) => [l, i] as const).filter(([l]) => l >= l0 && l <= l1);
+    if (!idx.length) continue;
+    const moyenne = idx.reduce((n, [, i]) => n + (1 - rep.pratique[i] * 0.25), 0) / idx.length;
+    const faibles = idx.filter(([, i]) => rep.pratique[i] >= 1).sort((x, y) => rep.pratique[y[1]] - rep.pratique[x[1]]).map(([l]) => libelle("EVAL TEB (PRATIQUE)", l));
+    commPratique[cell] = commentaire(`${cleCandidat(c)}|${cell}`, faibles.length ? Math.min(moyenne, 0.95) : 1, faibles, true);
+  }
+  ecrireCellules(docs["EVAL TEB (PRATIQUE)"], commPratique);
   calculerFormules(docs, partages);
   for (const [nom, chemin] of feuilles) zip.file(chemin, new XMLSerializer().serializeToString(docs[nom]));
   // Recalcul complet à l'ouverture (totaux et onglet SCORE) ; l'ancienne chaîne de calcul est retirée.
+  // Signatures : candidat, juré d'évaluation, responsable de session, jury de délivrance.
+  const sig = ctx.signatures;
+  const indexDelivrance = ctx.jury[3]?.nom ? 3 : 2;
+  const quatre = (l0: number): [number, Uint8Array | undefined][] =>
+    [[l0, sig?.candidats?.[cleCandidat(c)]], [l0 + 1, sig?.jurys?.[0]], [l0 + 2, sig?.jurys?.[2]], [l0 + 3, sig?.jurys?.[indexDelivrance]]];
+  await poserSignatures(zip, "xl/worksheets/sheet2.xml", quatre(14), `${cleCandidat(c)}|sig-ecrit`);
+  await poserSignatures(zip, "xl/worksheets/sheet3.xml", quatre(10), `${cleCandidat(c)}|sig-materiel`);
+  await poserSignatures(zip, "xl/worksheets/sheet4.xml", quatre(12), `${cleCandidat(c)}|sig-pratique`);
   const wb = (await zip.file("xl/workbook.xml")!.async("string")).replace(/<calcPr([^>]*?)\/>/, (_, a) => `<calcPr${a.replace(/\s*fullCalcOnLoad="[^"]*"/, "")} fullCalcOnLoad="1"/>`);
   zip.file("xl/workbook.xml", wb);
   if (zip.file("xl/calcChain.xml")) {
