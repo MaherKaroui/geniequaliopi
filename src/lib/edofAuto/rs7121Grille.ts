@@ -245,9 +245,20 @@ export async function remplirGrilleRS7121(charger: ChargeurModele, ctx: Contexte
     H3: nomGrille(responsable),
   };
 
+  // Modèle des noms : le jury de la session remplace celui du certificateur (+ le second membre du jury d'évaluation).
+  const noms: Record<string, Valeur> = {};
+  ([[2, "Jury éval.", evaluateur], [3, "R. session", responsable], [4, "Jury dél.", delivrance], [5, "Jury éval. 2", ctx.jury[1]]] as const)
+    .forEach(([l, role, j]) => {
+      noms[`A${l}`] = role;
+      noms[`B${l}`] = nomGrille(j);
+      noms[`J${l}`] = j?.telephone || "";
+      noms[`K${l}`] = j?.email || "";
+    });
+
   const feuilles: [string, string, Record<string, Valeur>][] = [
     ["SCORE", "xl/worksheets/sheet1.xml", score], ["EVAL TEB (ECRIT)", "xl/worksheets/sheet2.xml", ecrit],
     ["EVAL TEB (MATERIEL)", "xl/worksheets/sheet3.xml", materiel], ["EVAL TEB (PRATIQUE)", "xl/worksheets/sheet4.xml", pratique],
+    ["Template des noms", "xl/worksheets/sheet5.xml", noms],
   ];
   const docs: Record<string, Document> = {};
   for (const [nom, chemin, valeurs] of feuilles) {
