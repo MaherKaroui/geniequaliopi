@@ -80,6 +80,7 @@ export default function IzilearnExamenJury({ code, reglages, onChange, etat, dis
             <div className="space-y-1"><Label htmlFor="examen-debut">Début de l'épreuve écrite</Label><Input id="examen-debut" type="time" className="w-32" value={ep.debut ?? ""} onChange={(e) => onChange({ ...reglages, epreuve: { ...ep, debut: e.target.value } })} /></div>
             <div className="space-y-1"><Label htmlFor="examen-fin">Fin</Label><Input id="examen-fin" type="time" className="w-32" value={ep.fin ?? ""} onChange={(e) => onChange({ ...reglages, epreuve: { ...ep, fin: e.target.value } })} /></div>
             <div className="space-y-1"><Label htmlFor="examen-lieu">Lieu de l'épreuve</Label><Input id="examen-lieu" className="w-64" value={ep.lieu ?? ""} onChange={(e) => onChange({ ...reglages, epreuve: { ...ep, lieu: e.target.value } })} /></div>
+            <div className="space-y-1"><Label htmlFor="examen-adresse">Adresse de l'épreuve</Label><Input id="examen-adresse" className="w-80" value={ep.adresse ?? ""} placeholder="Adresse de l'organisme" onChange={(e) => onChange({ ...reglages, epreuve: { ...ep, adresse: e.target.value } })} /></div>
             <div className="space-y-1"><Label htmlFor="examen-ref">Référence de session TOUPIE</Label><Input id="examen-ref" className="w-48" value={ep.reference ?? ""} onChange={(e) => onChange({ ...reglages, epreuve: { ...ep, reference: e.target.value } })} /></div>
           </>
         )}

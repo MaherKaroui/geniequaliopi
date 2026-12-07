@@ -155,7 +155,7 @@ export interface IzJuryExamen {
   /** signature de chaque juré (data URL), par nom normalisé (clePersonne) */
   signatures: Record<string, string>;
   ville?: string;
-  epreuve?: { debut?: string; fin?: string; lieu?: string; reference?: string };
+  epreuve?: { debut?: string; fin?: string; lieu?: string; reference?: string; adresse?: string };
 }
 
 /** Fichier renvoyé à IZILearn pour être rangé dans les documents de la session. */

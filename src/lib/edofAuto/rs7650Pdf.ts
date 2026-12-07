@@ -28,7 +28,8 @@ export interface ContexteRS7650 {
   epreuve?: Epreuve;
 }
 
-export interface Epreuve { debut?: string; fin?: string; lieu?: string; reference?: string }
+/** `adresse` : adresse où se déroule l'épreuve (remplace celle du centre dans les documents). */
+export interface Epreuve { debut?: string; fin?: string; lieu?: string; reference?: string; adresse?: string }
 
 export type ChargeurModele = (fichier: string) => Promise<ArrayBuffer | Uint8Array>;
 export const chargeurHttp: ChargeurModele = async (f) => {

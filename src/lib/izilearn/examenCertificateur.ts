@@ -158,7 +158,7 @@ export async function genererExamen(cx: Contexte, code: CodeExamen, r: ReglagesE
     if (v) sigCandidats[cleCandidat(c)] = v;
   }
   const contexte = {
-    centre: { nom: cx.o.nom, adresse: [cx.o.adresse, `${cx.o.codePostal || ""} ${cx.o.ville || ""}`.trim()].filter(Boolean).join(", "), ville: r.ville },
+    centre: { nom: cx.o.nom, adresse: r.epreuve.adresse?.trim() || [cx.o.adresse, `${cx.o.codePostal || ""} ${cx.o.ville || ""}`.trim()].filter(Boolean).join(", "), ville: r.ville },
     jury: r.jury,
     formateur: cx.p.session.formateur,
     epreuve: r.epreuve,
