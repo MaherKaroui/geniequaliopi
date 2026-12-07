@@ -20,6 +20,7 @@ import { documentsGenerateur, generateurDedie } from "./generateurs";
 import { agendaEnLigne } from "@/lib/agendaFormation";
 import { pbncBlocsParcours, pbncDateEvaluation } from "@/lib/pbncEvaluations";
 import { pbncDateRemise } from "@/lib/pbncLivrables";
+import { genGrilleBesoinsBarberRS7121, isBarberRS7121 } from "./besoinsRS7121";
 
 export type CategorieKey =
   | "programme" | "besoins" | "positionnement" | "convocation" | "convention" | "cgv" | "ri"
@@ -162,7 +163,10 @@ function piecesActionFormation(cx: Contexte): Piece[] {
     // Toujours le document Qualiopi complet ; les réponses réellement enregistrées
     // dans IZILearn remplacent les réponses générées question par question.
     const besoins = hasRecordedResponses(a.besoins) || hasRecordedResponses(a.besoinsEntreprise);
-    par("besoins", "Évaluation des besoins", "EVALUATION_DES_BESOINS", besoins ? "izilearn" : "document",
+    // Barber RS7121 : grille d'analyse des besoins de l'organisme (parties 1 à 7), propre à chaque stagiaire.
+    if (isBarberRS7121(f)) par("besoins", "Grille d'analyse des besoins", "EVALUATION_DES_BESOINS", "document",
+      () => genGrilleBesoinsBarberRS7121(o, f, stagiairesCPF(stagiaires, f.typeAction), i));
+    else par("besoins", "Évaluation des besoins", "EVALUATION_DES_BESOINS", besoins ? "izilearn" : "document",
       gen(`besoins_${i}`, "trame_eval_besoins_combine", {
         stagiaireIdx: i,
         reponsesApprenant: a.besoins?.reponses,
