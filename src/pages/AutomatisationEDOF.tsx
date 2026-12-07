@@ -35,13 +35,19 @@ const juryVide = (): Jure[] => [
   { civilite: "M.", nom: "", statut: "Jury", qualite: "Professionnel externe" },
 ];
 
-// PV RS7121 TOUPIE MakeUp : deux membres du jury d'évaluation puis le responsable de session.
+// RS7121 TOUPIE MakeUp : deux membres du jury d'évaluation, le responsable de session (PV), puis le jury de
+// délivrance (page 2 du sujet ; vide = le responsable de session, président du jury).
+const DELIVRANCE_RS7121: Jure = { civilite: "M.", nom: "", statut: "Jury de délivrance", qualite: "Jury de délivrance (président du jury)" };
 const juryRS7121 = (): Jure[] => [
   { civilite: "Mme", nom: "", statut: "Jury", qualite: "Membre du jury d'évaluation 1" },
   { civilite: "M.", nom: "", statut: "Jury", qualite: "Membre du jury d'évaluation 2" },
   { civilite: "Mme", nom: "", statut: "Responsable de session", qualite: "Responsable de session" },
+  { ...DELIVRANCE_RS7121 },
 ];
 const juryParDefaut = (code: string) => (code === "RS7650" ? JURY_RS7650 : code === "RS7121" ? juryRS7121() : juryVide());
+/** Un jury repris (profil du centre, historique) reçoit la ligne « jury de délivrance » qui lui manque en RS7121. */
+const completerJury = (code: string, jury: Jure[]): Jure[] =>
+  code === "RS7121" && jury.length === 3 ? [...jury, { ...DELIVRANCE_RS7121 }] : jury;
 
 const sansAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -121,12 +127,12 @@ export default function AutomatisationEDOF() {
     }
     const codes = Object.keys(referentiels).filter((code) => !fait.has(`${cle}|${code}`));
     if (!codes.length) return;
-    const jury = profil.jury?.some((j) => j.nom) ? profil.jury.slice(0, 3) : null;
+    const jury = profil.jury?.some((j) => j.nom) ? profil.jury : null;
     codes.forEach((code) => fait.add(`${cle}|${code}`));
-    if (jury) setJurys((js) => ({ ...js, ...Object.fromEntries(codes.map((code) => [code, jury.map((j) => ({ ...j }))])) }));
+    if (jury) setJurys((js) => ({ ...js, ...Object.fromEntries(codes.map((code) => [code, completerJury(code, jury.slice(0, code === "RS7121" ? 4 : 3).map((j) => ({ ...j })))])) }));
     setSigJurys((s) => ({
       ...s,
-      ...Object.fromEntries(codes.map((code) => [code, signaturesDuJury(jury || [], sig).map((v, i) => v || s[code]?.[i])])),
+      ...Object.fromEntries(codes.map((code) => [code, signaturesDuJury((jury || []).slice(0, code === "RS7121" ? 4 : 3), sig).map((v, i) => v || s[code]?.[i])])),
     }));
     toast.success(`Jury, formateur et signatures de ${centre.nom} repris`);
   }, [profil, cle, codesRefs]);
@@ -230,7 +236,7 @@ export default function AutomatisationEDOF() {
     !centre.nom && "nom du centre",
     !centre.adresse && "adresse du centre",
     !centre.ville && "ville du jury",
-    ...codesGenerables.filter((code) => (jurys[code] || []).some((j) => !j.nom)).map((code) => `les 3 jurés ${code}`),
+    ...codesGenerables.filter((code) => (jurys[code] || []).slice(0, 3).some((j) => !j.nom)).map((code) => `les 3 jurés ${code}`),
   ].filter(Boolean) as string[];
 
   const generer = async () => {
@@ -357,7 +363,7 @@ export default function AutomatisationEDOF() {
       const refs = await resoudreReferentiels(exp.candidats);
       setReferentiels(refs);
       const enregistres = (a.jurys || {}) as Record<string, Jure[]>;
-      setJurys(Object.fromEntries(Object.keys(refs).map((code) => [code, enregistres[code]?.length ? enregistres[code] : juryParDefaut(code)])));
+      setJurys(Object.fromEntries(Object.keys(refs).map((code) => [code, enregistres[code]?.length ? completerJury(code, enregistres[code]) : juryParDefaut(code)])));
       toast.success(`${exp.candidats.length} stagiaire(s) repris : complétez puis regénérez`);
     } catch (err) {
       toast.error(`Reprise impossible : ${err instanceof Error ? err.message : err}`);
@@ -472,7 +478,7 @@ export default function AutomatisationEDOF() {
             {codesGenerables.map((code) => (
               <div key={code} className="space-y-2 border rounded-xl p-3">
                 <p className="text-sm font-medium">
-                  {code === "RS7121" ? "Jury RS7121 (2 membres du jury d'évaluation, puis le responsable de session)" : `Jury ${code} (3 membres, le premier préside)`}
+                  {code === "RS7121" ? "Jury RS7121 (2 membres du jury d'évaluation, le responsable de session, puis le jury de délivrance — vide = le responsable de session)" : `Jury ${code} (3 membres, le premier préside)`}
                   {code === "RS7650" && !(profil && profil.cle === cle && profil.jury?.some((j) => j.nom)) && <span className="text-muted-foreground font-normal"> — repris du PV exemple du certificateur, à confirmer</span>}
                 </p>
                 {code === "RS7121" && (

@@ -131,7 +131,7 @@ const decouperNom = (s: string): [string, string] => {
 };
 
 const COLS_P2 = { nom: 166.1, prenom: 270.5, tel: 370.2, email: 476.4, signature: 627.6, fin: 765.7 };
-const LIGNES_P2 = { candidat: 173.8, jury: 209, responsable: 244.3 };
+const LIGNES_P2 = { candidat: 173.8, jury: 209, responsable: 244.3, delivrance: 279.6 };
 /** Lignes pointillées de la page 14 : bas de la première ligne de chaque élément (4 lignes de 14 pt). */
 const HYGIENE_Y = [164.0, 242.3, 319.9, 397.5, 475.1];
 
@@ -151,7 +151,9 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
   cellule(p, c.telephone, COLS_P2.tel, COLS_P2.email, LIGNES_P2.candidat, 10);
   cellule(p, c.email, COLS_P2.email, COLS_P2.signature, LIGNES_P2.candidat, 9.5);
   await poserImage(pdf, pages[1], ctx.signatures?.candidats?.[cleCandidat(c)], COLS_P2.signature + 4, LIGNES_P2.candidat - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
-  for (const [k, y] of [[0, LIGNES_P2.jury], [2, LIGNES_P2.responsable]] as const) {
+  // Jury de délivrance : 4e membre s'il est saisi, sinon le responsable de session (président du jury).
+  const delivrance = ctx.jury[3]?.nom ? 3 : 2;
+  for (const [k, y] of [[0, LIGNES_P2.jury], [2, LIGNES_P2.responsable], [delivrance, LIGNES_P2.delivrance]] as const) {
     const j = ctx.jury[k];
     if (!j?.nom) continue;
     const [nom, prenom] = decouperNom(j.nom);
