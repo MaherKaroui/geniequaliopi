@@ -1,0 +1,84 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { existsSync, readFileSync } from "fs";
+import { join } from "path";
+import { PDFDocument } from "pdf-lib";
+import type { Contexte } from "@/lib/izilearn/pieces";
+import type { IzPayload } from "@/lib/izilearn/types";
+import { candidatsSession, codeExamen, genererExamen, juresManquants, reglagesParDefaut } from "@/lib/izilearn/examenCertificateur";
+
+// Modèles du certificateur et polices manuscrites lus dans public/ (le navigateur les charge par fetch).
+beforeAll(() => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    const f = join(process.cwd(), "public", decodeURIComponent(String(url)).replace(/^\//, ""));
+    if (!existsSync(f)) return new Response(null, { status: 404 });
+    return new Response(readFileSync(f));
+  });
+});
+afterAll(() => vi.unstubAllGlobals());
+
+// Session et apprenants fictifs (aucune personne réelle).
+function cxDe(code: string, intitule: string): Contexte {
+  const apprenants = [["ESSAI", "Lina"], ["EXEMPLE", "Sofia"]].map(([nom, prenom], i) => ({
+    inscriptionId: `i${i}`, contactId: `c${i}`, civilite: "Mme", prenom, nom, email: `${prenom.toLowerCase()}@exemple.fr`, statut: "termine",
+    dateNaissance: `1995-0${i + 1}-10`, signatures: [], connexions: [],
+  }));
+  const p = {
+    version: 1, source: { app: "izilearn", url: "", orgId: "org", sessionId: "ses" },
+    organisme: { id: "org", nom: "CENTRE D'ESSAI", ville: "Paris" },
+    formation: { id: "f", intitule, codeCertification: code, typeAction: "actions-formation", modules: [], blocs: [], dureeHeures: 21 },
+    session: { id: "ses", dateDebut: "2026-11-02", dateFin: "2026-11-06", modalite: "presentiel", formateur: "Formatrice Test" },
+    creneaux: [], apprenants,
+  } as unknown as IzPayload;
+  return {
+    p,
+    o: { nom: "CENTRE D'ESSAI", adresse: "1 rue de l'Essai", codePostal: "75004", ville: "Paris" },
+    f: { intitule, codeRNCP: code },
+    stagiaires: apprenants.map((a) => ({ civilite: "Mme", nom: a.nom, prenom: a.prenom, email: a.email, telephone: "", entreprise: "", poste: "", dateNaissance: a.dateNaissance })),
+  } as unknown as Contexte;
+}
+
+const pages = async (b: Uint8Array) => (await PDFDocument.load(b)).getPageCount();
+
+describe("Espace IZILearn — session d'examen du certificateur", () => {
+  it("ne concerne que RS7650 et RS7121", () => {
+    expect(codeExamen(cxDe("RS7650", "Cils"))).toBe("RS7650");
+    expect(codeExamen(cxDe("RS7121", "Barbe"))).toBe("RS7121");
+    expect(codeExamen(cxDe("RS7814", "Cils"))).toBeNull();
+    expect(codeExamen(cxDe("", "Formation Word"))).toBeNull();
+  });
+
+  it("reprend les apprenants de la session comme candidats", () => {
+    const c = candidatsSession(cxDe("RS7650", "Cils"), "RS7650");
+    expect(c.map((x) => `${x.prenom} ${x.nom}`)).toEqual(["Lina ESSAI", "Sofia EXEMPLE"]);
+    expect(c[0]).toMatchObject({ codeCertif: "RS7650", dateDebut: "2026-11-02", dateFin: "2026-11-06", dureeHeures: 21 });
+  });
+
+  it("RS7650 : 4 rendus par stagiaire, le PV et les documents communs, sans feuille d'émargement EDOF", async () => {
+    const cx = cxDe("RS7650", "Cils");
+    const r = reglagesParDefaut("RS7650", cx);
+    expect(juresManquants(r)).toBe(0);
+    const f = await genererExamen(cx, "RS7650", r);
+    const noms = f.map((x) => x.chemin.split("/").pop());
+    expect(noms.filter((n) => n === "3_Evaluation_theorique_FS063.pdf")).toHaveLength(2);
+    expect(noms).toContain("PV_session_2026-11-06.pdf");
+    expect(noms).toEqual(expect.arrayContaining(["Reglement_d_evaluation.pdf", "Referentiel_RS7650.pdf"]));
+    expect(noms.some((n) => /emargement/i.test(n || ""))).toBe(false);
+    expect(f.filter((x) => x.apprenantIdx === 0)).toHaveLength(4);
+    expect(f.filter((x) => x.apprenantIdx === 1)).toHaveLength(4);
+    expect(f.find((x) => x.chemin.includes("PV_session"))?.apprenantIdx).toBeNull();
+    for (const x of f) expect(await pages(x.donnees)).toBeGreaterThan(0);
+  }, 60000);
+
+  it("RS7121 : sujet écrit et grille Excel du jury par stagiaire, PV de session", async () => {
+    const cx = cxDe("RS7121", "Barbe");
+    const r = reglagesParDefaut("RS7121", cx);
+    expect(juresManquants(r)).toBe(3);
+    r.jury = r.jury.map((j, k) => ({ ...j, nom: k < 3 ? `Juré ${k + 1}` : "" }));
+    const f = await genererExamen(cx, "RS7121", r);
+    const noms = f.map((x) => x.chemin.split("/").pop());
+    expect(noms.filter((n) => n === "1_Epreuve_ecrite_RS7121.pdf")).toHaveLength(2);
+    expect(noms.filter((n) => n === "2_Grille_jury_RS7121.xlsx")).toHaveLength(2);
+    expect(noms).toContain("PV_session_2026-11-06.pdf");
+    expect(f.filter((x) => x.apprenantIdx === 1).length).toBeGreaterThanOrEqual(2);
+  }, 60000);
+});

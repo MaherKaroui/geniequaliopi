@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { saveAs } from "file-saver";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { CheckCircle2, Download, Eye, FileText, FolderArchive, Loader2, Mail, Save, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +13,7 @@ import { frDate, type EdofCandidat } from "@/lib/edofAuto/candidats";
 import type { FichierPack } from "@/lib/edofAuto/rs7650Pdf";
 import { cleCandidat } from "@/lib/edofAuto/signatures";
 import { ADRESSE_TEST, envoyerAuStagiaire, MESSAGE_DEFAUT, nomFichier, OBJET_DEFAUT, type ReglagesMail } from "@/lib/edofAuto/envoi";
+import { apercuExcel } from "@/lib/edofAuto/apercuExcel";
 import { zipper, type Automatisation, type EnvoiMail } from "@/lib/edofAuto/historique";
 
 export interface ResultatEdof {
@@ -32,15 +32,6 @@ export interface ResultatEdof {
 const libelle = (chemin: string) => nomFichier(chemin).replace(/^\d+_/, "").replace(/\.(pdf|xlsx)$/i, "").replace(/_/g, " ");
 const estExcel = (chemin: string) => /\.xlsx$/i.test(chemin);
 const typeMime = (chemin: string) => (estExcel(chemin) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf");
-
-/** Aperçu d'un classeur : chaque onglet en tableau (valeurs calculées enregistrées dans le fichier). */
-function apercuExcel(octets: Uint8Array): string {
-  const wb = XLSX.read(octets, { type: "array" });
-  const onglets = wb.SheetNames
-    .map((n) => `<h2>${n}</h2>${XLSX.utils.sheet_to_html(wb.Sheets[n], { header: "", footer: "" })}`).join("");
-  return `<!doctype html><meta charset="utf-8"><style>body{font:12px system-ui,sans-serif;margin:12px}h2{font-size:14px;margin:18px 0 6px;color:#7a1238}
-table{border-collapse:collapse}td{border:1px solid #ddd;padding:2px 5px;vertical-align:top;max-width:340px}</style>${onglets}`;
-}
 
 export default function ResultatsEdof({ resultat, connecte, onEnvois, onEnregistrer }: { resultat: ResultatEdof; connecte: boolean; onEnvois: (envois: EnvoiMail[]) => void; onEnregistrer: () => Promise<void> }) {
   const [sauvegarde, setSauvegarde] = useState(false);

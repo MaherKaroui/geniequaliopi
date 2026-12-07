@@ -23,7 +23,7 @@ import { pbncDateRemise } from "@/lib/pbncLivrables";
 
 export type CategorieKey =
   | "programme" | "besoins" | "positionnement" | "convocation" | "convention" | "cgv" | "ri"
-  | "cerfa" | "livret" | "support" | "exercices" | "examen_final" | "evaluation_bloc" | "emargement" | "connexion" | "bilan_chaud" | "bilan_froid" | "certificat" | "mails" | "vae" | "bdc" | "agenda";
+  | "cerfa" | "livret" | "support" | "exercices" | "examen_final" | "examen_certif" | "evaluation_bloc" | "emargement" | "connexion" | "bilan_chaud" | "bilan_froid" | "certificat" | "mails" | "vae" | "bdc" | "agenda";
 
 export interface Categorie { key: CategorieKey; label: string; dossier: string; aide: string }
 
@@ -41,6 +41,7 @@ export const CATEGORIES: Categorie[] = [
   { key: "support", label: "Support de cours", dossier: "09_Support_de_cours", aide: "Support de cours de la formation." },
   { key: "exercices", label: "Exercices pratiques", dossier: "10_Exercices_pratiques", aide: "CFA : un exercice par semaine. Formation courte (≤ 12 jours) : un par jour. Formation longue : un par semaine." },
   { key: "examen_final", label: "Examen final", dossier: "10_Examen_final", aide: "Évaluation de fin de formation ; résultats IZILearn enregistrés, sinon examen à compléter." },
+  { key: "examen_certif", label: "Session d'examen (certificateur)", dossier: "10_Session_d_examen", aide: "RS7650 EYES PERFECT / RS7121 TOUPIE MakeUp : documents officiels du certificateur remplis pour chaque stagiaire, PV de la session signé par le jury et documents communs, comme dans l'Automatisation EDOF." },
   { key: "evaluation_bloc", label: "Évaluations par bloc (RNCP)", dossier: "10_Evaluations_par_bloc", aide: "Product Builder No-Code RNCP41480 : mise en situation professionnelle de chaque bloc selon le référentiel (dossier, soutenance, grille des critères), synthèse des 4 blocs pour le titre complet. Copie propre à chaque apprenant ; grille vierge tant que la soutenance n'a pas eu lieu." },
   { key: "emargement", label: "Feuille d'émargement", dossier: "11_Emargement", aide: "Demi-journées réelles de la session, signatures IZILearn horodatées." },
   { key: "connexion", label: "Temps de connexion", dossier: "11_Temps_de_connexion", aide: "Connexions Meet et e-learning relevées par IZILearn (formation à distance)." },
@@ -62,8 +63,10 @@ export interface Piece {
   source: Source;
   fichier: string;          // nom sans extension
   mail?: MailModele;
-  /** Pièce PDF native (CERFA officiel) : générée depuis le contexte signé. */
+  /** Pièce PDF native (CERFA officiel, documents du certificateur) : générée depuis le contexte signé. */
   pdf?: (cx: Contexte) => Promise<Blob>;
+  /** Extension du fichier natif quand ce n'est pas un PDF (grille Excel du jury RS7121). */
+  extension?: "xlsx";
   /** Longs tableaux autorisés à se couper entre deux pages (générateurs VAE / BC). */
   tablesFluides?: boolean;
   rendre: () => string;     // HTML complet

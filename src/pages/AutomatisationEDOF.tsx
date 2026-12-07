@@ -11,6 +11,7 @@ import { fetchEntreprise } from "@/lib/bpfAnalyse";
 import { cleFormation, formationRealisee, frDate, grouperSessions, lireDossierPdfEdof, lireExportEdof, type EdofCandidat, type EdofExport } from "@/lib/edofAuto/candidats";
 import { readPdf } from "@/lib/stagiaireFileExtractor";
 import { reponsesDe, type Epreuve, type Jure } from "@/lib/edofAuto/rs7650Pdf";
+import { completerJury, juryParDefaut } from "@/lib/edofAuto/jury";
 import { construireSujet, genererReponsesGeneriques, type SujetCertification } from "@/lib/edofAuto/generique";
 import { estOfficiel, genererPack, resoudreReferentiels, type Referentiel } from "@/lib/edofAuto/pack";
 import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
@@ -22,32 +23,6 @@ import { NOTE_MAX_RS7121, reponsesRS7121 } from "@/lib/edofAuto/rs7121";
 import { useAuth } from "@/hooks/useAuth";
 import { ajouterEnvois, chargerFichiers, enregistrer, type Automatisation, type EnvoiMail } from "@/lib/edofAuto/historique";
 import { chargerProfil, cleCentre, clePersonne, enregistrerProfil, signaturesDuJury, type ProfilCentre } from "@/lib/edofAuto/profilsCentre";
-
-// Jury du PV exemple fourni par le certificateur EYES PERFECT — à confirmer pour chaque session.
-const JURY_RS7650: Jure[] = [
-  { civilite: "Mme", nom: "Shanon Le Trouher", statut: "Jury", qualite: "Co-gérante (certificateur)" },
-  { civilite: "Mme", nom: "Jade Cambon", statut: "Jury", qualite: "Membre externe" },
-  { civilite: "Mme", nom: "Inès Sedjai", statut: "Jury", qualite: "Membre externe" },
-];
-const juryVide = (): Jure[] => [
-  { civilite: "Mme", nom: "", statut: "Jury", qualite: "Représentant du certificateur" },
-  { civilite: "Mme", nom: "", statut: "Jury", qualite: "Professionnel externe" },
-  { civilite: "M.", nom: "", statut: "Jury", qualite: "Professionnel externe" },
-];
-
-// RS7121 TOUPIE MakeUp : deux membres du jury d'évaluation, le responsable de session (PV), puis le jury de
-// délivrance (page 2 du sujet ; vide = le responsable de session, président du jury).
-const DELIVRANCE_RS7121: Jure = { civilite: "M.", nom: "", statut: "Jury de délivrance", qualite: "Jury de délivrance (président du jury)" };
-const juryRS7121 = (): Jure[] => [
-  { civilite: "Mme", nom: "", statut: "Jury", qualite: "Membre du jury d'évaluation 1" },
-  { civilite: "M.", nom: "", statut: "Jury", qualite: "Membre du jury d'évaluation 2" },
-  { civilite: "Mme", nom: "", statut: "Responsable de session", qualite: "Responsable de session" },
-  { ...DELIVRANCE_RS7121 },
-];
-const juryParDefaut = (code: string) => (code === "RS7650" ? JURY_RS7650 : code === "RS7121" ? juryRS7121() : juryVide());
-/** Un jury repris (profil du centre, historique) reçoit la ligne « jury de délivrance » qui lui manque en RS7121. */
-const completerJury = (code: string, jury: Jure[]): Jure[] =>
-  code === "RS7121" && jury.length === 3 ? [...jury, { ...DELIVRANCE_RS7121 }] : jury;
 
 const sansAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 

@@ -46,6 +46,9 @@ import { Label } from "@/components/ui/label";
 import type { DocStyleConfig } from "@/types/qualiopi";
 import { applyLearnerSignatures, contexteAvecSignatures, signatureKey, validSignatureImage, type LearnerSignatures, type SignatureRole } from "@/lib/izilearn/documentSignature";
 import { ceder } from "@/lib/arrierePlan";
+import IzilearnExamenJury from "@/components/IzilearnExamenJury";
+import { chargerReglages, codeExamen, enregistrerReglages, genererExamen, libelleFichier, LIBELLE_CERTIFICATEUR, type FichierExamen, type ReglagesExamen } from "@/lib/izilearn/examenCertificateur";
+import { apercuExcel } from "@/lib/edofAuto/apercuExcel";
 
 type Format = "pdf" | "word";
 
@@ -68,6 +71,20 @@ function CerfaApercu({ piece, cx }: { piece: Piece; cx: Contexte }) {
   if (erreur) return <p className="p-6 text-sm text-destructive">CERFA indisponible.</p>;
   return url ? <iframe title="Aperçu CERFA" className="flex-1 w-full bg-background" src={url} /> : <p className="p-6 text-sm text-muted-foreground">Préparation du CERFA…</p>;
 }
+
+/** Grille Excel du jury (RS7121) : onglets affichés en tableaux. */
+function ExcelApercu({ piece, cx }: { piece: Piece; cx: Contexte }) {
+  const [html, setHtml] = useState<string | null>(null);
+  useEffect(() => {
+    let actif = true;
+    setHtml(null);
+    piece.pdf?.(cx).then(async (b) => { if (actif) setHtml(apercuExcel(new Uint8Array(await b.arrayBuffer()))); }).catch(() => actif && setHtml("<p>Aperçu indisponible.</p>"));
+    return () => { actif = false; };
+  }, [piece, cx]);
+  return html ? <iframe title="Aperçu Excel" className="flex-1 w-full bg-background" srcDoc={html} /> : <p className="p-6 text-sm text-muted-foreground">Préparation du classeur…</p>;
+}
+
+const MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const telecharger = (blob: Blob, nom: string) => {
   const url = URL.createObjectURL(blob);
@@ -122,14 +139,51 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
   useEffect(() => { if (payload) setApprenants(new Set(payload.apprenants.map((_, i) => i))); }, [payload]);
   const contenu = useMemo(() => (cx ? installerContenu(cx.p, cx.f) : "aucun"), [cx, contentRevision]);
   const dedie = payload ? generateurDedie(payload) : null;
+
+  // RS7650 EYES PERFECT / RS7121 TOUPIE MakeUp : session d'examen avec les documents officiels du certificateur.
+  const examen = cx0 && !dedie ? codeExamen(cx0) : null;
+  const [reglagesExamen, setReglagesExamen] = useState<ReglagesExamen | null>(null);
+  useEffect(() => { setReglagesExamen(cx0 && examen ? chargerReglages(cx0, examen) : null); }, [payload?.source.orgId, payload?.source.sessionId, examen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changerReglagesExamen = (r: ReglagesExamen) => { setReglagesExamen(r); if (cx0 && examen) enregistrerReglages(cx0, examen, r); };
+  const [fichiersExamen, setFichiersExamen] = useState<FichierExamen[]>([]);
+  const [etatExamen, setEtatExamen] = useState<{ enCours: boolean; nb: number; erreur?: string }>({ enCours: false, nb: 0 });
+  useEffect(() => {
+    if (!cx || !examen || !reglagesExamen) { setFichiersExamen([]); return; }
+    let actif = true;
+    setEtatExamen((e) => ({ ...e, enCours: true, erreur: undefined }));
+    // Délai : la saisie du jury ne relance la génération qu'une fois la frappe terminée.
+    const t = setTimeout(() => {
+      genererExamen(cx, examen, reglagesExamen)
+        .then((f) => { if (actif) { setFichiersExamen(f); setEtatExamen({ enCours: false, nb: f.length }); } })
+        .catch((e) => { if (actif) setEtatExamen({ enCours: false, nb: 0, erreur: `Documents d'examen impossibles : ${(e as Error).message}` }); });
+    }, 700);
+    return () => { actif = false; clearTimeout(t); };
+  }, [cx, examen, reglagesExamen]);
+  const piecesExamen = useMemo<Piece[]>(() => {
+    if (!cx || !examen) return [];
+    return fichiersExamen.map((fx, k) => {
+      const s = fx.apprenantIdx !== null ? cx.stagiaires[fx.apprenantIdx] : null;
+      const nomFichier = fx.chemin.split("/").pop() || fx.chemin;
+      const excel = /\.xlsx$/i.test(nomFichier);
+      const commun = fx.chemin.includes("/_Commun/");
+      return {
+        id: `examen_${k}`, categorie: "examen_certif" as const, apprenantIdx: fx.apprenantIdx, source: "document" as const,
+        titre: `${libelleFichier(fx.chemin)}${s ? ` — ${s.prenom} ${s.nom}`.trimEnd() : commun ? " (document commun)" : ""}`,
+        fichier: `${nomFichier.replace(/\.(pdf|xlsx)$/i, "")}${s ? `_${dossierApprenant(s)}` : ""}`,
+        extension: excel ? "xlsx" as const : undefined,
+        pdf: async () => new Blob([fx.donnees], { type: excel ? MIME_XLSX : "application/pdf" }),
+        rendre: () => "",
+      };
+    });
+  }, [cx, examen, fichiersExamen]);
   const [candidatIdx, setCandidatIdx] = useState(0);
   useEffect(() => { setCandidatIdx(0); }, [payload?.source.orgId, payload?.source.sessionId]);
   // VAE / bilan : l'assistant du générateur remplace la liste de pièces AF / CFA.
-  const pieces = useMemo(() => (cx && !dedie ? planPieces(cx).map((piece) =>
+  const pieces = useMemo(() => (cx && !dedie ? [...planPieces(cx), ...piecesExamen].map((piece) =>
     app === "izilearn" && piece.categorie === "agenda"
       ? { ...piece, titre: piece.titre.replace(/^CT4 - IND 17 /, "") }
       : piece
-  ) : []), [cx, contentRevision, dedie, app]);
+  ) : []), [cx, contentRevision, dedie, app, piecesExamen]);
   const apercu = pieces.find((piece) => piece.id === apercuId) ?? null;
   const aSigner = signatureTarget && signatureTarget.role !== "formateur" ? payload?.apprenants[signatureTarget.index] : null;
   useEffect(() => { setApercuId(null); setSignatureTarget(null); }, [payload?.source.orgId, payload?.source.sessionId]);
@@ -138,6 +192,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
   const visibles = pieces.filter((p) => categories.has(p.categorie) && (p.apprenantIdx === null || apprenants.has(p.apprenantIdx)));
   const categoriesPresentes = CATEGORIES.filter((c) => pieces.some((p) => p.categorie === c.key))
     .map((c) => app === "izilearn" && c.key === "agenda" ? { ...c, label: "AGENDA DE FORMATION EN LIGNE" } : c)
+    .map((c) => c.key === "examen_certif" && examen ? { ...c, label: `Session d'examen ${examen} (${LIBELLE_CERTIFICATEUR[examen]})` } : c)
     .sort((a, b) => app === "izilearn" ? Number(a.key === "agenda") - Number(b.key === "agenda") : 0);
 
   const rendre = (p: Piece) => { if (cx) setDocStyle(selectedStyle ?? getAutomaticDossierDesign(cx.o, 0).style); return cx ? applyLearnerSignatures(p.rendre(), p, cx) : p.rendre(); };
@@ -162,7 +217,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
       blob: await captureMail(mailPourCapture(p.mail, cx.o), clientMailOrganisme(cx.o)),
       nom: `${p.fichier}.png`,
     };
-    if (p.pdf && cx) return { blob: await p.pdf(cx), nom: `${p.fichier}.pdf` };
+    if (p.pdf && cx) return { blob: await p.pdf(cx), nom: `${p.fichier}.${p.extension ?? "pdf"}` };
     const html = rendre(p);
     if (p.categorie === "agenda") return { blob: await agendaPng(html), nom: `${p.fichier}.png` };
     if (fmt === "pdf") return { blob: await htmlToPdfBlob(html, p.tablesFluides ? { ...getActivePdfOptions(), keepTablesTogether: false } : undefined), nom: `${p.fichier}.pdf` };
@@ -341,6 +396,9 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
           <Label htmlFor="izilearn-date-maj">Date de mise à jour des fichiers</Label>
           <Input id="izilearn-date-maj" type="date" className="w-44" value={cx.o.dateMaj} disabled={!!travail} onChange={(e) => setDateMaj(e.target.value)} />
         </div>
+        {examen && reglagesExamen && (
+          <IzilearnExamenJury code={examen} reglages={reglagesExamen} onChange={changerReglagesExamen} etat={etatExamen} disabled={!!travail} />
+        )}
         <fieldset disabled={!!travail}>
           <DossierOutputSettings key={`${p.source.orgId}_${p.source.sessionId}`} organisme={cx.o} scope={`${app === "izilearn" ? "izilearn" : app}_${p.source.orgId}_${p.source.sessionId}`} onEffectiveStyleChange={setSelectedStyle} />
         </fieldset>
@@ -436,7 +494,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
                           <Button variant="ghost" size="sm" disabled={!!travail} onClick={() => unique(x)}><FileDown className="w-4 h-4 mr-1" />Télécharger</Button>
                         </>
                       ) : (
-                        <Button variant="ghost" size="sm" disabled={!!travail} onClick={() => unique(x)}><FileDown className="w-4 h-4 mr-1" />{x.categorie === "agenda" ? "PNG" : format === "pdf" ? "PDF" : "Word"}</Button>
+                        <Button variant="ghost" size="sm" disabled={!!travail} onClick={() => unique(x)}><FileDown className="w-4 h-4 mr-1" />{x.categorie === "agenda" ? "PNG" : x.extension === "xlsx" ? "Excel" : x.pdf || format === "pdf" ? "PDF" : "Word"}</Button>
                       )}
                     </li>
                   ))}
@@ -453,10 +511,10 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
           <DialogHeader className="px-5 py-3 border-b">
             <DialogTitle className="text-base pr-8 truncate">{apercu?.titre}</DialogTitle>
           </DialogHeader>
-          {apercu && (apercu.mail ? <IzilearnMailPreview mail={apercu.mail} organisme={cx.o} /> : apercu.pdf ? <CerfaApercu piece={apercu} cx={cx} /> : apercu.categorie === "agenda" ? <AgendaDocumentPreview html={rendre(apercu)} /> : <iframe title="Aperçu" className="flex-1 w-full bg-background" srcDoc={rendre(apercu)} />)}
+          {apercu && (apercu.mail ? <IzilearnMailPreview mail={apercu.mail} organisme={cx.o} /> : apercu.extension === "xlsx" ? <ExcelApercu piece={apercu} cx={cx} /> : apercu.pdf ? <CerfaApercu piece={apercu} cx={cx} /> : apercu.categorie === "agenda" ? <AgendaDocumentPreview html={rendre(apercu)} /> : <iframe title="Aperçu" className="flex-1 w-full bg-background" srcDoc={rendre(apercu)} />)}
           {apercu && (
             <div className="px-5 py-3 border-t flex flex-wrap gap-2 justify-end">
-              <Button size="sm" disabled={!!travail} onClick={() => unique(apercu)}><FileDown className="w-4 h-4 mr-1" />{apercu.categorie === "agenda" ? "Télécharger le PNG" : apercu.mail ? "Télécharger la capture" : `Télécharger en ${format === "pdf" ? "PDF" : "Word"}`}</Button>
+              <Button size="sm" disabled={!!travail} onClick={() => unique(apercu)}><FileDown className="w-4 h-4 mr-1" />{apercu.categorie === "agenda" ? "Télécharger le PNG" : apercu.mail ? "Télécharger la capture" : apercu.extension === "xlsx" ? "Télécharger le fichier Excel" : apercu.pdf ? "Télécharger le PDF" : `Télécharger en ${format === "pdf" ? "PDF" : "Word"}`}</Button>
             </div>
           )}
         </DialogContent>
