@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, Download, FileUp, Loader2, Users, Workflow, Info, Award, Stamp } from "lucide-react";
+import { ArrowLeft, Building2, Download, FileUp, Loader2, Users, Workflow, Info, Award, Stamp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,8 @@ import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
 import SignatureChamp, { lireImage } from "@/components/SignatureChamp";
 import ResultatsEdof, { type ResultatEdof } from "@/components/edof/ResultatsEdof";
 import HistoriqueEdof from "@/components/edof/HistoriqueEdof";
+import SaisieStagiaire, { STATUT_SAISIE } from "@/components/edof/SaisieStagiaire";
+import { NOTE_MAX_RS7121, reponsesRS7121 } from "@/lib/edofAuto/rs7121";
 import { useAuth } from "@/hooks/useAuth";
 import { ajouterEnvois, chargerFichiers, enregistrer, type Automatisation, type EnvoiMail } from "@/lib/edofAuto/historique";
 import { chargerProfil, cleCentre, clePersonne, enregistrerProfil, signaturesDuJury, type ProfilCentre } from "@/lib/edofAuto/profilsCentre";
@@ -32,6 +34,14 @@ const juryVide = (): Jure[] => [
   { civilite: "Mme", nom: "", statut: "Jury", qualite: "Professionnel externe" },
   { civilite: "M.", nom: "", statut: "Jury", qualite: "Professionnel externe" },
 ];
+
+// PV RS7121 TOUPIE MakeUp : deux membres du jury d'évaluation puis le responsable de session.
+const juryRS7121 = (): Jure[] => [
+  { civilite: "Mme", nom: "", statut: "Jury", qualite: "Membre du jury d'évaluation 1" },
+  { civilite: "M.", nom: "", statut: "Jury", qualite: "Membre du jury d'évaluation 2" },
+  { civilite: "Mme", nom: "", statut: "Responsable de session", qualite: "Responsable de session" },
+];
+const juryParDefaut = (code: string) => (code === "RS7650" ? JURY_RS7650 : code === "RS7121" ? juryRS7121() : juryVide());
 
 const sansAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -167,13 +177,34 @@ export default function AutomatisationEDOF() {
       setChargement(true);
       const refs = await resoudreReferentiels(exp.candidats);
       setReferentiels(refs);
-      setJurys((j) => Object.fromEntries(Object.keys(refs).map((code) => [code, j[code] || (code === "RS7650" ? JURY_RS7650 : juryVide())])));
+      setJurys((j) => Object.fromEntries(Object.keys(refs).map((code) => [code, j[code] || juryParDefaut(code)])));
     } catch (err: any) {
       toast.error(`Lecture de l'export impossible : ${err.message || err}`);
     } finally {
       setChargement(false);
     }
   };
+
+  /** Stagiaire saisi à la main (sans export EDOF) : ajouté à la liste, référentiel recherché si sa formation est nouvelle. */
+  const ajouterManuel = async (c: EdofCandidat) => {
+    setExportEdof((e) => ({ siret: e?.siret || "", candidats: [...(e?.candidats || []), c] }));
+    setNomFichier((n) => n || "Saisie manuelle");
+    toast.success(`${c.prenom} ${c.nom} ajouté(e)`);
+    const code = cleFormation(c);
+    if (referentiels[code]) return;
+    setChargement(true);
+    try {
+      const refs = await resoudreReferentiels([c]);
+      setReferentiels((r) => ({ ...r, ...refs }));
+      setJurys((j) => ({ ...j, [code]: j[code] || juryParDefaut(code) }));
+    } catch (err) {
+      toast.error(`Référentiel introuvable : ${err instanceof Error ? err.message : err}`);
+    } finally {
+      setChargement(false);
+    }
+  };
+  const retirerCandidat = (c: EdofCandidat) =>
+    setExportEdof((e) => e && { ...e, candidats: e.candidats.filter((x) => x !== c) });
 
   /** Complète un stagiaire (civilité, date de naissance absentes d'un dossier PDF). */
   const majCandidat = (c: EdofCandidat, patch: Partial<EdofCandidat>) =>
@@ -329,7 +360,9 @@ export default function AutomatisationEDOF() {
               (« Export_PDF_dossier_n_… », plusieurs PDF possibles). Pour chaque stagiaire, quelle que soit
               la formation, 5 documents sont produits — questionnaire de positionnement, attestation sur l'honneur,
               évaluation des connaissances, grille d'évaluation des compétences, feuille d'émargement — plus un PV par session d'examen, avec des réponses
-              propres à chaque candidat. Quand le certificateur a fourni ses documents (RS7650 EYES PERFECT), ce sont eux qui sont remplis ;
+              propres à chaque candidat, écrites à la main : une écriture différente par stagiaire, une seule écriture pour les PV et le jury.
+              Les stagiaires peuvent aussi être saisis à la main, sans export.
+              Quand le certificateur a fourni ses documents (RS7650 EYES PERFECT, RS7121 TOUPIE MakeUp), ce sont eux qui sont remplis ;
               sinon les documents sont construits sur la fiche officielle France Compétences, ou à défaut sur l'intitulé de la formation.
             </p>
           </div>
@@ -338,6 +371,7 @@ export default function AutomatisationEDOF() {
             <span className="text-sm font-medium">{nomFichier || "Choisir l'export EDOF (.csv, .xlsx) ou un ou plusieurs dossiers PDF (Export_PDF_dossier_n_…)"}</span>
             <input type="file" multiple accept=".csv,.xlsx,.xls,.pdf" className="hidden" onChange={(e) => { importer(Array.from(e.target.files || [])); e.target.value = ""; }} />
           </label>
+          <SaisieStagiaire onAjouter={ajouterManuel} />
           {exportEdof && (
             <div className="flex flex-wrap items-center gap-4 text-sm">
               <Badge variant="secondary">{exportEdof.candidats.length} dossier{exportEdof.candidats.length > 1 ? "s" : ""}</Badge>
@@ -389,7 +423,7 @@ export default function AutomatisationEDOF() {
             {codesGenerables.map((code) => (
               <div key={code} className="space-y-2 border rounded-xl p-3">
                 <p className="text-sm font-medium">
-                  Jury {code} (3 membres, le premier préside)
+                  {code === "RS7121" ? "Jury RS7121 (2 membres du jury d'évaluation, puis le responsable de session)" : `Jury ${code} (3 membres, le premier préside)`}
                   {code === "RS7650" && !(profil && profil.cle === cle && profil.jury?.some((j) => j.nom)) && <span className="text-muted-foreground font-normal"> — repris du PV exemple du certificateur, à confirmer</span>}
                 </p>
                 {(jurys[code] || []).map((j, i) => (
@@ -452,7 +486,10 @@ export default function AutomatisationEDOF() {
                   <tbody>
                     {s.candidats.map((c) => {
                       let theo = "", comp = "", admis = false;
-                      if (s.codeCertif === "RS7650") {
+                      if (s.codeCertif === "RS7121") {
+                        const r = reponsesRS7121(c);
+                        theo = `${r.note}/${NOTE_MAX_RS7121}`; comp = "—"; admis = r.admis;
+                      } else if (s.codeCertif === "RS7650") {
                         const r = reponsesDe(c);
                         theo = `${r.noteTheo}/37`; comp = `${r.noteMiseEnSituation}/6`; admis = r.admis;
                       } else if (sujets[s.codeCertif]) {
@@ -478,7 +515,12 @@ export default function AutomatisationEDOF() {
                             )}
                           </td>
                           <td className="p-2">{frDate(c.dateDebut)} → {frDate(c.dateFin)}</td>
-                          <td className="p-2">{c.statut}</td>
+                          <td className="p-2">
+                            {c.statut}
+                            {c.statut === STATUT_SAISIE && (
+                              <button type="button" className="ml-2 text-destructive align-middle" title="Retirer ce stagiaire" onClick={() => retirerCandidat(c)}><Trash2 className="w-3.5 h-3.5 inline" /></button>
+                            )}
+                          </td>
                           <td className="p-2">{theo}</td>
                           <td className="p-2">{comp}</td>
                           <td className="p-2">{admis ? <Badge className="bg-emerald-600">Acquis</Badge> : <Badge variant="destructive">Non acquis</Badge>}</td>

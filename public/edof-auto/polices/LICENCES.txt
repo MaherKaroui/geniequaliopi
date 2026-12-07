@@ -1,0 +1,5 @@
+Polices manuscrites des documents EDOF (Google Fonts, https://github.com/google/fonts).
+Licence SIL Open Font License 1.1 (OFL) ou Apache 2.0 selon la famille ; utilisation, intégration
+et redistribution autorisées. Familles : Annie Use Your Telescope, Calligraffitti, Covered By Your Grace,
+Indie Flower, Just Me Again Down Here, La Belle Aurore, Loved by the King, Nothing You Could Do,
+Over the Rainbow, Reenie Beanie, Shadows Into Light, Sue Ellen Francisco, Waiting for the Sunrise, Zeyada.

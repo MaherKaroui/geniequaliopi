@@ -15,6 +15,7 @@ import { DocPdf, type Cellule } from "./pdfMiseEnPage";
 import { rng } from "./rs7650Reponses";
 import { slug, type ContexteRS7650 as ContexteEval, type FichierPack } from "./rs7650Pdf";
 import { cleCandidat, marqueCentre } from "./signatures";
+import { ECRITURE_PV } from "./manuscrit";
 
 const pick = <T,>(r: () => number, arr: T[]): T => arr[Math.floor(r() * arr.length)];
 const shuffle = <T,>(r: () => number, arr: T[]): T[] => {
@@ -317,7 +318,7 @@ const entete = (ctx: ContexteEval, sujet: SujetCertification, titre: string, ref
 
 export async function docPositionnement(ctx: ContexteEval, sujet: SujetCertification, c: EdofCandidat, rep: ReponsesGeneriques) {
   const p = rep.positionnement;
-  const doc = await DocPdf.creer(entete(ctx, sujet, "QUESTIONNAIRE DE POSITIONNEMENT", "POS"));
+  const doc = await DocPdf.creer(entete(ctx, sujet, "QUESTIONNAIRE DE POSITIONNEMENT", "POS"), false, cleCandidat(c));
   doc.paragraphe("Ce questionnaire évalue vos connaissances, votre expérience et vos attentes avant le début de la formation, afin d'adapter l'accompagnement et les modalités pédagogiques à votre profil.", { size: 9 });
   enteteCandidat(doc, ctx, c, false);
   doc.titreSection("Profil général");
@@ -352,7 +353,7 @@ export async function docPositionnement(ctx: ContexteEval, sujet: SujetCertifica
 }
 
 export async function docAttestation(ctx: ContexteEval, sujet: SujetCertification, c: EdofCandidat) {
-  const doc = await DocPdf.creer(entete(ctx, sujet, "ATTESTATION SUR L'HONNEUR", "ATT"));
+  const doc = await DocPdf.creer(entete(ctx, sujet, "ATTESTATION SUR L'HONNEUR", "ATT"), false, cleCandidat(c));
   doc.paragraphe(`La présente attestation a pour objet de confirmer que le candidat remplit les conditions d'accès à ${designation(sujet)}${certifiante(sujet) && sujet.certificateur ? `, conformément au référentiel enregistré par France Compétences (certificateur : ${sujet.certificateur})` : ""}. Elle est établie dans le cadre de l'inscription et permet au centre de s'assurer que le candidat satisfait aux prérequis avant sa présentation à l'évaluation finale.`);
   doc.titreSection("Identité du candidat");
   doc.tableau(["Rubrique", "Information"], [
@@ -373,7 +374,7 @@ export async function docAttestation(ctx: ContexteEval, sujet: SujetCertificatio
 }
 
 export async function docTheorie(ctx: ContexteEval, sujet: SujetCertification, c: EdofCandidat, rep: ReponsesGeneriques) {
-  const doc = await DocPdf.creer(entete(ctx, sujet, "ÉVALUATION DES CONNAISSANCES", "EVAL-T"));
+  const doc = await DocPdf.creer(entete(ctx, sujet, "ÉVALUATION DES CONNAISSANCES", "EVAL-T"), false, cleCandidat(c));
   enteteCandidat(doc, ctx, c, true);
   doc.paragraphe(`Consignes : répondre sans aucun support. QCM : une seule bonne réponse par question (1 point). Questions rédigées : 2 points si la démarche est complète, 1 point si elle est partielle. Note sur ${sujet.noteMax} ; seuil de réussite : ${sujet.seuil}/${sujet.noteMax}.`, { size: 8.5 });
   doc.titreSection(`Partie 1 – Questionnaire à choix multiples (${sujet.qcm.length} points)`);
@@ -396,7 +397,7 @@ export async function docTheorie(ctx: ContexteEval, sujet: SujetCertification, c
 }
 
 export async function docGrille(ctx: ContexteEval, sujet: SujetCertification, c: EdofCandidat, rep: ReponsesGeneriques) {
-  const doc = await DocPdf.creer(entete(ctx, sujet, "GRILLE D'ÉVALUATION DES COMPÉTENCES", "EVAL-P"), true);
+  const doc = await DocPdf.creer(entete(ctx, sujet, "GRILLE D'ÉVALUATION DES COMPÉTENCES", "EVAL-P"), true, ECRITURE_PV);
   enteteCandidat(doc, ctx, c, true);
   doc.paragraphe("Mise en situation professionnelle : le jury coche, pour chaque critère, Acquis (A) ou Non acquis (NA). Une compétence est refusée si les critères non acquis dépassent 50 % de ses critères.", { size: 8.5 });
   let uniteCourante = "";
@@ -426,7 +427,7 @@ export async function docGrille(ctx: ContexteEval, sujet: SujetCertification, c:
 }
 
 export async function docPV(ctx: ContexteEval, sujet: SujetCertification, session: SessionExamen, reps: ReponsesGeneriques[]) {
-  const doc = await DocPdf.creer(entete(ctx, sujet, "PROCÈS-VERBAL DE SESSION D'EXAMEN", "PV"), true);
+  const doc = await DocPdf.creer(entete(ctx, sujet, "PROCÈS-VERBAL DE SESSION D'EXAMEN", "PV"), true, ECRITURE_PV);
   doc.tableau(["Centre organisateur", "Adresse", "Date et lieu du jury", "Certificateur"], [[
     { t: ctx.centre.nom, reponse: true }, { t: ctx.centre.adresse, reponse: true },
     { t: `le ${frDate(session.dateExamen)} à ${ctx.centre.ville}`, reponse: true }, sujet.certificateur,

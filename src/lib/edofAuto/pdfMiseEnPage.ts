@@ -2,10 +2,12 @@
  * Petit moteur de mise en page pdf-lib (texte vectoriel, sélectionnable) pour les documents
  * d'évaluation générés quand le certificateur n'a pas fourni de modèle : en-tête, titres,
  * paragraphes, cases à cocher, tableaux à lignes de hauteur variable, sauts de page.
- * Les réponses du candidat / du jury sont écrites à l'encre bleue en italique, comme sur les modèles remplis.
+ * Les réponses du candidat / du jury sont écrites à la main (police manuscrite du scripteur, voir manuscrit.ts),
+ * ou à l'encre bleue en italique quand aucun scripteur n'est indiqué.
  */
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb, type RGB } from "pdf-lib";
 import { poserImage } from "./signatures";
+import { cocherManuscrit, ecrireManuscrit, ecriture, largeurManuscrit, lignesManuscrit, type Ecriture } from "./manuscrit";
 
 export const ENCRE = rgb(0.08, 0.17, 0.55);
 const NOIR = rgb(0.1, 0.1, 0.12);
@@ -24,6 +26,8 @@ export class DocPdf {
   protected f!: PDFFont;
   protected fb!: PDFFont;
   protected fi!: PDFFont;
+  /** écriture manuscrite du scripteur (stagiaire ou jury) */
+  protected m?: Ecriture;
   page!: PDFPage;
   y = 0;
   readonly W: number;
@@ -35,17 +39,19 @@ export class DocPdf {
     this.H = paysage ? 595 : 842;
   }
 
-  static async creer(entete: EnteteDoc, paysage = false): Promise<DocPdf> {
+  /** `scripteur` : clé de l'écriture manuscrite (cleCandidat, ou ECRITURE_PV pour le jury). */
+  static async creer(entete: EnteteDoc, paysage = false, scripteur?: string): Promise<DocPdf> {
     const d = new DocPdf(entete, paysage);
-    await d.init();
+    await d.init(scripteur);
     return d;
   }
 
-  protected async init() {
+  protected async init(scripteur?: string) {
     this.pdf = await PDFDocument.create();
     this.f = await this.pdf.embedFont(StandardFonts.Helvetica);
     this.fb = await this.pdf.embedFont(StandardFonts.HelveticaBold);
     this.fi = await this.pdf.embedFont(StandardFonts.HelveticaOblique);
+    if (scripteur) this.m = await ecriture(this.pdf, scripteur);
     this.pdf.setTitle(`${this.entete.titre} — ${this.entete.sousTitre}`);
     this.nouvellePage();
   }
@@ -64,6 +70,17 @@ export class DocPdf {
   }
 
   protected police(gras?: boolean, reponse?: boolean) { return reponse ? this.fi : gras ? this.fb : this.f; }
+
+  /** Lignes d'une réponse manuscrite. */
+  protected lignesRep(texte: string, largeur: number, size: number): string[] {
+    return this.m ? lignesManuscrit(this.m, texte, largeur, size) : this.lignes(texte, largeur, size, this.fi);
+  }
+  protected largeurRep(t: string, size: number) { return this.m ? largeurManuscrit(this.m, t, size) : this.fi.widthOfTextAtSize(t, size); }
+  /** Écrit une ligne de réponse (ligne de base y). */
+  protected ecrireRep(t: string, x: number, y: number, size: number) {
+    if (this.m) ecrireManuscrit(this.page, this.m, t, x, y, size);
+    else this.page.drawText(t, { x, y, size, font: this.fi, color: ENCRE });
+  }
 
   lignes(texte: string, largeur: number, size: number, police: PDFFont = this.f): string[] {
     const out: string[] = [];
@@ -137,10 +154,11 @@ export class DocPdf {
     const size = opts.size ?? 9.5;
     const police = this.police(opts.gras, opts.reponse);
     const x = this.M + (opts.retrait ?? 0);
-    const ls = this.lignes(t, this.largeur - (opts.retrait ?? 0), size, police);
+    const ls = opts.reponse ? this.lignesRep(t, this.largeur - (opts.retrait ?? 0), size) : this.lignes(t, this.largeur - (opts.retrait ?? 0), size, police);
     for (const l of ls) {
       this.place(size + 4);
-      this.page.drawText(l, { x, y: this.y - size, size, font: police, color: opts.reponse ? ENCRE : opts.couleur ?? NOIR });
+      if (opts.reponse) this.ecrireRep(l, x, this.y - size, size);
+      else this.page.drawText(l, { x, y: this.y - size, size, font: police, color: opts.couleur ?? NOIR });
       this.y -= size + 3;
     }
     this.y -= 3;
@@ -149,13 +167,13 @@ export class DocPdf {
   /** Question + réponse manuscrite sur ligne pointillée. */
   questionLibre(question: string, reponse: string, nbLignes = 1) {
     this.paragraphe(question, { gras: true, size: 9.5 });
-    const ls = this.lignes(reponse, this.largeur - 10, 10, this.fi);
+    const ls = this.lignesRep(reponse, this.largeur - 10, 10);
     const n = Math.max(nbLignes, ls.length);
     for (let i = 0; i < n; i++) {
       this.place(16);
       const yb = this.y - 12;
       this.page.drawLine({ start: { x: this.M + 4, y: yb - 2 }, end: { x: this.W - this.M, y: yb - 2 }, thickness: 0.4, color: TRAIT, dashArray: [1, 2] });
-      if (ls[i]) this.page.drawText(ls[i], { x: this.M + 8, y: yb, size: 10, font: this.fi, color: ENCRE });
+      if (ls[i]) this.ecrireRep(ls[i], this.M + 8, yb, 10);
       this.y -= 16;
     }
     this.y -= 4;
@@ -163,7 +181,8 @@ export class DocPdf {
 
   private caseACocher(x: number, yHaut: number, cochee: boolean) {
     this.page.drawRectangle({ x, y: yHaut - 8.5, width: 8.5, height: 8.5, borderColor: NOIR, borderWidth: 0.7 });
-    if (cochee) {
+    if (cochee && this.m) cocherManuscrit(this.page, this.m, x + 4.25, yHaut - 4.25, 4);
+    else if (cochee) {
       this.page.drawLine({ start: { x: x - 0.5, y: yHaut - 9 }, end: { x: x + 9, y: yHaut + 0.5 }, thickness: 1.3, color: ENCRE });
       this.page.drawLine({ start: { x: x - 0.5, y: yHaut + 0.5 }, end: { x: x + 9, y: yHaut - 9 }, thickness: 1.3, color: ENCRE });
     }
@@ -202,7 +221,7 @@ export class DocPdf {
     const largeurs = poids.map((p) => (p / total) * this.largeur);
     const dessinerLigne = (cells: Cellule[], entete: boolean) => {
       const norm = cells.map((c) => (typeof c === "string" ? { t: c } : c));
-      const contenus = norm.map((c, i) => this.lignes(c.t, largeurs[i] - 6, c.reponse ? size + 0.5 : size, this.police(entete || c.gras, c.reponse)));
+      const contenus = norm.map((c, i) => (c.reponse && !entete ? this.lignesRep(c.t, largeurs[i] - 6, size + 0.5) : this.lignes(c.t, largeurs[i] - 6, size, this.police(entete || c.gras))));
       const h = Math.max(...contenus.map((l) => l.length)) * (size + 2.5) + 7;
       if (!entete && opts.repeterEntete && this.y - h < 45) { this.nouvellePage(); dessinerLigne(entetes, true); }
       this.place(h);
@@ -211,10 +230,13 @@ export class DocPdf {
         this.page.drawRectangle({ x, y: this.y - h, width: largeurs[i], height: h, borderColor: TRAIT, borderWidth: 0.6, ...(entete ? { color: FOND } : {}) });
         const police = this.police(entete || c.gras, c.reponse);
         const sz = c.reponse ? size + 0.5 : size;
+        const rep = c.reponse && !entete;
         contenus[i].forEach((l, k) => {
-          const w = police.widthOfTextAtSize(l, sz);
+          const w = rep ? this.largeurRep(l, sz) : police.widthOfTextAtSize(l, sz);
           const tx = c.centre || entete ? x + (largeurs[i] - w) / 2 : x + 3;
-          this.page.drawText(l, { x: tx, y: this.y - 4 - sz - k * (size + 2.5), size: sz, font: police, color: c.reponse ? ENCRE : NOIR });
+          const ty = this.y - 4 - sz - k * (size + 2.5);
+          if (rep) this.ecrireRep(l, tx, ty, sz);
+          else this.page.drawText(l, { x: tx, y: ty, size: sz, font: police, color: NOIR });
         });
         x += largeurs[i];
       });
@@ -253,9 +275,12 @@ export class DocPdf {
         const cel = typeof c === "string" ? { t: c } : c;
         const police = this.police(cel.gras, cel.reponse);
         const sz = cel.reponse ? size + 0.5 : size;
-        this.lignes(cel.t, largeurs[i] - 6, sz, police).forEach((s, k) => {
-          const tx = cel.centre ? x + (largeurs[i] - police.widthOfTextAtSize(s, sz)) / 2 : x + 3;
-          this.page.drawText(s, { x: tx, y: this.y - 4 - sz - k * (size + 2.5), size: sz, font: police, color: cel.reponse ? ENCRE : NOIR });
+        (cel.reponse ? this.lignesRep(cel.t, largeurs[i] - 6, sz) : this.lignes(cel.t, largeurs[i] - 6, sz, police)).forEach((s, k) => {
+          const w = cel.reponse ? this.largeurRep(s, sz) : police.widthOfTextAtSize(s, sz);
+          const tx = cel.centre ? x + (largeurs[i] - w) / 2 : x + 3;
+          const ty = this.y - 4 - sz - k * (size + 2.5);
+          if (cel.reponse) this.ecrireRep(s, tx, ty, sz);
+          else this.page.drawText(s, { x: tx, y: ty, size: sz, font: police, color: NOIR });
         });
         // Chaque case a son propre tracé (taille, place, inclinaison) : la signature ne se répète pas à l'identique.
         await poserImage(this.pdf, this.page, ligne.images[i], x + 3, this.H - this.y + 3, largeurs[i] - 6, hauteur - 6, n * 7 + i);
@@ -274,7 +299,7 @@ export class DocPdf {
       const x = this.M + i * (w + 12);
       this.page.drawRectangle({ x, y: this.y - 70, width: w, height: 70, borderColor: TRAIT, borderWidth: 0.6 });
       this.page.drawText(this.propre(libelles[i]), { x: x + 5, y: this.y - 12, size: 8.5, font: this.fb, color: NOIR });
-      if (noms[i]) this.page.drawText(this.propre(noms[i]), { x: x + 5, y: this.y - 24, size: 9.5, font: this.fi, color: ENCRE });
+      if (noms[i]) this.ecrireRep(this.lignesRep(noms[i], w - 10, 9.5)[0] || "", x + 5, this.y - 24, 9.5);
       await poserImage(this.pdf, this.page, images[i], x + 5, this.H - this.y + 27, w - 10, 40);
     }
     this.y -= 80;

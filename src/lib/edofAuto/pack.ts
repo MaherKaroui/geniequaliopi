@@ -2,7 +2,7 @@
  * Automatisation EDOF — génération du pack pour TOUTES les formations d'un export.
  *
  * Référentiel retenu pour chaque formation (clé = code certification, ou intitulé si l'export n'en donne pas) :
- * 1. RS7650 : PDF officiels EYES PERFECT remplis tels quels ;
+ * 1. RS7650 / RS7121 : PDF officiels du certificateur (EYES PERFECT, TOUPIE MakeUp) remplis tels quels ;
  * 2. fiche France Compétences active du code ;
  * 3. fiche échue : sa remplaçante désignée par France Compétences, sinon la fiche active au même intitulé ;
  * 4. rien dans la base (accompagnement VAE, formation non certifiante…) : compétences formulées sur l'intitulé.
@@ -12,12 +12,16 @@ import { cleFormation, type EdofCandidat, type SessionExamen } from "./candidats
 import { genererSessionGenerique, sourceDepuisFiche, sourceDepuisIntitule, type SourceReferentiel } from "./generique";
 import { chargeurHttp, documentsCommunsRS7650, genererSessionRS7650, slug, type ChargeurModele, type ContexteRS7650, type FichierPack } from "./rs7650Pdf";
 import { docEmargement } from "./emargement";
+import { chargeurRS7121, genererSessionRS7121 } from "./rs7121";
 import { cleCandidat } from "./signatures";
 
 export type ContexteEvaluation = ContexteRS7650;
 
 /** Certifications dont le certificateur a fourni ses propres documents (remplis tels quels). */
-export const MODELES_OFFICIELS: Record<string, string> = { RS7650: "documents officiels EYES PERFECT" };
+export const MODELES_OFFICIELS: Record<string, string> = {
+  RS7650: "documents officiels EYES PERFECT",
+  RS7121: "sujet écrit et PV officiels TOUPIE MakeUp",
+};
 
 export type ReferentielOfficiel = { officiel: true; origine: string };
 export type Referentiel = ReferentielOfficiel | SourceReferentiel;
@@ -72,6 +76,7 @@ export async function genererPack(
   referentiels: Record<string, Referentiel>,
   charger: ChargeurModele = chargeurHttp,
   progression?: (fait: number, total: number) => void,
+  chargerRS7121: ChargeurModele = chargeurRS7121,
 ): Promise<FichierPack[]> {
   const fichiers: FichierPack[] = [];
   const total = sessions.reduce((n, s) => n + s.candidats.length, 0);
@@ -84,9 +89,11 @@ export async function genererPack(
     const racine = slug(cle).slice(0, 60) || "Formation";
     for (const s of sessions.filter((x) => x.codeCertif === cle)) {
       const dossier = `${racine}/Session_${s.dateExamen}`;
-      fichiers.push(...(estOfficiel(ref)
-        ? await genererSessionRS7650(dossier, s, ctx, charger, tick)
-        : await genererSessionGenerique(dossier, s, ref, ctx, tick)));
+      fichiers.push(...(!estOfficiel(ref)
+        ? await genererSessionGenerique(dossier, s, ref, ctx, tick)
+        : cle === "RS7121"
+          ? await genererSessionRS7121(dossier, s, ctx, chargerRS7121, tick)
+          : await genererSessionRS7650(dossier, s, ctx, charger, tick)));
       // Feuille d'émargement de chaque stagiaire, rangée avec ses autres pièces.
       for (let i = 0; i < s.candidats.length; i++) {
         const c = s.candidats[i];
@@ -94,7 +101,7 @@ export async function genererPack(
         fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/5_Feuille_d_emargement.pdf`, donnees: await docEmargement(ctx, c) });
       }
     }
-    if (estOfficiel(ref)) fichiers.push(...(await documentsCommunsRS7650(`${racine}/_Commun`, charger)));
+    if (cle === "RS7650") fichiers.push(...(await documentsCommunsRS7650(`${racine}/_Commun`, charger)));
   }
   return fichiers;
 }

@@ -4,8 +4,11 @@
  * scripts/edof-auto (PyMuPDF, origine en haut à gauche, d'où la conversion y = hauteur − y).
  *
  * Les signatures (stagiaire, jurés) et le tampon du centre sont posés seulement s'ils ont été fournis.
+ * Écriture manuscrite : celle du stagiaire sur ses rendus, celle du jury (commune à tous les PV) sur les
+ * notes, grilles et PV.
  */
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, rgb } from "pdf-lib";
+import { ECRITURE_PV, ecriture, Plume } from "./manuscrit";
 import { frDate, type EdofCandidat, type SessionExamen } from "./candidats";
 import { PRAT_CRITERES, THEO_QUESTIONS, THEO_TOTAUX_P6 } from "./rs7650Layout";
 import { CORRIGE_THEO, genererReponses, NOTE_MAX_THEO, type ReponsesCandidat } from "./rs7650Reponses";
@@ -30,61 +33,14 @@ export const chargeurHttp: ChargeurModele = async (f) => {
   return r.arrayBuffer();
 };
 
-const ENCRE = rgb(0.08, 0.17, 0.55);
-
-/** Écriture « manuscrite » sur une page, coordonnées PyMuPDF (haut-gauche). */
-class Plume {
-  constructor(private page: PDFPage, private font: PDFFont) {}
-  private get H() { return this.page.getHeight(); }
-  /** Retire les caractères hors WinAnsi (non encodables par les polices standard). */
-  propre(s: string): string {
-    return [...(s || "")].map((ch) => {
-      try { this.font.encodeText(ch); return ch; } catch {
-        const base = ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
-        try { this.font.encodeText(base); return base; } catch { return ""; }
-      }
-    }).join("");
-  }
-  texte(s: string, x: number, baseline: number, size = 10, maxWidth?: number) {
-    let t = this.propre(s);
-    let sz = size;
-    if (maxWidth) while (sz > 5 && this.font.widthOfTextAtSize(t, sz) > maxWidth) sz -= 0.5;
-    this.page.drawText(t, { x, y: this.H - baseline, size: sz, font: this.font, color: ENCRE });
-  }
-  /** Texte aligné à droite sur x. */
-  texteDroite(s: string, xDroite: number, baseline: number, size = 11) {
-    const t = this.propre(s);
-    this.texte(t, xDroite - this.font.widthOfTextAtSize(t, size), baseline, size);
-  }
-  /** Découpe un texte sur plusieurs lignes de largeur donnée. */
-  lignes(s: string, largeur: number, size: number): string[] {
-    const mots = this.propre(s).split(/\s+/);
-    const out: string[] = [];
-    let cur = "";
-    for (const m of mots) {
-      const essai = cur ? `${cur} ${m}` : m;
-      if (this.font.widthOfTextAtSize(essai, size) > largeur && cur) { out.push(cur); cur = m; } else cur = essai;
-    }
-    if (cur) out.push(cur);
-    return out;
-  }
-  cercle(cx: number, cyTop: number, rx = 7, ry = 6.5) {
-    this.page.drawEllipse({ x: cx, y: this.H - cyTop, xScale: rx, yScale: ry, borderColor: ENCRE, borderWidth: 1.1 });
-  }
-  croix(cx: number, cyTop: number, d = 3.2) {
-    const y = this.H - cyTop;
-    this.page.drawLine({ start: { x: cx - d, y: y - d }, end: { x: cx + d, y: y + d }, thickness: 1.2, color: ENCRE });
-    this.page.drawLine({ start: { x: cx - d, y: y + d }, end: { x: cx + d, y: y - d }, thickness: 1.2, color: ENCRE });
-  }
-}
-
 export const nomComplet = (c: EdofCandidat) => `${c.prenom} ${c.nom}`.trim();
 const juryLigne = (j: Jure[]) => j.filter((x) => x.nom).map((x) => `${x.civilite} ${x.nom}`.trim()).join(", ");
 
-async function ouvrir(charger: ChargeurModele, fichier: string) {
+/** Modèle ouvert avec l'écriture du stagiaire (s'il est donné) et celle du jury. */
+async function ouvrir(charger: ChargeurModele, fichier: string, c?: EdofCandidat) {
   const pdf = await PDFDocument.load(await charger(fichier));
-  const oblique = await pdf.embedFont(StandardFonts.HelveticaOblique);
-  return { pdf, oblique };
+  const jury = await ecriture(pdf, ECRITURE_PV);
+  return { pdf, jury, stagiaire: c ? await ecriture(pdf, cleCandidat(c)) : jury };
 }
 
 /** Nombre d'options de chaque question (pour tirer une mauvaise réponse plausible). */
@@ -97,9 +53,9 @@ export function reponsesDe(c: EdofCandidat): ReponsesCandidat {
 // ─── Évaluation théorique FS063 ───────────────────────────────────────────────
 
 export async function remplirTheo(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat, rep: ReponsesCandidat) {
-  const { pdf, oblique } = await ouvrir(charger, "evaluation-theorique.pdf");
+  const { pdf, jury, stagiaire } = await ouvrir(charger, "evaluation-theorique.pdf", c);
   const pages = pdf.getPages();
-  const p0 = new Plume(pages[0], oblique);
+  const p0 = new Plume(pages[0], jury);
   p0.texte(ctx.centre.nom, 172, 115.5, 10, 520);
   p0.texte(nomComplet(c), 80, 160, 11, 220);
   p0.texte(frDate(c.dateDebut), 313, 160, 11);
@@ -110,7 +66,8 @@ export async function remplirTheo(charger: ChargeurModele, ctx: ContexteRS7650, 
 
   const sections = [0, 0]; // page 6 : A. hygiène (gauche) / B. technique (droite)
   THEO_QUESTIONS.forEach((q, i) => {
-    const plume = new Plume(pages[q.page], oblique);
+    const plume = new Plume(pages[q.page], stagiaire);
+    const correcteur = new Plume(pages[q.page], jury);
     const r = rep.theo[i];
     for (const n of r.choix) {
       const o = q.options.find((op) => op[0] === n);
@@ -127,10 +84,10 @@ export async function remplirTheo(charger: ChargeurModele, ctx: ContexteRS7650, 
         texte.forEach((t, k) => plume.texte(t, lignes[k][0] + 2, lignes[k][3] - 2.5, 9.5));
       }
     }
-    if (q.note) plume.texteDroite(r.juste ? "1" : "0", q.note[0] - 0.5, q.note[2] - 3, 12);
+    if (q.note) correcteur.texteDroite(r.juste ? "1" : "0", q.note[0] - 0.5, q.note[2] - 3, 12);
     else if (r.juste) sections[q.options[0][1] > 300 ? 1 : 0]++;
   });
-  const p5 = new Plume(pages[5], oblique);
+  const p5 = new Plume(pages[5], jury);
   THEO_TOTAUX_P6.forEach(([x, , y1], k) => p5.texteDroite(String(sections[k]), x - 0.5, y1 - 3, 12.5));
   p5.texte(`Note totale : ${rep.noteTheo}/${NOTE_MAX_THEO}`, 560, 588, 11);
   return pdf.save();
@@ -152,9 +109,9 @@ const RECAP_Y = [309, 341, 374, 407, 439, 474, 509];
 const RECAP_X = { na: 204.5, a: 285.5 };
 
 export async function remplirPratique(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat, rep: ReponsesCandidat) {
-  const { pdf, oblique } = await ouvrir(charger, "evaluation-pratique.pdf");
+  const { pdf, jury: ecr } = await ouvrir(charger, "evaluation-pratique.pdf");
   const pages = pdf.getPages();
-  const p0 = new Plume(pages[0], oblique);
+  const p0 = new Plume(pages[0], ecr);
   p0.texte(ctx.centre.nom, 147, 117, 10, 400);
   p0.texte(nomComplet(c), 60, 154.5, 10, 255);
   p0.texte(frDate(c.dateDebut), 328, 154.5, 10);
@@ -166,18 +123,18 @@ export async function remplirPratique(charger: ChargeurModele, ctx: ContexteRS76
   rep.pratique.forEach((criteres, ci) => {
     criteres.forEach((acquis, k) => {
       const [page, naX0, y0, naX1, y1, aX0, aX1] = PRAT_CRITERES[ci][k];
-      const plume = new Plume(pages[page], oblique);
+      const plume = new Plume(pages[page], ecr);
       const cx = acquis ? (aX0 + aX1) / 2 : (naX0 + naX1) / 2;
       plume.croix(cx, y0 + (y1 - y0) * 0.55);
     });
     const [page, xNa, xA, yb] = PRAT_TOTAUX[ci];
-    const plume = new Plume(pages[page], oblique);
+    const plume = new Plume(pages[page], ecr);
     const nbA = criteres.filter(Boolean).length;
     plume.texteDroite(String(criteres.length - nbA), xNa - 0.5, yb - 2, 11);
     plume.texteDroite(String(nbA), xA - 0.5, yb - 2, 11);
   });
 
-  const p5 = new Plume(pages[5], oblique);
+  const p5 = new Plume(pages[5], ecr);
   p5.lignes(rep.commentaireJury, 650, 9.5).slice(0, 2).forEach((l, k) => p5.texte(l, 146, 159 + k * 11.5, 9.5));
   p5.croix(rep.admis ? 406.5 : 583.5, 194.5);
   ctx.jury.filter((j) => j.nom).slice(0, 3).forEach((j, k) =>
@@ -204,8 +161,8 @@ export async function remplirPratique(charger: ChargeurModele, ctx: ContexteRS76
 // ─── Questionnaire de positionnement ──────────────────────────────────────────
 
 export async function remplirPositionnement(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat, rep: ReponsesCandidat) {
-  const { pdf, oblique } = await ouvrir(charger, "positionnement.pdf");
-  const pg = pdf.getPages().map((p) => new Plume(p, oblique));
+  const { pdf, stagiaire: ecr } = await ouvrir(charger, "positionnement.pdf", c);
+  const pg = pdf.getPages().map((p) => new Plume(p, ecr));
   const p = rep.positionnement;
   const coche = (page: number, yTop: number) => pg[page].croix(57.5, yTop + 7.8, 3);
   const ouiNon = (page: number, yOui: number, yNon: number, v: boolean) => coche(page, v ? yOui : yNon);
@@ -246,9 +203,10 @@ export async function remplirPositionnement(charger: ChargeurModele, ctx: Contex
 // ─── Attestation sur l'honneur ────────────────────────────────────────────────
 
 export async function remplirAttestation(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat) {
-  const { pdf, oblique } = await ouvrir(charger, "attestation-honneur.pdf");
+  const { pdf, jury, stagiaire } = await ouvrir(charger, "attestation-honneur.pdf", c);
   const page = pdf.getPages()[0];
-  const w = new Plume(page, oblique);
+  const w = new Plume(page, stagiaire);
+  const centre = new Plume(page, jury);
   const H = page.getHeight();
   const blanc = (x0: number, y0: number, x1: number, y1: number) =>
     page.drawRectangle({ x: x0, y: H - y1, width: x1 - x0, height: y1 - y0, color: rgb(1, 1, 1) });
@@ -259,7 +217,7 @@ export async function remplirAttestation(charger: ChargeurModele, ctx: ContexteR
   w.texte(c.telephone, 112, 355, 10.5);
   w.texte(nomComplet(c), 112, 404, 10.5, 250);
   blanc(135, 533, 246, 545);
-  w.texte(ctx.centre.nom, 137, 542.5, 10, 107);
+  centre.texte(ctx.centre.nom, 137, 542.5, 10, 107);
   w.texte(ctx.centre.ville, 70, 634, 10.5);
   blanc(52, 649, 126, 661);
   w.texte(frDate(c.dateDebut), 56, 658.5, 10.5);
@@ -279,13 +237,13 @@ const PV_PRESIDENT = 454;
 export async function remplirPV(charger: ChargeurModele, ctx: ContexteRS7650, session: SessionExamen, reps: ReponsesCandidat[]) {
   const modele = await PDFDocument.load(await charger("pv.pdf"));
   const pdf = await PDFDocument.create();
-  const oblique = await pdf.embedFont(StandardFonts.HelveticaOblique);
+  const jury = await ecriture(pdf, ECRITURE_PV);
   const nbPages = Math.max(1, Math.ceil(session.candidats.length / PV_LIGNES.length));
   for (let pi = 0; pi < nbPages; pi++) {
     const [page] = await pdf.copyPages(modele, [0]);
     pdf.addPage(page);
-    const w = new Plume(page, oblique);
-    const centre = (t: string, cx: number, cy: number, size = 9) => w.texte(t, cx - oblique.widthOfTextAtSize(w.propre(t), size) / 2, cy + size * 0.35, size);
+    const w = new Plume(page, jury);
+    const centre = (t: string, cx: number, cy: number, size = 9) => w.texteCentre(t, cx, cy, size);
     w.texte(ctx.centre.nom, 112, 173.5, 9, 700);
     w.texte(ctx.centre.adresse, 48, 190.5, 8.5, 345);
     w.texte(`le ${frDate(session.dateExamen)} à ${ctx.centre.ville}`, 456, 190.5, 9, 360);
