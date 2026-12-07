@@ -210,7 +210,7 @@ export async function remplirPVRS7121(charger: ChargeurModele, ctx: ContexteRS76
     for (const [k, c] of session.candidats.slice(pi * PV_LIGNES.length, (pi + 1) * PV_LIGNES.length).entries()) {
       const y = PV_LIGNES[k];
       w.texte(`${c.nom} ${c.prenom}`, PV_COLS[0][0] + 4, y + 4, 10, PV_COLS[0][1] - PV_COLS[0][0] - 8);
-      ["Présent(e)", "passée", "passée", "passée"].forEach((t, i) => w.texteCentre(t, (PV_COLS[i + 1][0] + PV_COLS[i + 1][1]) / 2, y, 10, PV_COLS[i + 1][1] - PV_COLS[i + 1][0] - 6));
+      [c.civilite === "Mme" ? "Présente" : "Présent", "passée", "passée", "passée"].forEach((t, i) => w.texteCentre(t, (PV_COLS[i + 1][0] + PV_COLS[i + 1][1]) / 2, y, 10, PV_COLS[i + 1][1] - PV_COLS[i + 1][0] - 6));
       await poserImage(pdf, page, ctx.signatures?.candidats?.[cleCandidat(c)], PV_COLS[5][0] + 2, y - 10.5, PV_COLS[5][1] - PV_COLS[5][0] - 4, 21, k);
     }
     w.texte("Néant", 42, 404, 11);
