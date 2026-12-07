@@ -135,7 +135,8 @@ const LIGNES_P2 = { candidat: 173.8, jury: 209, responsable: 244.3 };
 /** Lignes pointillées de la page 14 : bas de la première ligne de chaque élément (4 lignes de 14 pt). */
 const HYGIENE_Y = [164.0, 242.3, 319.9, 397.5, 475.1];
 
-export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat, rep: ReponsesRS7121) {
+/** `rature` : ce candidat barre un mot mal parti sur l'une de ses réponses (un seul candidat par session). */
+export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteRS7650, c: EdofCandidat, rep: ReponsesRS7121, rature = false) {
   const pdf = await PDFDocument.load(await charger("sujet-candidat.pdf"));
   const pages = pdf.getPages();
   const moi = await ecriture(pdf, cleCandidat(c));
@@ -159,8 +160,8 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
     await poserImage(pdf, pages[1], ctx.signatures?.jurys?.[k], COLS_P2.signature + 4, y - 15, COLS_P2.fin - COLS_P2.signature - 8, 30);
   }
   p.texte(frDate(c.dateFin), 200, 401, 11);
-  p.texte(heure(ctx.epreuve?.debut || "09:00"), 402, 401, 11);
-  p.texte(heure(ctx.epreuve?.fin || "10:01"), 597, 401, 11);
+  p.texte(heure(ctx.epreuve?.debut || "14:00"), 402, 401, 11);
+  p.texte(heure(ctx.epreuve?.fin || "17:46"), 597, 401, 11);
 
   // Cases cochées : la case de l'option choisie pour chaque dessin.
   const cocher = (i: number, cases: number[][][], choix: number[]) =>
@@ -172,9 +173,12 @@ export async function remplirSujetRS7121(charger: ChargeurModele, ctx: ContexteR
   rep.grille.forEach((dessins, v) => dessins.forEach((d) => { const [x, y] = CASES_GRILLE[v][d]; plume(9 + v).coche(x, y, 3.4, rep.marque); }));
 
   // Page 14 : matériel d'hygiène, un élément par numéro (deux lignes au plus).
+  // Écrit SUR la ligne pointillée (les points sont à ~3 pt au-dessus du bas de leur ligne de texte).
+  // Le candidat désigné barre un mot mal parti sur l'une de ses réponses.
   const p13 = plume(13);
+  const ligneRaturee = rature ? Math.floor(rng(`rature-hygiene|${cleCandidat(c)}`)() * rep.hygiene.length) : -1;
   rep.hygiene.forEach((t, k) =>
-    p13.lignes(t, 600, 11).slice(0, 2).forEach((l, n) => p13.texte(l, 84 + n * 6, HYGIENE_Y[k] + n * 14 - 6, 11)));
+    p13.lignes(t, 560, 11).slice(0, 2).forEach((l, n) => p13.texte(l, 84 + n * 6, HYGIENE_Y[k] + n * 14 - 3.4, 11, undefined, k === ligneRaturee && n === 0)));
   return pdf.save();
 }
 
@@ -226,10 +230,12 @@ export async function genererSessionRS7121(
   dossier: string, s: SessionExamen, ctx: ContexteRS7650, charger: ChargeurModele = chargeurRS7121, progression?: () => void,
 ): Promise<FichierPack[]> {
   const fichiers: FichierPack[] = [];
+  // Un seul candidat de la session fait une faute qu'il barre (tiré de la session : même choix à chaque export).
+  const raturant = s.candidats.length > 1 ? Math.floor(rng(`rature-session|${s.cle}`)() * s.candidats.length) : -1;
   for (let i = 0; i < s.candidats.length; i++) {
     const c = s.candidats[i];
     const base = `${dossier}/${String(i + 1).padStart(2, "0")}_${slug(`${c.nom}_${c.prenom}`)}`;
-    fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/1_Epreuve_ecrite_RS7121.pdf`, donnees: await remplirSujetRS7121(charger, ctx, c, reponsesRS7121(c)) });
+    fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/1_Epreuve_ecrite_RS7121.pdf`, donnees: await remplirSujetRS7121(charger, ctx, c, reponsesRS7121(c), i === raturant) });
     progression?.();
   }
   fichiers.push({ chemin: `${dossier}/PV_session_${s.dateExamen}.pdf`, donnees: await remplirPVRS7121(charger, ctx, s) });

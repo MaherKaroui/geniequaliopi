@@ -28,6 +28,8 @@ export class DocPdf {
   protected fi!: PDFFont;
   /** écriture manuscrite du scripteur (stagiaire ou jury) */
   protected m?: Ecriture;
+  /** une seule faute barrée par document, chez les stagiaires qui raturent */
+  private raturee = false;
   page!: PDFPage;
   y = 0;
   readonly W: number;
@@ -173,7 +175,11 @@ export class DocPdf {
       this.place(16);
       const yb = this.y - 12;
       this.page.drawLine({ start: { x: this.M + 4, y: yb - 2 }, end: { x: this.W - this.M, y: yb - 2 }, thickness: 0.4, color: TRAIT, dashArray: [1, 2] });
-      if (ls[i]) this.ecrireRep(ls[i], this.M + 8, yb, 10);
+      if (ls[i]) {
+        const rature = !!this.m?.ratures && !this.raturee && ls[i].split(" ").length >= 3;
+        if (rature) { this.raturee = true; ecrireManuscrit(this.page, this.m!, ls[i], this.M + 8, yb, 10, true); }
+        else this.ecrireRep(ls[i], this.M + 8, yb, 10);
+      }
       this.y -= 16;
     }
     this.y -= 4;

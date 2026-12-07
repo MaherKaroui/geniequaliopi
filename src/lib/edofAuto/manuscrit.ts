@@ -52,6 +52,8 @@ export interface Ecriture {
   /** graine du tremblé (décalages et inclinaisons d'un mot à l'autre) */
   graine: number;
   jeu: Set<number>;
+  /** ce scripteur barre parfois un mot mal parti (un stagiaire sur trois environ) */
+  ratures: boolean;
 }
 
 const REFERENCE = "Taille entretien rasage de barbe 12";
@@ -69,6 +71,7 @@ export async function ecriture(pdf: PDFDocument, cle: string): Promise<Ecriture>
     encre: cle === ECRITURE_PV ? ENCRES[1] : ENCRES[Math.floor(r() * ENCRES.length)],
     graine: Math.floor(r() * 1e6),
     jeu: new Set(police.getCharacterSet()),
+    ratures: faitDesRatures(cle),
   };
 }
 
@@ -98,12 +101,22 @@ let compteur = 0;
  * Écrit une ligne au stylo, ligne de base en coordonnées pdf-lib (origine en bas à gauche) :
  * chaque mot a son petit décalage vertical et son inclinaison, comme une écriture réelle.
  */
-export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number, y: number, taille: number) {
+export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number, y: number, taille: number, rature = false) {
   const t = propreManuscrit(e, s).replace(/\n/g, " ");
   const sz = taille * e.echelle;
   const r = rng(`${e.graine}|${t}|${Math.round(x)}|${Math.round(y)}|${compteur++ % 7}`);
   const espace = e.police.widthOfTextAtSize(" ", sz);
   let cx = x;
+  if (rature) {
+    // Faute barrée : le premier mot est mal parti, barré, puis réécrit juste à côté.
+    const faux = motFautif(r, t.split(" ")[0] || "");
+    if (faux) {
+      page.drawText(faux, { x: cx, y, size: sz, font: e.police, color: e.encre });
+      const w = e.police.widthOfTextAtSize(faux, sz);
+      barrer(page, e, r, cx, y, w, sz);
+      cx += w + espace * 1.4;
+    }
+  }
   for (const mot of t.split(" ")) {
     if (mot) {
       page.drawText(mot, {
@@ -115,6 +128,40 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
     cx += espace;
   }
 }
+
+/** Le mot tel qu'un stagiaire le commence avant de se reprendre : lettres inversées, lettre doublée ou mot laissé en plan. */
+function motFautif(r: () => number, mot: string): string {
+  if (mot.length < 3) return "";
+  const i = 1 + Math.floor(r() * (mot.length - 2));
+  const choix = r();
+  if (choix < 0.4) return mot.slice(0, i) + mot[i + 1] + mot[i] + mot.slice(i + 2);
+  if (choix < 0.7) return mot.slice(0, i + 1) + mot[i] + mot.slice(i + 1);
+  return mot.slice(0, Math.max(2, Math.ceil(mot.length * (0.45 + r() * 0.3))));
+}
+
+/** Rature au stylo : un trait, deux traits ou un gribouillis serré sur le mot. */
+function barrer(page: PDFPage, e: Ecriture, r: () => number, x: number, y: number, w: number, sz: number) {
+  const ep = 0.9 + r() * 0.4;
+  const style = r();
+  const h = sz * 0.32;
+  if (style < 0.4) {
+    page.drawLine({ start: { x: x - 1.5, y: y + h + (r() - 0.5) }, end: { x: x + w + 1.5, y: y + h + (r() - 0.5) * 2 }, thickness: ep, color: e.encre });
+  } else if (style < 0.7) {
+    for (const k of [0.22, 0.42]) page.drawLine({ start: { x: x - 1, y: y + sz * k + (r() - 0.5) }, end: { x: x + w + 1, y: y + sz * k + (r() - 0.5) * 1.5 }, thickness: ep * 0.85, color: e.encre });
+  } else {
+    // gribouillis : zigzag serré qui recouvre le mot
+    const pas = Math.max(2.2, sz * 0.22);
+    let px = x - 1, haut = false;
+    while (px < x + w + 1) {
+      const nx = Math.min(px + pas * (0.7 + r() * 0.6), x + w + 1.5);
+      page.drawLine({ start: { x: px, y: y + (haut ? sz * 0.62 : sz * 0.02) }, end: { x: nx, y: y + (haut ? sz * 0.02 : sz * 0.62) + (r() - 0.5) }, thickness: ep * 0.8, color: e.encre });
+      px = nx; haut = !haut;
+    }
+  }
+}
+
+/** Ce stagiaire fait-il des ratures ? Un sur trois environ, jamais le jury. */
+export const faitDesRatures = (cle: string) => cle !== ECRITURE_PV && rng(`rature|${cle}`)() < 0.34;
 
 /** Découpe en lignes de largeur donnée. */
 export function lignesManuscrit(e: Ecriture, s: string, largeur: number, taille: number): string[] {
@@ -151,9 +198,9 @@ export class Plume {
   private get H() { return this.page.getHeight(); }
   propre(s: string) { return propreManuscrit(this.e, s); }
   largeur(s: string, size: number) { return largeurManuscrit(this.e, s, size); }
-  texte(s: string, x: number, baseline: number, size = 10, maxWidth?: number) {
+  texte(s: string, x: number, baseline: number, size = 10, maxWidth?: number, rature = false) {
     if (!s) return;
-    ecrireManuscrit(this.page, this.e, s, x, this.H - baseline, tailleQuiTient(this.e, s, size, maxWidth));
+    ecrireManuscrit(this.page, this.e, s, x, this.H - baseline, tailleQuiTient(this.e, s, size, maxWidth), rature);
   }
   /** Texte aligné à droite sur x. */
   texteDroite(s: string, xDroite: number, baseline: number, size = 11) {

@@ -477,8 +477,8 @@ export default function AutomatisationEDOF() {
                 </p>
                 {code === "RS7121" && (
                   <div className="grid md:grid-cols-4 gap-2">
-                    <div className="space-y-1"><Label className="text-xs">Épreuve écrite : début</Label><Input type="time" value={epreuves[code]?.debut ?? "09:00"} onChange={(e) => setEpreuve(code, { debut: e.target.value })} /></div>
-                    <div className="space-y-1"><Label className="text-xs">Épreuve écrite : fin</Label><Input type="time" value={epreuves[code]?.fin ?? "10:01"} onChange={(e) => setEpreuve(code, { fin: e.target.value })} /></div>
+                    <div className="space-y-1"><Label className="text-xs">Passage : début</Label><Input type="time" value={epreuves[code]?.debut ?? "14:00"} onChange={(e) => setEpreuve(code, { debut: e.target.value })} /></div>
+                    <div className="space-y-1"><Label className="text-xs">Passage : fin (3 h 46)</Label><Input type="time" value={epreuves[code]?.fin ?? "17:46"} onChange={(e) => setEpreuve(code, { fin: e.target.value })} /></div>
                     <div className="space-y-1"><Label className="text-xs">Lieu de la session</Label><Input placeholder={centre.ville || "Ville"} value={epreuves[code]?.lieu ?? ""} onChange={(e) => setEpreuve(code, { lieu: e.target.value })} /></div>
                     <div className="space-y-1"><Label className="text-xs">Référence de session ProCertif</Label><Input value={epreuves[code]?.reference ?? ""} onChange={(e) => setEpreuve(code, { reference: e.target.value })} /></div>
                   </div>
