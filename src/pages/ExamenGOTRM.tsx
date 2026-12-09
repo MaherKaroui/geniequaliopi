@@ -76,9 +76,6 @@ export default function ExamenGOTRM() {
       const fichiers = await genererSessionGotrm(dossier, { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats }, ctx);
       const zip = new JSZip();
       fichiers.forEach((x) => zip.file(x.chemin, x.donnees));
-      // Les mêmes documents en Word (modèles .docx SPACE CONSEILS remplis), dans le dossier WORD.
-      const word = await genererSessionGotrm(dossier, { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats }, ctx, undefined, undefined, "docx");
-      word.forEach((x) => zip.file(`${dossier}/WORD/${x.chemin.slice(dossier.length + 1)}`, x.donnees));
       // Mails d'envoi des convocations, capturés dans Gmail (Ctrl+E appliqué par captureMail).
       const session = { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats };
       const { captureMail } = await import("@/lib/mails/captureMail");
@@ -103,7 +100,7 @@ export default function ExamenGOTRM() {
           <Link to="/" className="text-muted-foreground"><ArrowLeft className="w-5 h-5" /></Link>
           <h1 className="font-bold text-lg flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> Examen GOTRM</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés, en PDF et en Word (dossier WORD du ZIP). Les mails d'envoi des convocations (candidats, jurés, surveillant) sont ajoutés en captures Gmail dans le dossier MAILS du ZIP, pour chaque candidat, juré et surveillant saisi.</p>
+        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés, en PDF (texte, cases cochées, signatures et tampon). Les mails d'envoi des convocations (candidats, jurés, surveillant) sont ajoutés en captures Gmail dans le dossier MAILS du ZIP, pour chaque candidat, juré et surveillant saisi.</p>
 
         <section className="border rounded-lg p-4 space-y-3">
           <h2 className="font-semibold">Centre d'examen</h2>
