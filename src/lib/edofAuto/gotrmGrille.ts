@@ -53,6 +53,15 @@ const FAUTES: [RegExp, string][] = [
   [/carburant/, "carburent"], [/structurée/, "structuré"], [/différencie/i, "Différentie"], [/adapté/, "adaptée"],
   [/professionnelle/, "profesionnelle"], [/coordination/, "coordinnation"], [/approfondir/, "approfondire"], [/insuffisante/, "insufisante"], [/imprécises/, "imprecises"], [/argumenté/, "argumanté"],
 ];
+/**
+ * Erreurs « humaines » limitées : au plus 2 pour 3 candidats, à des endroits différents (demande du 09/12/2026).
+ * rang % 3 = 0 → une faute d'orthographe dans la grille d'entretien final ; 1 → un mot barré dans la Grille 1 ; 2 → aucune.
+ * `position` décale l'endroit d'un groupe de 3 candidats à l'autre.
+ */
+export const erreurCandidat = (rang?: number) => {
+  const n = rang ?? 0;
+  return { faute: n % 3 === 0, rature: n % 3 === 1, position: Math.floor(n / 3) * 7 + 3 };
+};
 export const fauter = (s: string) => { for (const [re, f] of FAUTES) if (re.test(s)) return s.replace(re, f); return null; };
 
 export interface ReponsesGrille {
@@ -90,7 +99,7 @@ export function contenuGrille(cle: string, rep: ReponsesGrille = {}, rang?: numb
   // une faute dans une observation rédigée automatiquement (jamais dans un texte saisi)
   const candidats = obs.map((o, i) => (auto[i] && fauter(o) ? i : -1)).filter((i) => i >= 0);
   let faute = -1;
-  if (candidats.length) { faute = candidats[Math.floor(r() * candidats.length)]; obs[faute] = fauter(obs[faute])!; }
+  if (candidats.length && erreurCandidat(rang).faute) { faute = candidats[rang === undefined ? Math.floor(r() * candidats.length) : erreurCandidat(rang).position % candidats.length]; obs[faute] = fauter(obs[faute])!; }
   return { criteres, obs, conclusion, obsConc, faute };
 }
 
@@ -113,7 +122,7 @@ export async function remplirGrilleGotrm(modele: Uint8Array | ArrayBuffer, c: { 
   };
   LIGNES.forEach((ln, i) => {
     b.croix(g.criteres[i] ? X_OUI : X_NON, CASES[i]);
-    ecrireObs(g.obs[i], ln, !rep.observations?.[i]?.trim() && ((c.rang ?? 0) * 3 + i) % 5 === 1);
+    ecrireObs(g.obs[i], ln);
   });
   b.croix(g.conclusion ? X_OUI : X_NON, 593);
   ecrireObs(g.obsConc, CONCLUSION);

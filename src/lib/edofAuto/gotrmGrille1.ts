@@ -8,7 +8,7 @@
 import { PDFDocument } from "pdf-lib";
 import { ECRITURE_PV, ecriture, Plume } from "./manuscrit";
 import { rng } from "./rs7650Reponses";
-import { fauter } from "./gotrmGrille";
+import { erreurCandidat } from "./gotrmGrille";
 
 export const FICHIER_GRILLE1_GOTRM = "05_Grille_1_jury.pdf";
 
@@ -76,13 +76,7 @@ export function contenuGrille1(cle: string, rang = 0, reussi = true) {
     dossiers.forEach((d, i) => { d.obs = `${DOSSIERS_NON[(rang + i) % DOSSIERS_NON.length]} ${THEMES[i]}`; });
     PRODUCTION_NON.forEach((t, i) => { production[i] = t; });
   }
-  // exactement une faute, dans une observation (jamais dans une question)
-  const cibles: (() => boolean)[] = [
-    ...dossiers.map((d) => () => { const f = fauter(d.obs); if (f) d.obs = f; return !!f; }),
-    ...production.map((_, i) => () => { const f = fauter(production[i]); if (f) production[i] = f; return !!f; }),
-  ];
-  const depart = Math.floor(r() * cibles.length);
-  for (let k = 0; k < cibles.length; k++) if (cibles[(depart + k) % cibles.length]()) break;
+  void r; // pas de faute d'orthographe ici : l'erreur du candidat (s'il en a une) est un mot barré, voir erreurCandidat
   return { dossiers, production };
 }
 
@@ -99,7 +93,8 @@ export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: {
   const plume = (n: number) => { if (!plumes.has(n)) plumes.set(n, new Plume(pages[n], e)); return plumes.get(n)!; };
   let nb = 0;
   const bloc = (n: number, s: string, [x0, x1]: [number, number], haut: number, bas: number, size = 15) => {
-    const rature = ((c.rang ?? 0) * 3 + nb++) % 7 === 2; // 2 à 3 mots barrés par grille, comme un jury qui se reprend
+    const err = erreurCandidat(c.rang); // au plus un mot barré, dans une observation, endroit variable
+    const rature = err.rature && nb++ === (err.position % 10) * 2;
     const b = plume(n);
     let sz = size, l = b.lignes(s, x1 - x0 - (rature ? 60 : 0), sz);
     while (l.length * sz * 1.5 > bas - haut - 8 && sz > 8) { sz -= 0.5; l = b.lignes(s, x1 - x0 - (rature ? 60 : 0), sz); }

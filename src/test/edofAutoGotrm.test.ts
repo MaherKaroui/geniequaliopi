@@ -115,3 +115,13 @@ it("GOTRM grille 1 jury : manuscrite, différente par candidat, une seule faute"
   expect((await PDFDocument.load(pdf)).getPageCount()).toBe(16);
   if (process.env.GOTRM_GJ1) writeFileSync("/tmp/gj1_out.pdf", pdf);
 });
+
+it("GOTRM : au plus 2 erreurs pour 3 candidats, à des endroits différents", async () => {
+  const { contenuGrille, erreurCandidat } = await import("@/lib/edofAuto/gotrmGrille");
+  for (let groupe = 0; groupe < 4; groupe++) {
+    const rangs = [0, 1, 2].map((k) => groupe * 3 + k);
+    const n = rangs.filter((r) => contenuGrille(`c${r}`, {}, r).faute >= 0 || erreurCandidat(r).rature).length;
+    expect(n).toBeLessThanOrEqual(2);
+  }
+  expect(contenuGrille("a", {}, 0).faute).not.toBe(contenuGrille("b", {}, 3).faute);
+});
