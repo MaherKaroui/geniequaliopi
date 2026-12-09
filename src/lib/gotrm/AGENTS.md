@@ -1,0 +1,1 @@
+- GOTRM exam-session pieces (convocations, planning, émargement, sujets, rapport) are computed in lib/gotrm/sessionExamen.ts from session start + passage order; signatures stay blank, nothing per learner is invented.
