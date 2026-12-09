@@ -260,7 +260,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const juryTxt = jury.map((j) => `${j.civilite} ${j.nom}`.trim()).join(" et ");
   fichiers.push({ chemin: ext(`${com}/07_Rapport_circonstancie.pdf`), donnees: await remplir(charger, "07_Rapport_circonstancie.pdf", ctx, L.RAPPORT, [
     [dmy(p.j1), dmy(p.jFin), ctx.centre.ville, String(p.inscrits), String(p.presents), dmy(p.pliRecu),
-      dmy(p.j1), hm(p.ouvertureScellee), nomJure(surv), "une armoire fermée à clé du centre", dmy(p.convocCandidats),
+      dmy(p.j1), hm(p.ouvertureScellee), nomJure(surv), "une armoire fermée à clé du centre.", dmy(p.convocCandidats),
       "courriel avec récépissé,", dmy(p.convocJury), `${dmy(p.convocSurveillant)},`, "courriel", `${juryTxt},`, `${nomJure(surv)},`, ctx.epreuve?.lieu || "d'examen"],
     [`(${dmy(p.j1)}),`, `${hm(p.accueil)},`, hm(p.msp.debut), hm(p.msp.fin), `(${dmy(p.j2)}),`, hm(p.msp.debut), hm(p.msp.fin),
       dmy(p.correction.date), `${p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3)},`, "(30 min)", dmy(p.jFin), hm(p.deliberation.debut), dmy(p.destruction),

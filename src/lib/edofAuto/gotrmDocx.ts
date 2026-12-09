@@ -28,20 +28,57 @@ function paragraphe(p: string, valeur: () => string | undefined, entete: EnteteD
       // parenthèses déjà imprimées autour des pointillés dans le modèle Word : ne pas les doubler
       if (v.startsWith("(") && plein[j.index! - 1] === "(") v = v.slice(1);
       if (plein[j.index! + j[0].length] === ")") v = v.replace(/\)[,.]?$/, "");
-      if (v && plein[j.index! - 1] === ":") v = ` ${v}`; // « Lieu :valeur » → « Lieu : valeur »
-      const f = j.index! + j[0].length; rep.push({ d: j.index!, f, v: v && /[,.]$/.test(v) && /[,.]/.test(plein[f] || "") ? v.slice(0, -1) : v }); } });
-  if (!rep.length) return p;
+      // Le convertisseur a fondu le point final dans les pointillés (« ........... Le dossier », date à 11 points
+      // en fin de phrase) : on le remet pour que la phrase se lise normalement.
+      const suite = plein.slice(j.index! + j[0].length);
+      if (v && !/[.!?]$/.test(v) && (/^\s+[A-ZÀ-Ý]/.test(suite) || /^\s+\.{4,}/.test(suite) || (!suite.trim() && /(\/\.{11,}|h\.{6,})$/.test(j[0])))) v = `${v.replace(/,$/, "")}.`;
+      if (v && plein[j.index! - 1] === ":") v = ` ${v}`;
+      // « M. / Mme » déjà imprimé : pas de deuxième civilité
+      if (/M\. \/ Mme\s*$/.test(plein.slice(0, j.index!))) v = v.replace(/^(M\.|Mme|Mlle|Monsieur|Madame)\s+/, ""); // « Lieu :valeur » → « Lieu : valeur »
+      const f = j.index! + j[0].length; rep.push({ d: j.index!, f, v: v && /[,.]$/.test(v) && /^\s*[,.:;]/.test(plein.slice(f)) ? v.slice(0, -1) : v }); } });
   const nouv = morceaux.map((x) => x.texte.split(""));
+  // « .....h..... à .....h..... » sans horaire : le « à » isolé est effacé aussi
+  for (let q = 0; q + 1 < rep.length; q++) {
+    const [r1, r2] = [rep[q], rep[q + 1]];
+    if (!r1.v && !r2.v && plein.slice(r1.f, r2.d) === " à ") for (let c = r1.f; c < r2.d; c++) nouv[owner[c]][c - morceaux[owner[c]].debut] = "";
+  }
+  // Espaces perdus dans le texte du modèle (« a étéouvert », « aété », « chaqueétape »)
+  let espaces = 0;
+  for (const t of plein.matchAll(/étéouvert|(?<![a-zà-ÿ])aété(?![a-zà-ÿ])|chaqueétape/g)) {
+    const pos = t.index! + (t[0] === "aété" ? 1 : t[0] === "chaqueétape" ? 6 : 3);
+    const o = owner[pos]; nouv[o][pos - morceaux[o].debut] = ` ${nouv[o][pos - morceaux[o].debut]}`; espaces++;
+  }
+  if (!rep.length && !espaces) return p;
   for (const r of rep.reverse()) {
     const i0 = owner[r.d];
     for (let c = r.d; c < r.f; c++) nouv[owner[c]][c - morceaux[owner[c]].debut] = "";
     nouv[i0][r.d - morceaux[i0].debut] = r.v;
   }
   void txt;
+  const modifies = new Set(rep.map((r) => owner[r.d]));
   let i = 0;
-  return p.replace(re, (_a, av: string, _t, ap: string) => {
+  const q = p.replace(re, (_a, av: string, _t, ap: string) => {
     const t = nouv[i++].join("");
     return `${av.includes("xml:space") ? av : av.replace("<w:t", '<w:t xml:space="preserve"')}${esc(t)}${ap}`;
+  });
+  return harmoniser(q, modifies);
+}
+
+/**
+ * Les pointillés du modèle sont en gris (333333), parfois en gras : la valeur écrite à leur place prend
+ * l'apparence du texte imprimé (noir, même police, taille et gras que prévus par le modèle), pour se lire
+ * comme si elle avait été tapée dans le document.
+ */
+function harmoniser(p: string, modifies: Set<number>): string {
+  let k = -1;
+  return p.replace(/<w:r>(?:<w:rPr>([\s\S]*?)<\/w:rPr>)?([\s\S]*?)<\/w:r>/g, (run, rpr: string | undefined, corps: string) => {
+    if (!/<w:t[ >]/.test(corps)) return run;
+    k++;
+    const pr = rpr || "";
+    if (!modifies.has(k)) return run;
+    let n = pr.replace(/<w:color w:val="[^"]*"\/>/, '<w:color w:val="000000"/>');
+    if (!/<w:color /.test(n)) n += '<w:color w:val="000000"/>';
+    return `<w:r><w:rPr>${n}</w:rPr>${corps}</w:r>`;
   });
 }
 
