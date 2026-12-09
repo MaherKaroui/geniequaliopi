@@ -65,7 +65,7 @@ describe("GOTRM modèles Word", () => {
     const ctxS = process.env.GOTRM_SIG ? { ...ctx, signatures: { signatureCentre: sig, tamponCentre: sig, jurys: [sig, sig, sig], candidats: Object.fromEntries(s.candidats.map((c) => [c.numeroDossier, sig])) } } : ctx;
     const f = await genererSessionGotrm("X", s, ctxS, charger, undefined, "docx");
     if (process.env.GOTRM_SIG) { const g = await genererSessionGotrm("X", s, ctxS, charger); mkdirSync("/tmp/gw", { recursive: true }); for (const x of g) writeFileSync(join("/tmp/gw", "P_" + x.chemin.replace(/\//g, "_")), x.donnees); }
-    expect(f.every((x) => x.chemin.endsWith(".docx"))).toBe(true);
+    expect(f.every((x) => x.chemin.endsWith(".docx") || x.chemin.endsWith("08_Grille_entretien_final.pdf"))).toBe(true);
     expect(f.filter((x) => x.chemin.includes("02_Convocation_jury"))).toHaveLength(2);
     const txt = async (n: string) => (await (await JSZip.loadAsync(f.find((x) => x.chemin.includes(n))!.donnees)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
     const c = await txt("01_Convocation_candidat");
@@ -78,5 +78,20 @@ describe("GOTRM modèles Word", () => {
     expect(c).not.toContain("84691234569");
     expect((await z.file("word/header1.xml")!.async("string")).replace(/<[^>]+>/g, "")).toContain("contact@space.fr");
     if (process.env.GOTRM_OUT) { mkdirSync(process.env.GOTRM_OUT, { recursive: true }); for (const x of f) writeFileSync(join(process.env.GOTRM_OUT, x.chemin.replace(/\//g, "_")), x.donnees); }
+  });
+});
+
+describe("GOTRM grille d'entretien final manuscrite", async () => {
+  const { contenuGrille } = await import("@/lib/edofAuto/gotrmGrille");
+  it("réponses saisies prioritaires, une seule faute dans le texte automatique", () => {
+    const g = contenuGrille("k1", { criteres: [true, false], observations: ["Très bien"] });
+    expect(g.criteres.slice(0, 3)).toEqual([true, false, true]);
+    expect(g.obs[0]).toBe("Très bien");
+    expect(g.faute).not.toBe(0);
+  });
+  it("une grille PDF par candidat", async () => {
+    const s = grouperSessions(["A", "B"].map(cand))[0];
+    const f = await genererSessionGotrm("X", s, ctx, charger, undefined, "docx");
+    expect(f.filter((x) => x.chemin.endsWith("08_Grille_entretien_final.pdf"))).toHaveLength(2);
   });
 });

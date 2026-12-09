@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import type { EdofCandidat } from "@/lib/edofAuto/candidats";
 import { genererSessionGotrm, planGotrm } from "@/lib/edofAuto/gotrm";
 import { mailsConvocationsGotrm } from "@/lib/edofAuto/gotrmMails";
+import { CRITERES_GRILLE_GOTRM, type ReponsesGrille } from "@/lib/edofAuto/gotrmGrille";
 import type { ContexteRS7650, Jure } from "@/lib/edofAuto/rs7650Pdf";
 
-type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" | "adresse" | "codePostal" | "ville" | "email" | "telephone" | "numeroDossier"> & { signature?: string };
+type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" | "adresse" | "codePostal" | "ville" | "email" | "telephone" | "numeroDossier"> & { signature?: string; grille?: ReponsesGrille };
 interface Form {
   centre: { nom: string; adresse: string; ville: string; siret: string; telephone: string; email: string; nda: string; responsable?: string };
   habilitation: string; dateHabilitation: string;
@@ -68,7 +69,8 @@ export default function ExamenGOTRM() {
       }));
       const ctx: ContexteRS7650 = {
         centre: { nom: f.centre.nom, adresse: f.centre.adresse, ville: f.centre.ville }, siret: f.centre.siret,
-        gotrm: { responsable: f.centre.responsable, telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation },
+        gotrm: { responsable: f.centre.responsable, telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation,
+          grilles: Object.fromEntries(candidats.flatMap((c, k) => (saisis[k]?.grille ? [[cleCandidat(c), saisis[k].grille!]] : []))) },
         signatures: {
           tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
           signatureCentre: f.signatureResponsable ? dataUrlEnOctets(f.signatureResponsable) : undefined,
@@ -105,7 +107,7 @@ export default function ExamenGOTRM() {
           <Link to="/" className="text-muted-foreground"><ArrowLeft className="w-5 h-5" /></Link>
           <h1 className="font-bold text-lg flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> Examen GOTRM</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés, en Word (texte, cases cochées, signatures et tampon). Les mails d'envoi des convocations (candidats, jurés, surveillant) sont ajoutés en captures Gmail dans le dossier MAILS du ZIP, pour chaque candidat, juré et surveillant saisi.</p>
+        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés, en Word (texte, cases cochées, signatures et tampon). La grille d'évaluation de l'entretien final de chaque candidat est ajoutée en PDF, écrite à la main par le jury. Les mails d'envoi des convocations (candidats, jurés, surveillant) sont ajoutés en captures Gmail dans le dossier MAILS du ZIP, pour chaque candidat, juré et surveillant saisi.</p>
 
         <section className="border rounded-lg p-4 space-y-3">
           <h2 className="font-semibold">Centre d'examen</h2>
@@ -176,6 +178,28 @@ export default function ExamenGOTRM() {
                 {champ("Ville", cd.ville, (v) => mc({ ville: v }))}
                 {champ("Courriel", cd.email, (v) => mc({ email: v }))}
                 <SignatureChamp compact libelle="Signature du candidat" valeur={cd.signature} onChange={(v) => mc({ signature: v })} />
+                <details className="md:col-span-5 border rounded-md p-3">
+                  <summary className="cursor-pointer text-sm font-medium">Grille d'entretien final (écrite à la main) — réponses du candidat</summary>
+                  <p className="text-xs text-muted-foreground mt-2">Cochez « oui » si le critère est satisfaisant. Une observation laissée vide est rédigée automatiquement.</p>
+                  <div className="mt-2 space-y-2">
+                    {CRITERES_GRILLE_GOTRM.map((lib, n) => {
+                      const g = cd.grille || {};
+                      const set = (v: Partial<ReponsesGrille>) => mc({ grille: { ...g, ...v } });
+                      return (
+                        <div key={n} className="grid md:grid-cols-[1fr_auto_2fr] gap-2 items-center text-sm">
+                          <span>{lib}</span>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={g.criteres?.[n] ?? true} onChange={(e) => { const t = [...(g.criteres || [])]; t[n] = e.target.checked; set({ criteres: t }); }} /> oui</label>
+                          <Input placeholder="Observation (facultatif)" value={g.observations?.[n] || ""} onChange={(e) => { const t = [...(g.observations || [])]; t[n] = e.target.value; set({ observations: t }); }} />
+                        </div>
+                      );
+                    })}
+                    <div className="grid md:grid-cols-[1fr_auto_2fr] gap-2 items-center text-sm font-medium">
+                      <span>Conclusion : maîtrise globale suffisante</span>
+                      <label className="flex items-center gap-1"><input type="checkbox" checked={cd.grille?.conclusion ?? true} onChange={(e) => mc({ grille: { ...cd.grille, conclusion: e.target.checked } })} /> oui</label>
+                      <Input placeholder="Observation (facultatif)" value={cd.grille?.observationConclusion || ""} onChange={(e) => mc({ grille: { ...cd.grille, observationConclusion: e.target.value } })} />
+                    </div>
+                  </div>
+                </details>
                 <Button variant="ghost" className="text-destructive" onClick={() => maj({ ...f, candidats: f.candidats.filter((_, k) => k !== i) })}><Trash2 className="w-4 h-4 mr-1" /> Retirer</Button>
               </div>
             );

@@ -21,7 +21,9 @@ export interface ContexteRS7650 {
   /** SIRET du centre (pied de page des modèles GOTRM) */
   siret?: string;
   /** Examen GOTRM : téléphone, courriel, NDA du centre et habilitation du jury */
-  gotrm?: { responsable?: string; telephone?: string; email?: string; nda?: string; habilitation?: string; dateHabilitation?: string };
+  gotrm?: { responsable?: string; telephone?: string; email?: string; nda?: string; habilitation?: string; dateHabilitation?: string;
+    /** réponses de la grille d'entretien final (GJ2) par cleCandidat */
+    grilles?: Record<string, import("./gotrmGrille").ReponsesGrille> };
   /** 3 jurés ; le premier est le président du jury */
   jury: Jure[];
   /** signatures et tampon fournis par l'utilisateur */

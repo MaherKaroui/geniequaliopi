@@ -14,6 +14,7 @@ import { cleCandidat, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
 import { listeCases, remplirDocx, tableauLibelles, type BlocDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
 import type { Champ } from "./gotrmLayout";
+import { FICHIER_GRILLE_GOTRM, remplirGrilleGotrm } from "./gotrmGrille";
 import { ajoutOuvres, hm, jourOuvre, planSessionExamen, type PlanSession } from "@/lib/gotrm/sessionExamen";
 import type { GotrmSession } from "@/lib/gotrm/gotrmTypes";
 
@@ -207,6 +208,10 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
       stagiaire: cleCandidat(c), pagesStagiaire: [1],
       images: [[1, ctx.signatures?.candidats?.[cleCandidat(c)], 57, 292, 120, 45], [1, ctx.signatures?.tamponCentre, 317, 292, 120, 55]],
     }) });
+    // grille d'entretien final (GJ2) : seul document écrit à la main, toujours en PDF
+    fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/08_Grille_entretien_final.pdf`, donnees: await remplirGrilleGotrm(await charger(FICHIER_GRILLE_GOTRM), {
+      nom: c.nom, prenom: c.prenom, cle: cleCandidat(c), identifiant: /^GOTRM-\d+$/.test(c.numeroDossier) ? "" : c.numeroDossier,
+    }, ctx.gotrm?.grilles?.[cleCandidat(c)], ctx.signatures?.jurys?.slice(0, 2)) });
     progression?.();
   }
   const com = `${dossier}/_Session`;
