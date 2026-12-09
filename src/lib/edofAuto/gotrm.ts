@@ -161,6 +161,8 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const remplir: typeof remplirPdf = word
     ? async (ch, fichier, cx, _champs, valeurs, _c, _cl, _s, opt = {}) => (await verifierDocx(fichier, await remplirDocx(await ch(ext(fichier)), (fichier.startsWith("04_") ? valeurs.slice(0, 2) : valeurs).flat(), { adresse: cx.centre.adresse, telephone: cx.gotrm?.telephone, email: cx.gotrm?.email, siret: cx.siret, nda: cx.gotrm?.nda }, fichier.startsWith("04_") ? emargementWord(valeurs[2] || [], opt.word?.images?.filter((x) => !x.apres).map((x) => x.octets)) : undefined, {
       cases: opt.word?.cases,
+      // nom du responsable imprimé dans le modèle du rapport remplacé par celui saisi
+      remplacer: [["M. Thobois", cx.gotrm?.responsable || ""]],
       images: [
         { apres: "Le responsable du centre", octets: cx.signatures?.signatureCentre, largeur: 110, hauteur: 40 },
         { apres: "Le responsable du centre", octets: cx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },

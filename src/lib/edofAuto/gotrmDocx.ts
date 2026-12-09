@@ -2,7 +2,7 @@
  * Remplissage des modèles Word GOTRM (public/edof-auto/gotrm/*.docx) : chaque pointillé est
  * remplacé, dans l'ordre du document, par la même valeur que dans le PDF (texte simple).
  * En-têtes (adresse, tél., courriel) et pieds (SIRET, NDA) sont remplis à chaque page.
- * Une valeur vide laisse les pointillés du modèle.
+ * Une valeur vide efface les pointillés du modèle.
  */
 import JSZip from "jszip";
 
@@ -24,7 +24,12 @@ function paragraphe(p: string, valeur: () => string | undefined, entete: EnteteD
   let txt = plein.split("");
   const owner = morceaux.flatMap((x, i) => x.texte.split("").map(() => i));
   const rep: { d: number; f: number; v: string }[] = [];
-  jetons.forEach((j, k) => { const v = fixes ? fixes[k] : valeur(); if (v) { const f = j.index! + j[0].length; rep.push({ d: j.index!, f, v: /[,.]$/.test(v) && /[,.]/.test(plein[f] || "") ? v.slice(0, -1) : v }); } });
+  jetons.forEach((j, k) => { const v0 = fixes ? fixes[k] ?? "" : valeur(); if (v0 !== undefined) { let v = v0; // valeur vide : pointillés effacés, comme dans les PDF
+      // parenthèses déjà imprimées autour des pointillés dans le modèle Word : ne pas les doubler
+      if (v.startsWith("(") && plein[j.index! - 1] === "(") v = v.slice(1);
+      if (plein[j.index! + j[0].length] === ")") v = v.replace(/\)[,.]?$/, "");
+      if (v && plein[j.index! - 1] === ":") v = ` ${v}`; // « Lieu :valeur » → « Lieu : valeur »
+      const f = j.index! + j[0].length; rep.push({ d: j.index!, f, v: v && /[,.]$/.test(v) && /[,.]/.test(plein[f] || "") ? v.slice(0, -1) : v }); } });
   if (!rep.length) return p;
   const nouv = morceaux.map((x) => x.texte.split(""));
   for (const r of rep.reverse()) {
@@ -94,9 +99,43 @@ function tableau(t: TableauDocx, m: Medias) {
   return `<w:tbl><w:tblPr><w:tblW w:w="${w * t.entetes.length}" w:type="dxa"/><w:tblBorders>${bord}</w:tblBorders></w:tblPr><w:tblGrid>${t.entetes.map(() => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${ligne(t.entetes, true)}${t.lignes.map((l) => ligne(l)).join("")}</w:tbl>`;
 }
 
-export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx, extra: { cases?: number[]; images?: ImageDocx[] } = {}): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
+/**
+ * Les modèles Word viennent d'une conversion PDF : sections en colonnes et sauts de section qui créent
+ * des pages blanches et dispersent les blocs (signature sur une page à part). On remet un flux simple
+ * sur une colonne, en gardant uniquement les vrais changements de page (saut de page après la page remplie).
+ */
+export function aplatirSections(xml: string): string {
+  let res = "", last = 0, texte = false;
+  const re = /<w:sectPr\b[\s\S]*?<\/w:sectPr>/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml))) {
+    const avant = xml.slice(last, m.index);
+    if (/<w:t(?: [^>]*)?>[^<]*\S/.test(avant)) texte = true;
+    const apres = m.index + m[0].length;
+    if (xml.slice(apres).trimStart().startsWith("</w:body>")) {
+      res += avant + m[0].replace(/<w:cols\b[^>]*\/>|<w:cols\b[\s\S]*?<\/w:cols>/, '<w:cols w:space="720"/>');
+      last = apres; continue;
+    }
+    const type = /<w:type w:val="(\w+)"/.exec(m[0])?.[1] || "nextPage";
+    res += avant + "<!--sect-->";
+    const finP = xml.indexOf("</w:p>", apres);
+    if (/Page$/.test(type) && texte && finP >= 0) { res += xml.slice(apres, finP + 6) + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'; last = finP + 6; texte = false; }
+    else last = apres;
+  }
+  // Les grands espacements du convertisseur compensaient les colonnes : on les réduit pour tenir sur la page.
+  return (res + xml.slice(last))
+    // paragraphes vides qui ne portaient que le saut de section : supprimés (sinon grands blancs dans l'en-tête)
+    .replace(/<w:p(?: [^>]*)?>(?:(?!<\/w:p>)[\s\S])*?<!--sect-->(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, (p) => (/<w:t[ >]|<w:drawing|<w:br/.test(p) ? p.replace("<!--sect-->", "") : ""))
+    .replace(/<!--sect-->/g, "")
+    .replace(/w:(before|after)="(\d+)"/g, (t, k: string, v: string) => (+v > 240 ? `w:${k}="120"` : t))
+    // lignes vides de calage (hauteur exacte) et ligne de tableau géante qui repoussait le pied en bas de page
+    .replace(/w:line="(\d+)" w:lineRule="exact"/g, (t, v: string) => (+v > 300 ? 'w:line="200" w:lineRule="exact"' : t))
+    .replace(/<w:trHeight w:hRule="exact" w:val="(\d+)"\/>/g, (_t, v: string) => `<w:trHeight w:hRule="atLeast" w:val="${Math.min(+v, 1400)}"/>`); // hauteur minimale : le texte des cellules n'est plus coupé
+}
+
+export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx, extra: { cases?: number[]; images?: ImageDocx[]; remplacer?: [string, string][] } = {}): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
   const zip = await JSZip.loadAsync(modele);
-  const xml = await zip.file("word/document.xml")!.async("string");
+  const xml = aplatirSections(await zip.file("word/document.xml")!.async("string"));
   let n = 0;
   const out = xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => paragraphe(p, () => valeurs[n++], entete));
   const m = new Medias(zip);
@@ -110,18 +149,21 @@ export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: str
     return extra.cases?.includes(k) ? `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/>${pr}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="150" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="16"/></w:rPr><w:t>X</w:t></w:r></w:p></w:tc>` : a;
   });
   // Signatures / tampon : paragraphe ajouté juste après chaque libellé
-  for (const im of extra.images || []) {
-    if (!im.octets) continue;
+  // (images d'un même libellé côte à côte, ex. signature + tampon, pour ne pas allonger la page)
+  const groupes = new Map<string, ImageDocx[]>();
+  for (const im of extra.images || []) if (im.octets) groupes.set(im.apres, [...(groupes.get(im.apres) || []), im]);
+  for (const [apres, ims] of groupes) {
     let pos = 0;
     for (;;) {
-      const i = fin.indexOf(im.apres, pos); if (i < 0) break;
+      const i = fin.indexOf(apres, pos); if (i < 0) break;
       const j = fin.indexOf("</w:p>", i); if (j < 0) break;
-      const r = m.run(im.octets, im.largeur, im.hauteur);
+      const r = ims.map((im) => m.run(im.octets!, im.largeur, im.hauteur)).join('<w:r><w:t xml:space="preserve">   </w:t></w:r>');
       const para = `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${r}</w:p>`;
       fin = fin.slice(0, j + 6) + para + fin.slice(j + 6);
       pos = j + 6 + para.length;
     }
   }
+  for (const [de, par] of extra.remplacer || []) if (par) fin = fin.split(esc(de)).join(esc(par));
   await m.finir();
   zip.file("word/document.xml", fin);
   return { donnees: await zip.generateAsync({ type: "uint8array" }), restants: valeurs.length - n, utilises: n };
