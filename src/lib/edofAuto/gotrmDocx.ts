@@ -52,7 +52,7 @@ function tableau(t: TableauDocx) {
   return `<w:tbl><w:tblPr><w:tblW w:w="${w * t.entetes.length}" w:type="dxa"/><w:tblBorders>${bord}</w:tblBorders></w:tblPr><w:tblGrid>${t.entetes.map(() => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${ligne(t.entetes, true)}${t.lignes.map((l) => ligne(l)).join("")}</w:tbl>`;
 }
 
-export async function remplirDocx(modele: ArrayBuffer, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
+export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
   const zip = await JSZip.loadAsync(modele);
   const xml = await zip.file("word/document.xml")!.async("string");
   let n = 0;
