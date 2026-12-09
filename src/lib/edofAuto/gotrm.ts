@@ -113,6 +113,10 @@ async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: Context
     (valeurs[p] || []).forEach((v, i) => champs[p][i] && r.ecrire(champs[p][i], v, 10.5, libres[p]?.[i]));
     (cases[p] || []).forEach((i) => casesLayout[p]?.[i] && r.cocher(casesLayout[p][i]));
   }
+  // Rapport : le modèle imprime « M. Thobois, » ; remplacé par le responsable saisi
+  if (fichier === "07_Rapport_circonstancie.pdf" && ctx.gotrm?.responsable && pages[1]) {
+    new Remplisseur(pages[1], e, police).ecrire([317, 520, 622.5], `${ctx.gotrm.responsable}, responsable du centre`, 10.5, 200);
+  }
   // Signature + tampon du responsable sous chaque « Le responsable du centre » (et « M. Thobois » du rapport)
   void signer;
   const sg = ctx.signatures;
