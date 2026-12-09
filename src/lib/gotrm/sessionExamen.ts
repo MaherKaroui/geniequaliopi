@@ -71,9 +71,9 @@ export function planSessionExamen(s: GotrmSession): PlanSession {
   const t = passages.length ? passages[passages.length - 1].fin : H(9);
   const delib = { debut: t, fin: t + 30 + 10 * Math.max(0, (n - 1) % PAR_JOUR) };
   return {
-    j1, j2, j3, jFin, accueil: H(8, 30), msp: MSP,
+    j1, j2, j3, jFin, accueil: H(8), msp: MSP,
     correction: { date: j2, debut: corrDebut, fin: corrDebut + dureeCorr, duree: dureeCorr },
-    accueilJ3: { debut: H(8, 30), fin: H(9) },
+    accueilJ3: { debut: H(8), fin: H(9) },
     passages, deliberation: delib,
     convocCandidats: jourOuvre(ajoutJours(j1, -31), -1),
     convocJury: jourOuvre(ajoutJours(j1, -21), -1),
@@ -156,7 +156,7 @@ export function buildConvocationExamen(s: GotrmSession, c: GotrmCandidat): strin
   ${tbl(["Date", "Heure d'arrivée", "Épreuve"], [
     [`Jour 1 : ${d(p.j1)}`, arr, "Étude de cas, partie 1 (5 h)"],
     [`Jour 2 : ${d(p.j2)}`, arr, "Étude de cas, partie 2 (5 h)"],
-    [`Jour 3 : ${d(pass?.date || p.j3)}`, pass ? hm(pass.debut - 15) : arr, `Entretiens avec le jury (2 h 20)${pass ? ` — passage de ${hm(pass.debut)} à ${hm(pass.fin)}` : ""}`],
+    [`Jour 3 : ${d(pass?.date || p.j3)}`, arr, `Entretiens avec le jury (2 h 20)${pass ? ` — passage de ${hm(pass.debut)} à ${hm(pass.fin)}` : ""}`],
   ])}
   <p class="small">Le jour 3 comprend la reprise de vos travaux (20 min), l'entretien technique (1 h), le questionnement à partir de votre production (30 min) et l'entretien final (30 min).</p>
   <h3>À apporter</h3><ul><li>Pièce d'identité en cours de validité</li><li>Dossier Professionnel (DP) complété et signé</li><li>Livret de suivi des évaluations en cours de formation (ECF)</li><li>Production écrite réalisée en entreprise pour le questionnement, à remettre au plus tard le ${d(p.remiseProduction)}</li></ul>
@@ -203,7 +203,7 @@ export function buildPlanningExamen(s: GotrmSession): string {
     r(`<b>Jour 1</b><br>${d(p.j1)}`, `${hm(p.msp.debut)} à ${hm(p.msp.fin)}`, "Étude de cas, partie 1 (annexe 1)", "5 h"),
     r(`<b>Jour 2</b><br>${d(p.j2)}`, `${hm(p.msp.debut)} à ${hm(p.msp.fin)}`, "Étude de cas, partie 2 (annexe 2)", "5 h"),
     r(d(p.j2), `${hm(p.correction.debut)} à ${hm(p.correction.fin)}`, "Correction des travaux par le jury", hm(p.correction.duree)),
-    r(`<b>Jour 3</b><br>${d(p.j3)}`, `${hm(p.accueilJ3.debut)} à ${hm(p.accueilJ3.fin)}`, "Accueil et contrôle des identités", "30 min"),
+    r(`<b>Jour 3</b><br>${d(p.j3)}`, `${hm(p.accueilJ3.debut)} à ${hm(p.accueilJ3.fin)}`, "Accueil et contrôle des identités", "1 h"),
     ...p.passages.map((x, i) => r(x.date !== p.j3 && i % 3 === 0 ? `<b>Jour 3</b><br>${d(x.date)}` : "", `${hm(x.debut)} à ${hm(x.fin)}`, `Candidat ${i + 1} : <b>${esc(gotrmCandidatNomComplet(x.candidat))}</b><br>Reprise des travaux (20 min), entretien technique (1 h), questionnement (30 min), entretien final (30 min)`, "2 h 20")),
     r("", `${hm(p.deliberation.debut)} à ${hm(p.deliberation.fin)}`, "Délibération du jury", hm(p.deliberation.fin - p.deliberation.debut)),
   ];

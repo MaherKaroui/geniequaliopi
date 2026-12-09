@@ -5,7 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { grouperSessions, type EdofCandidat } from "@/lib/edofAuto/candidats";
 import type { ContexteRS7650 } from "@/lib/edofAuto/rs7650Pdf";
 import { definirChargeurPolices } from "@/lib/edofAuto/manuscrit";
-import { estGotrm, genererSessionGotrm, planGotrm } from "@/lib/edofAuto/gotrm";
+import { estGotrm, genererSessionGotrm, planGotrm, valeursConvocationCandidat } from "@/lib/edofAuto/gotrm";
 
 definirChargeurPolices(async (f) => new Uint8Array(readFileSync(join(__dirname, "../../public/edof-auto/polices", f))));
 const cand = (nom: string, i: number): EdofCandidat => ({
@@ -37,6 +37,13 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     expect([p.j1, p.j2, p.j3, p.jFin]).toEqual(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]);
     expect(p.passages.map((x) => x.date)).toEqual(["2026-12-15", "2026-12-15", "2026-12-15", "2026-12-16"]);
     expect(p.deliberation.fin).toBeLessThanOrEqual(11 * 60 + 50);
+  });
+  it("heure d'arrivée 8h00 sur les trois jours de la convocation", () => {
+    const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
+    const p = planGotrm(s, ctx);
+    expect(p.accueil).toBe(8 * 60);
+    const v = valeursConvocationCandidat(p, ctx, s.candidats[0])[0];
+    expect([v[7], v[9], v[11]]).toEqual(["8h00", "8h00", "8h00"]);
   });
   it("remplit les modèles en gardant leurs pages, une convocation par candidat", async () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];

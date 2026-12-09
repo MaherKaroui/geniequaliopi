@@ -120,7 +120,7 @@ export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, 
   return [
     [`${c.prenom} ${c.nom}`, c.adresse, [c.codePostal, c.ville].filter(Boolean).join(" "), c.email,
       `${ctx.epreuve?.adresse || ctx.centre.ville},`, `${ctx.epreuve?.lieu || "d'examen"},`,
-      dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(pass ? pass.debut - 15 : p.accueil),
+      dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(p.accueil),
       dmy(p.remiseProduction), ctx.gotrm?.telephone || "", ...faitA(ctx, p.convocCandidats)],
     [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), lieuCourt(ctx), dmy(p.convocCandidats)],
   ];
@@ -173,13 +173,13 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const emarg = [];
   for (let k = 0; k < Math.max(1, s.candidats.length); k += 3) {
     const grp = p.passages.slice(k, k + 3);
-    const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(grp[n].debut - 15)] : ["", ""]);
+    const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(p.accueil)] : ["", ""]);
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx),
         dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
         dmy(p.j3), hm(p.passages[0]?.debut ?? 540), hm((p.passages.at(-1)?.debut ?? 540) + 20), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
-      [...lignes, nomJure(ctx.jury[0]), hm(500), nomJure(ctx.jury[1]), hm(500), nomJure(surv), hm(480)],
+      [...lignes, nomJure(ctx.jury[0]), hm(p.accueil), nomJure(ctx.jury[1]), hm(p.accueil), nomJure(surv), hm(p.accueil)],
     ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES));
   }
   fichiers.push({ chemin: `${com}/04_Surveillants_emargement.pdf`, donnees: await fusionner(emarg) });
