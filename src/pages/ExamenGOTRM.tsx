@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { EdofCandidat } from "@/lib/edofAuto/candidats";
-import { genererSessionGotrm } from "@/lib/edofAuto/gotrm";
+import { genererSessionGotrm, planGotrm } from "@/lib/edofAuto/gotrm";
+import { mailsConvocationsGotrm } from "@/lib/edofAuto/gotrmMails";
 import type { ContexteRS7650, Jure } from "@/lib/edofAuto/rs7650Pdf";
 
 type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" | "adresse" | "codePostal" | "ville" | "email" | "telephone" | "numeroDossier">;
@@ -55,6 +56,14 @@ export default function ExamenGOTRM() {
       const fichiers = await genererSessionGotrm(dossier, { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats }, ctx);
       const zip = new JSZip();
       fichiers.forEach((x) => zip.file(x.chemin, x.donnees));
+      // Mails d'envoi des convocations, capturés dans Gmail (Ctrl+E appliqué par captureMail).
+      const session = { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats };
+      const { captureMail } = await import("@/lib/mails/captureMail");
+      const { nomFichierCapture } = await import("@/lib/mails/mailsAutomatiques");
+      for (const { dossier: d, mail } of mailsConvocationsGotrm(planGotrm(session, ctx), ctx, candidats)) {
+        try { zip.file(`${dossier}/MAILS/${d}/${nomFichierCapture(mail)}`, await captureMail(mail, "gmail")); }
+        catch (e) { console.warn("[GOTRM] capture mail échouée", mail.titre, e); }
+      }
       const blob = await zip.generateAsync({ type: "blob" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${dossier}.zip`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -69,7 +78,7 @@ export default function ExamenGOTRM() {
           <Link to="/" className="text-muted-foreground"><ArrowLeft className="w-5 h-5" /></Link>
           <h1 className="font-bold text-lg flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> Examen GOTRM</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés. Les données restent sur ce navigateur.</p>
+        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés. Les mails d'envoi des convocations (candidats, jurés, surveillant) sont ajoutés en captures Gmail dans le dossier MAILS du ZIP, pour chaque personne dont le courriel est saisi. Les données restent sur ce navigateur.</p>
 
         <section className="border rounded-lg p-4 space-y-3">
           <h2 className="font-semibold">Centre d'examen</h2>

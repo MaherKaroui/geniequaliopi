@@ -1,0 +1,54 @@
+/**
+ * Mails d'envoi des convocations GOTRM (candidats, jurés, surveillant), capturés dans la réplique Gmail.
+ * Chaque mail part à la date de convocation calculée (planGotrm) avec la pièce réellement produite en PJ ;
+ * aucune réponse ni accusé de réception n'est inventé.
+ */
+import type { MailAuto } from "@/lib/mails/mailsAutomatiques";
+import type { EdofCandidat } from "./candidats";
+import type { ContexteRS7650, Jure } from "./rs7650Pdf";
+import type { PlanSession } from "@/lib/gotrm/sessionExamen";
+
+const TITRE = "Titre Professionnel Gestionnaire des opérations de transport routier de marchandises (TP-01329)";
+const fr = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const appel = (civ: string) => (/^m\.?$/i.test(civ.trim()) ? "Monsieur" : /mme|madame/i.test(civ) ? "Madame" : "Madame, Monsieur");
+/** Heure stable dans la matinée (9h05-11h55) selon la personne. */
+function heure(iso: string, cle: string) {
+  let h = 0; for (const ch of cle) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const d = new Date(`${iso}T09:05:00`); d.setMinutes(d.getMinutes() + (h % 170)); return d;
+}
+const signature = (ctx: ContexteRS7650) =>
+  `<p>Cordialement,</p><p>Le responsable du centre<br>${esc(ctx.centre.nom)}${ctx.centre.adresse ? `<br>${esc(ctx.centre.adresse)}${ctx.centre.ville ? `, ${esc(ctx.centre.ville)}` : ""}` : ""}${ctx.gotrm?.telephone ? `<br>${esc(ctx.gotrm.telephone)}` : ""}</p>`;
+const lieu = (ctx: ContexteRS7650) => [ctx.epreuve?.adresse || ctx.centre.adresse, ctx.centre.ville].filter(Boolean).join(", ");
+const hm = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+
+export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, candidats: EdofCandidat[]): { dossier: string; mail: MailAuto }[] {
+  const de = { fromName: ctx.centre.nom, fromEmail: ctx.gotrm?.email || "" };
+  const out: { dossier: string; mail: MailAuto }[] = [];
+  for (const c of candidats) {
+    if (!c.email) continue;
+    const pa = p.passages.find((x) => x.candidat.nom === c.nom && x.candidat.prenom === c.prenom);
+    const date = heure(p.convocCandidats, c.email);
+    const subject = `Convocation à la session d'examen – TP GOTRM – ${c.prenom} ${c.nom}`;
+    out.push({ dossier: `${c.nom}_${c.prenom}`, mail: { key: "gotrm_convocation", titre: "Convocation session examen", subject, date, messages: [{
+      ...de, toName: `${c.prenom} ${c.nom}`, toEmail: c.email, date, atts: [{ name: "01_Convocation_candidat.pdf", size: "212 Ko" }],
+      body: `<p>${appel(c.civilite)} ${esc(c.nom)},</p><p>Veuillez trouver ci-joint votre convocation à la session d'examen du ${TITRE}, qui se tiendra à ${esc(lieu(ctx))}${ctx.epreuve?.lieu ? `, salle ${esc(ctx.epreuve.lieu)}` : ""} :</p><ul><li>Jour 1 – ${fr(p.j1)} : étude de cas, partie 1 (5 h)</li><li>Jour 2 – ${fr(p.j2)} : étude de cas, partie 2 (5 h)</li><li>${fr(pa?.date || p.j3)}${pa ? ` à ${hm(pa.debut)}` : ""} : entretiens avec le jury (2 h 20)</li></ul><p>Merci de nous retourner le récépissé joint à la convocation, complété et signé, et de nous transmettre votre production écrite au plus tard le ${fr(p.remiseProduction)}. Pensez à vous munir d'une pièce d'identité en cours de validité, de votre Dossier Professionnel et de votre livret ECF.</p>${signature(ctx)}`,
+    }] } });
+  }
+  const juresMail = (j: Jure | undefined, role: "jury" | "surveillant", d: string) => {
+    if (!j?.nom || !j.email) return;
+    const date = heure(d, j.email);
+    const surv = role === "surveillant";
+    out.push({ dossier: `_Jury/${j.nom}`, mail: { key: `gotrm_${role}`, titre: surv ? "Convocation surveillant" : "Convocation membre du jury", subject: surv ? "Convocation – surveillance de la session d'examen TP GOTRM" : "Convocation – jury de la session d'examen TP GOTRM", date, messages: [{
+      ...de, toName: `${j.civilite} ${j.nom}`.trim(), toEmail: j.email, date,
+      atts: surv ? [{ name: "04_Surveillants_emargement.pdf", size: "186 Ko" }] : [{ name: "02_Convocation_jury.pdf", size: "198 Ko" }],
+      body: surv
+        ? `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'assurer la surveillance des épreuves de la session d'examen du ${TITRE} à ${esc(lieu(ctx))} les ${fr(p.j1)} et ${fr(p.j2)} (étude de cas), ainsi que le ${fr(p.j3)}. Vous trouverez ci-joint votre convocation, la liste des surveillants et la feuille d'émargement.</p>${signature(ctx)}`
+        : `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'avoir accepté de siéger en qualité de membre du jury pour la session d'examen du ${TITRE}. Vous êtes attendu(e) à ${esc(lieu(ctx))} le ${fr(p.correction.date)} à ${hm(p.correction.debut)} pour la correction des études de cas, puis le ${fr(p.j3)} pour les entretiens et la délibération.</p><p>Vous trouverez ci-joint votre convocation et l'attestation d'indépendance à nous retourner signée.</p>${signature(ctx)}`,
+    }] } });
+  };
+  juresMail(ctx.jury[0], "jury", p.convocJury);
+  juresMail(ctx.jury[1], "jury", p.convocJury);
+  juresMail(ctx.jury[2], "surveillant", p.convocSurveillant);
+  return out;
+}
