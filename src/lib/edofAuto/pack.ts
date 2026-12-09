@@ -14,6 +14,7 @@ import { chargeurHttp, documentsCommunsRS7650, genererSessionRS7650, slug, type 
 import { docEmargement } from "./emargement";
 import { chargeurRS7121, genererSessionRS7121 } from "./rs7121";
 import { cleCandidat } from "./signatures";
+import { chargeurGotrm, estGotrm, genererSessionGotrm } from "./gotrm";
 
 export type ContexteEvaluation = ContexteRS7650;
 
@@ -21,6 +22,7 @@ export type ContexteEvaluation = ContexteRS7650;
 export const MODELES_OFFICIELS: Record<string, string> = {
   RS7650: "documents officiels EYES PERFECT",
   RS7121: "sujet écrit et PV officiels TOUPIE MakeUp",
+  RNCP40990: "pièces d'examen GOTRM (modèles SPACE CONSEILS)",
 };
 
 export type ReferentielOfficiel = { officiel: true; origine: string };
@@ -45,6 +47,7 @@ async function ficheParIntitule(intitule: string, type: string) {
 
 async function resoudre(c: EdofCandidat): Promise<Referentiel> {
   const code = c.codeCertif;
+  if (estGotrm(code, c.intitule)) return { officiel: true, origine: MODELES_OFFICIELS.RNCP40990 };
   if (MODELES_OFFICIELS[code]) return { officiel: true, origine: MODELES_OFFICIELS[code] };
   if (estCodeCertification(code)) {
     const fiche = await loadFicheFC(code);
@@ -91,6 +94,8 @@ export async function genererPack(
       const dossier = `${racine}/Session_${s.dateExamen}`;
       fichiers.push(...(!estOfficiel(ref)
         ? await genererSessionGenerique(dossier, s, ref, ctx, tick)
+        : estGotrm(cle, s.candidats[0]?.intitule)
+          ? await genererSessionGotrm(dossier, s, ctx, chargeurGotrm, tick)
         : cle === "RS7121"
           ? await genererSessionRS7121(dossier, s, ctx, chargerRS7121, tick)
           : await genererSessionRS7650(dossier, s, ctx, charger, tick)));

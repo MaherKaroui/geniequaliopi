@@ -18,6 +18,8 @@ export interface Jure { civilite: string; nom: string; statut: string; qualite: 
 
 export interface ContexteRS7650 {
   centre: { nom: string; adresse: string; ville: string };
+  /** SIRET du centre (pied de page des modèles GOTRM) */
+  siret?: string;
   /** 3 jurés ; le premier est le président du jury */
   jury: Jure[];
   /** signatures et tampon fournis par l'utilisateur */

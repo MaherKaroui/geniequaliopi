@@ -46,7 +46,6 @@ export const FAMILLES: Famille[] = [
       { label: "Audit EDOF (PDF)", description: "Analyse d'un export EDOF", icon: FileSearch, route: "/audit-edof" },
       { label: "Contrôle EDOF / EY", description: "Préparer un contrôle", icon: ShieldCheck, route: "/controle-ey" },
       { label: "OPCO Mobilités", description: "Dossiers OPCO Mobilités", icon: Truck, route: "/opco-mobilites" },
-      { label: "Examen GOTRM", description: "Convocations, planning, émargement et rapport calculés", icon: Truck, route: "/gotrm" },
       { label: "Analyse BPF", description: "Lecture du bilan pédagogique", icon: BarChart3, route: "/analyse-bpf" },
     ],
   },

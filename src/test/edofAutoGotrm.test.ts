@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync, mkdirSync, writeFileSync } from "fs";
+import { join } from "path";
+import { PDFDocument } from "pdf-lib";
+import { grouperSessions, type EdofCandidat } from "@/lib/edofAuto/candidats";
+import type { ContexteRS7650 } from "@/lib/edofAuto/rs7650Pdf";
+import { definirChargeurPolices } from "@/lib/edofAuto/manuscrit";
+import { estGotrm, genererSessionGotrm, planGotrm } from "@/lib/edofAuto/gotrm";
+
+definirChargeurPolices(async (f) => new Uint8Array(readFileSync(join(__dirname, "../../public/edof-auto/polices", f))));
+const cand = (nom: string, i: number): EdofCandidat => ({
+  numeroDossier: "D" + i, civilite: "M.", nom, prenom: "Test", dateNaissance: "1990-01-01", adresse: "1 rue de l'Essai",
+  codePostal: "69003", ville: "Lyon", email: `t${i}@exemple.fr`, telephone: "", codeCertif: "RNCP40990",
+  intitule: "Gestionnaire des opérations de transport routier de marchandises", numeroSession: "",
+  dateDebut: "2026-09-01", dateFin: "2026-12-16", lieuVille: "Lyon", statut: "Terminé", dateInscription: "",
+});
+const ctx: ContexteRS7650 = {
+  centre: { nom: "SPACE CONSEILS", adresse: "12 rue de Lyon 69003 Lyon", ville: "Lyon" }, siret: "12345678900011",
+  jury: [{ civilite: "M.", nom: "Paul Essai", statut: "Jury", qualite: "Président du jury" }, { civilite: "Mme", nom: "Lina Fictive", statut: "Jury", qualite: "Membre du jury" }, { civilite: "Mme", nom: "Sarah Exemple", statut: "Surveillant", qualite: "Surveillante" }],
+};
+const charger = async (f: string) => new Uint8Array(readFileSync(join(__dirname, "../../public/edof-auto/gotrm", f)));
+
+describe("GOTRM modèles SPACE CONSEILS", () => {
+  it("reconnaît le titre par code ou intitulé", () => {
+    expect(estGotrm("RNCP40990")).toBe(true);
+    expect(estGotrm("CPF200", "TP Gestionnaire des opérations de transport routier de marchandises")).toBe(true);
+    expect(estGotrm("RS7121", "Barbe")).toBe(false);
+  });
+  it("examen sur les 3 derniers jours ouvrés de la formation", () => {
+    const s = grouperSessions([cand("A", 1)])[0];
+    const p = planGotrm(s, ctx);
+    expect([p.j1, p.j2, p.j3]).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
+  });
+  it("remplit les modèles en gardant leurs pages, une convocation par candidat", async () => {
+    const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
+    const f = await genererSessionGotrm("X", s, ctx, charger);
+    expect(f.filter((x) => x.chemin.endsWith("01_Convocation_candidat.pdf"))).toHaveLength(4);
+    const pages = async (n: string) => (await PDFDocument.load(f.find((x) => x.chemin.endsWith(n))!.donnees)).getPageCount();
+    expect(await pages("02_Convocation_jury.pdf")).toBe(4); // 2 jurés × 2 pages
+    expect(await pages("03_Planning_session.pdf")).toBe(2); // 4 candidats → 2 pages
+    expect(await pages("07_Rapport_circonstancie.pdf")).toBe(2);
+    if (process.env.GOTRM_OUT) { mkdirSync(process.env.GOTRM_OUT, { recursive: true }); for (const x of f) writeFileSync(join(process.env.GOTRM_OUT, x.chemin.replace(/\//g, "_")), x.donnees); }
+  });
+});

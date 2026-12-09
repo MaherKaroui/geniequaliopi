@@ -228,6 +228,7 @@ export default function AutomatisationEDOF() {
       for (const [k, v] of Object.entries(sigCandidats)) if (v) candidatsSig[k] = dataUrlEnOctets(v);
       const contextes = Object.fromEntries(codesGenerables.map((code) => [code, {
         centre,
+        siret: exportEdof?.siret || "",
         jury: jurys[code],
         formateur,
         epreuve: epreuves[code],

@@ -1,0 +1,1 @@
+- GOTRM (RNCP40990/TP-01329 or its title) in EDOF automation fills the supplied SPACE CONSEILS PDFs (public/edof-auto/gotrm) in place via gotrm.ts/gotrmLayout.ts; dates reuse planSessionExamen with day 3 = last training day; jurors 1-2 = jury, juror 3 = surveillant; habilitation n° never invented.
