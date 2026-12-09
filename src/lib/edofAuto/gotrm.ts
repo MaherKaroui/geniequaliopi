@@ -15,6 +15,7 @@ import * as L from "./gotrmLayout";
 import { listeCases, remplirDocx, tableauLibelles, type BlocDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
 import type { Champ } from "./gotrmLayout";
 import { FICHIER_GRILLE_GOTRM, remplirGrilleGotrm } from "./gotrmGrille";
+import { FICHIER_GRILLE1_GOTRM, remplirGrille1Gotrm } from "./gotrmGrille1";
 import { ajoutOuvres, hm, jourOuvre, planSessionExamen, type PlanSession } from "@/lib/gotrm/sessionExamen";
 import type { GotrmSession } from "@/lib/gotrm/gotrmTypes";
 
@@ -207,6 +208,10 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
       // récépissé rempli par le candidat : son écriture propre, sa signature ; cachet du centre dans « Pour … »
       stagiaire: cleCandidat(c), pagesStagiaire: [1],
       images: [[1, ctx.signatures?.candidats?.[cleCandidat(c)], 57, 292, 120, 45], [1, ctx.signatures?.tamponCentre, 317, 292, 120, 55]],
+    }) });
+    // grille 1 jury (GJ1) : écrite à la main comme la GJ2, toujours en PDF
+    fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/05_Grille_1_jury.pdf`, donnees: await remplirGrille1Gotrm(await charger(FICHIER_GRILLE1_GOTRM), {
+      nom: c.nom, prenom: c.prenom, cle: cleCandidat(c), rang: i, identifiant: /^GOTRM-\d+$/.test(c.numeroDossier) ? "" : c.numeroDossier,
     }) });
     // grille d'entretien final (GJ2) : seul document écrit à la main, toujours en PDF
     fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/08_Grille_entretien_final.pdf`, donnees: await remplirGrilleGotrm(await charger(FICHIER_GRILLE_GOTRM), {

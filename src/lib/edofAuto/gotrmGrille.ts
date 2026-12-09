@@ -51,7 +51,7 @@ const FAUTES: [RegExp, string][] = [
   [/carburant/, "carburent"], [/structurée/, "structuré"], [/différencie/i, "Différentie"], [/adapté/, "adaptée"],
   [/professionnelle/, "profesionnelle"], [/coordination/, "coordinnation"], [/approfondir/, "approfondire"],
 ];
-const fauter = (s: string) => { for (const [re, f] of FAUTES) if (re.test(s)) return s.replace(re, f); return null; };
+export const fauter = (s: string) => { for (const [re, f] of FAUTES) if (re.test(s)) return s.replace(re, f); return null; };
 
 export interface ReponsesGrille {
   /** true = oui, false = non, par critère (10) ; absent = oui */

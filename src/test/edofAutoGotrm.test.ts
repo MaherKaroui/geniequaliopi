@@ -65,7 +65,7 @@ describe("GOTRM modèles Word", () => {
     const ctxS = process.env.GOTRM_SIG ? { ...ctx, signatures: { signatureCentre: sig, tamponCentre: sig, jurys: [sig, sig, sig], candidats: Object.fromEntries(s.candidats.map((c) => [c.numeroDossier, sig])) } } : ctx;
     const f = await genererSessionGotrm("X", s, ctxS, charger, undefined, "docx");
     if (process.env.GOTRM_SIG) { const g = await genererSessionGotrm("X", s, ctxS, charger); mkdirSync("/tmp/gw", { recursive: true }); for (const x of g) writeFileSync(join("/tmp/gw", "P_" + x.chemin.replace(/\//g, "_")), x.donnees); }
-    expect(f.every((x) => x.chemin.endsWith(".docx") || x.chemin.endsWith("08_Grille_entretien_final.pdf"))).toBe(true);
+    expect(f.every((x) => x.chemin.endsWith(".docx") || /(05_Grille_1_jury|08_Grille_entretien_final)\.pdf$/.test(x.chemin))).toBe(true);
     expect(f.filter((x) => x.chemin.includes("02_Convocation_jury"))).toHaveLength(2);
     const txt = async (n: string) => (await (await JSZip.loadAsync(f.find((x) => x.chemin.includes(n))!.donnees)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
     const c = await txt("01_Convocation_candidat");
@@ -105,4 +105,13 @@ it("GOTRM grille : observations rédigées différentes pour chaque candidat", a
     const parCritere = new Set(Array.from({ length: 12 }, (_, rang) => contenuGrille("x", {}, rang).obs[i].replace(/[^a-z]/gi, "")));
     expect(parCritere.size).toBeGreaterThan(6);
   }
+});
+
+it("GOTRM grille 1 jury : manuscrite, différente par candidat, une seule faute", async () => {
+  const { contenuGrille1, remplirGrille1Gotrm, FICHIER_GRILLE1_GOTRM } = await import("@/lib/edofAuto/gotrmGrille1");
+  const a = contenuGrille1("a", 0), b = contenuGrille1("b", 1);
+  for (let i = 0; i < 10; i++) expect(a.dossiers[i].obs).not.toBe(b.dossiers[i].obs);
+  const pdf = await remplirGrille1Gotrm(await charger(FICHIER_GRILLE1_GOTRM), { nom: "Vernier", prenom: "Charlotte", cle: "a", rang: 0, identifiant: "2402223" });
+  expect((await PDFDocument.load(pdf)).getPageCount()).toBe(16);
+  if (process.env.GOTRM_GJ1) writeFileSync("/tmp/gj1_out.pdf", pdf);
 });
