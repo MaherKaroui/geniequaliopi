@@ -56,3 +56,19 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     if (process.env.GOTRM_OUT) { mkdirSync(process.env.GOTRM_OUT, { recursive: true }); for (const x of f) writeFileSync(join(process.env.GOTRM_OUT, x.chemin.replace(/\//g, "_")), x.donnees); }
   });
 });
+
+describe("GOTRM modèles Word", () => {
+  it("remplit les .docx : une valeur par pointillé, texte simple", async () => {
+    const JSZip = (await import("jszip")).default;
+    const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
+    const f = await genererSessionGotrm("X", s, ctx, charger, undefined, "docx");
+    expect(f.every((x) => x.chemin.endsWith(".docx"))).toBe(true);
+    expect(f.filter((x) => x.chemin.includes("02_Convocation_jury"))).toHaveLength(2);
+    const txt = async (n: string) => (await (await JSZip.loadAsync(f.find((x) => x.chemin.includes(n))!.donnees)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
+    const c = await txt("01_Convocation_candidat");
+    expect(c).toContain("Test A");
+    expect(c).toContain("8h00");
+    expect(c).toContain("84691234569");
+    if (process.env.GOTRM_OUT) { mkdirSync(process.env.GOTRM_OUT, { recursive: true }); for (const x of f) writeFileSync(join(process.env.GOTRM_OUT, x.chemin.replace(/\//g, "_")), x.donnees); }
+  });
+});
