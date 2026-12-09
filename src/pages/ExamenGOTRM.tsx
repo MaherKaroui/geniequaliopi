@@ -79,10 +79,12 @@ export default function ExamenGOTRM() {
       const session = { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats };
       const { captureMail } = await import("@/lib/mails/captureMail");
       const { nomFichierCapture } = await import("@/lib/mails/mailsAutomatiques");
+      const echecs: string[] = [];
       for (const { dossier: d, mail } of mailsConvocationsGotrm(planGotrm(session, ctx), ctx, candidats)) {
         try { zip.file(`${dossier}/MAILS/${d}/${nomFichierCapture(mail)}`, await captureMail(mail, "gmail")); }
-        catch (e) { console.warn("[GOTRM] capture mail échouée", mail.titre, e); }
+        catch (e) { console.warn("[GOTRM] capture mail échouée", mail.titre, e); echecs.push(mail.titre); }
       }
+      if (echecs.length) setErreur(`Captures de mails non réalisées : ${echecs.join(", ")}.`);
       const blob = await zip.generateAsync({ type: "blob" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${dossier}.zip`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -97,7 +99,7 @@ export default function ExamenGOTRM() {
           <Link to="/" className="text-muted-foreground"><ArrowLeft className="w-5 h-5" /></Link>
           <h1 className="font-bold text-lg flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> Examen GOTRM</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés. Les mails d'envoi des convocations (candidats, jurés, surveillant) sont ajoutés en captures Gmail dans le dossier MAILS du ZIP, pour chaque personne dont le courriel est saisi. Les données restent sur ce navigateur.</p>
+        <p className="text-sm text-muted-foreground">Remplissez ce formulaire : les 6 modèles SPACE CONSEILS (convocations, planning, surveillants et émargement, sujets, rapport) sont remplis automatiquement, dates et horaires calculés. Les mails d'envoi des convocations (candidats, jurés, surveillant) sont ajoutés en captures Gmail dans le dossier MAILS du ZIP, pour chaque candidat, juré et surveillant saisi.</p>
 
         <section className="border rounded-lg p-4 space-y-3">
           <h2 className="font-semibold">Centre d'examen</h2>

@@ -26,9 +26,9 @@ export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, cand
   const de = { fromName: ctx.centre.nom, fromEmail: ctx.gotrm?.email || "" };
   const out: { dossier: string; mail: MailAuto }[] = [];
   for (const c of candidats) {
-    if (!c.email) continue;
+    if (!c.nom) continue;
     const pa = p.passages.find((x) => x.candidat.nom === c.nom && x.candidat.prenom === c.prenom);
-    const date = heure(p.convocCandidats, c.email);
+    const date = heure(p.convocCandidats, c.email || c.nom);
     const subject = `Convocation à la session d'examen – TP GOTRM – ${c.prenom} ${c.nom}`;
     out.push({ dossier: `${c.nom}_${c.prenom}`, mail: { key: "gotrm_convocation", titre: "Convocation session examen", subject, date, messages: [{
       ...de, toName: `${c.prenom} ${c.nom}`, toEmail: c.email, date, atts: [{ name: "01_Convocation_candidat.pdf", size: "212 Ko" }],
@@ -36,8 +36,8 @@ export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, cand
     }] } });
   }
   const juresMail = (j: Jure | undefined, role: "jury" | "surveillant", d: string) => {
-    if (!j?.nom || !j.email) return;
-    const date = heure(d, j.email);
+    if (!j?.nom) return;
+    const date = heure(d, j.email || j.nom);
     const surv = role === "surveillant";
     out.push({ dossier: `_Jury/${j.nom}`, mail: { key: `gotrm_${role}`, titre: surv ? "Convocation surveillant" : "Convocation membre du jury", subject: surv ? "Convocation – surveillance de la session d'examen TP GOTRM" : "Convocation – jury de la session d'examen TP GOTRM", date, messages: [{
       ...de, toName: `${j.civilite} ${j.nom}`.trim(), toEmail: j.email, date,
