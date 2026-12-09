@@ -8,7 +8,7 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { EdofCandidat, SessionExamen } from "./candidats";
-import { ECRITURE_PV, ecriture, Plume, type Ecriture } from "./manuscrit";
+import { ECRITURE_PV, ecriture, type Ecriture } from "./manuscrit";
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack, type Jure } from "./rs7650Pdf";
 import { cleCandidat, marqueCentre, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
@@ -53,23 +53,28 @@ class Remplisseur {
   ecrire([x0, x1, b]: Champ, v: string, size = 12.5, place?: number) {
     if (!v) return;
     this.page.drawRectangle({ x: x0 - 0.5, y: this.page.getHeight() - b - 2, width: x1 - x0 + 1, height: 13.5, color: rgb(1, 1, 1) });
-    new Plume(this.page, this.e).texte(v, x0, b - 0.5, size, place ?? x1 - x0 + 2);
+    this.droit(v, x0, b, size, place ?? x1 - x0 + 2);
+  }
+  /** Texte imprimé simple (Helvetica), réduit pour tenir dans la place disponible. */
+  private droit(v: string, x: number, b: number, size: number, place: number) {
+    if (!this.f) return;
+    const t = Math.max(6, Math.min(size - 2, size * place / Math.max(1, this.f.widthOfTextAtSize(v, size))));
+    this.page.drawText(v, { x, y: this.page.getHeight() - b, size: t, font: this.f, color: rgb(0, 0, 0) });
   }
   /** Réécrit une ligne imprimée trop serrée (libellés + valeurs manuscrites), à partir de x, sur la ligne de base b. */
   ligne(x: number, xFin: number, b: number, morceaux: [string, string][], taille: number) {
     if (!this.f || !morceaux.some(([, v]) => v)) return;
     const H = this.page.getHeight();
     this.page.drawRectangle({ x: x - 1, y: H - b - 3, width: xFin - x + 2, height: taille + 6, color: rgb(1, 1, 1) });
-    const pl = new Plume(this.page, this.e);
     let cx = x;
     for (const [lib, v] of morceaux) {
       if (lib) { this.page.drawText(lib, { x: cx, y: H - b, size: taille, font: this.f, color: rgb(0, 0, 0) }); cx += this.f.widthOfTextAtSize(lib, taille) + 2; }
       const val = v || "..........";
-      if (v) { pl.texte(v, cx, b - 0.5, taille + 2.5); cx += pl.largeur(v, taille + 2.5) + 4; }
+      if (v) { this.page.drawText(v, { x: cx, y: H - b, size: taille, font: this.f, color: rgb(0, 0, 0) }); cx += this.f.widthOfTextAtSize(v, taille) + 4; }
       else { this.page.drawText(val, { x: cx, y: H - b, size: taille, font: this.f }); cx += this.f.widthOfTextAtSize(val, taille) + 3; }
     }
   }
-  cocher([x, y, w]: [number, number, number]) { new Plume(this.page, this.e).croix(x + w / 2, y + w / 2); }
+  cocher([x, y, w]: [number, number, number]) { if (this.f) this.page.drawText("X", { x: x + w / 2 - 3.3, y: this.page.getHeight() - y - w / 2 - 3.5, size: 10, font: this.f, color: rgb(0, 0, 0) }); }
 }
 
 const LIBRES = new Map<Champ[][], number[][]>([
