@@ -83,6 +83,7 @@ const ApplicationContent = () => {
           <Route path="/rapide" element={<GenerationRapide />} />
           <Route path="/analyse-bpf" element={<AnalyseBPF />} />
           <Route path="/automatisation-edof" element={<AutomatisationEDOF />} />
+          <Route path="/examen-gotrm" element={<AutomatisationEDOF espaceGotrm />} />
           <Route path="/audit-edof" element={<AuditEDOF />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

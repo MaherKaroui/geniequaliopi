@@ -43,6 +43,7 @@ export const FAMILLES: Famille[] = [
     couleur: "from-amber-400 to-orange-700",
     outils: [
       { label: "Automatisation EDOF", description: "Pièces depuis l'export EDOF", icon: Workflow, route: "/automatisation-edof" },
+      { label: "Examen GOTRM", description: "Modèles SPACE CONSEILS remplis depuis l'export EDOF", icon: Truck, route: "/examen-gotrm" },
       { label: "Audit EDOF (PDF)", description: "Analyse d'un export EDOF", icon: FileSearch, route: "/audit-edof" },
       { label: "Contrôle EDOF / EY", description: "Préparer un contrôle", icon: ShieldCheck, route: "/controle-ey" },
       { label: "OPCO Mobilités", description: "Dossiers OPCO Mobilités", icon: Truck, route: "/opco-mobilites" },

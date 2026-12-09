@@ -30,7 +30,7 @@ const sansAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toL
 
 const villeDepuisAdresse = (adresse: string) => adresse.match(/\d{5}\s+(.+)$/)?.[1]?.trim() || "";
 
-export default function AutomatisationEDOF() {
+export default function AutomatisationEDOF({ espaceGotrm = false }: { espaceGotrm?: boolean } = {}) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [exportEdof, setExportEdof] = useState<EdofExport | null>(null);
@@ -76,7 +76,7 @@ export default function AutomatisationEDOF() {
     }
     return [...m.values()].sort((a, b) => b.nb - a.nb);
   }, [candidats]);
-  const codesGenerables = certifs.map((c) => c.code).filter((code) => !!referentiels[code]);
+  const codesGenerables = certifs.map((c) => c.code).filter((code) => !!referentiels[code] && estGotrm(code, certifs.find((x) => x.code === code)?.intitule || "") === espaceGotrm);
   const sessions = useMemo(() => grouperSessions(candidats.filter((c) => codesGenerables.includes(cleFormation(c)))), [candidats, codesGenerables.join("|")]);
   const nbRetenus = sessions.reduce((n, s) => n + s.candidats.length, 0);
   const sujets = useMemo(() => {
@@ -378,7 +378,7 @@ export default function AutomatisationEDOF() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" onClick={() => navigate("/")} className="gap-1"><ArrowLeft className="w-4 h-4" /> Accueil</Button>
-            <h1 className="font-bold text-lg flex items-center gap-2"><Workflow className="w-5 h-5 text-primary" /> Automatisation EDOF</h1>
+            <h1 className="font-bold text-lg flex items-center gap-2"><Workflow className="w-5 h-5 text-primary" /> {espaceGotrm ? "Examen GOTRM" : "Automatisation EDOF"}</h1>
           </div>
           {user && candidats.length > 0 && (
             <Button size="sm" variant="outline" onClick={enregistrerBrouillon} className="gap-1 ml-auto mr-2">
