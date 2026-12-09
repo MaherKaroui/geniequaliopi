@@ -29,7 +29,7 @@ export const ECRITURE_PV = "__PV__";
 /** Encres des stagiaires : toujours un stylo bille bleu, en nuances proches d'un stylo à l'autre. */
 const ENCRES_STAGIAIRES: RGB[] = [rgb(0.08, 0.2, 0.62), rgb(0.1, 0.24, 0.72), rgb(0.06, 0.17, 0.56), rgb(0.12, 0.2, 0.66)];
 /** Encre du jury et des PV : bleu nuit. */
-const ENCRE_JURY = rgb(0.05, 0.1, 0.35);
+const ENCRE_JURY = rgb(0.07, 0.2, 0.68);
 
 export type ChargeurPolice = (fichier: string) => Promise<ArrayBuffer | Uint8Array>;
 let chargeur: ChargeurPolice = async (f) => {
@@ -220,8 +220,21 @@ export class Plume {
   }
   lignes(s: string, largeur: number, size: number) { return lignesManuscrit(this.e, s, largeur, size); }
   cercle(cx: number, cyTop: number, rx = 7, ry = 6.5) {
+    // Cercle tracé à la main : ellipse un peu penchée, qui ne se referme pas sur elle-même
+    // et déborde en fin de trait (comme un stylo qui repasse), légèrement spiralée.
     const r = rng(`${this.e.graine}|o|${Math.round(cx)}|${Math.round(cyTop)}`);
-    this.page.drawEllipse({ x: cx + (r() - 0.5), y: this.H - cyTop + (r() - 0.5), xScale: rx * (0.95 + r() * 0.12), yScale: ry * (0.93 + r() * 0.12), rotate: degrees((r() - 0.5) * 14), borderColor: this.e.encre, borderWidth: 1 + r() * 0.3 });
+    const a = rx * (1.05 + r() * 0.15), b = ry * (0.95 + r() * 0.15);
+    const rot = (r() - 0.5) * 0.25, depart = Math.PI * (0.85 + r() * 0.3);
+    const tour = Math.PI * 2 * (1.08 + r() * 0.12), n = 48;
+    const pts: string[] = [];
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, th = depart - tour * t;
+      const f = 1 + (t - 0.5) * (0.14 + r() * 0.02) + (r() - 0.5) * 0.02;
+      const ex = Math.cos(th) * a * f, ey = Math.sin(th) * b * f * (1 - 0.08 * t);
+      const x = ex * Math.cos(rot) - ey * Math.sin(rot), y = ex * Math.sin(rot) + ey * Math.cos(rot);
+      pts.push(`${k ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`);
+    }
+    this.page.drawSvgPath(pts.join(" "), { x: cx + (r() - 0.5), y: this.H - cyTop + (r() - 0.5), borderColor: this.e.encre, borderWidth: 0.9 + r() * 0.3, borderLineCap: 1 as never });
   }
   croix(cx: number, cyTop: number, d = 3.2) { cocherManuscrit(this.page, this.e, cx, this.H - cyTop, d); }
   coche(cx: number, cyTop: number, d = 3.2, style: "croix" | "coche" = "croix") { cocherManuscrit(this.page, this.e, cx, this.H - cyTop, d, style); }

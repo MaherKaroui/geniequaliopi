@@ -99,6 +99,6 @@ export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: {
     bloc(n, g.dossiers[i].question, COL_Q, h, bas);
   });
   CELLULES_PROD.forEach(([n, x, h, bas], i) => bloc(n, g.production[i], [x, 458], h - 12, bas, 13));
-  for (const [n, x, top] of OUI) plume(n).cercle(x + 7, top + 4.5, 11, 7.5);
+  for (const [n, x, top] of OUI) plume(n).cercle(x + 9.5, top + 4.5, 12.5, 7.5);
   return pdf.save();
 }
