@@ -41,24 +41,88 @@ function paragraphe(p: string, valeur: () => string | undefined, entete: EnteteD
 }
 
 /** Nombre de pointillés hors en-tête/pied (pour vérifier la correspondance avec les valeurs). */
-export interface TableauDocx { apres: string; entetes: string[]; lignes: string[][] }
+export type CelluleDocx = string | { image?: Uint8Array };
+export interface TableauDocx { apres: string; entetes: string[]; lignes: CelluleDocx[][] }
+export interface ImageDocx { apres: string; octets?: Uint8Array; largeur: number; hauteur: number }
 
-const cellule = (t: string, w: number, gras = false) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:spacing w:before="60" w:after="60"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${gras ? "<w:b/>" : ""}<w:sz w:val="21"/></w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p></w:tc>`;
+/** Dimensions PNG/JPEG (px) pour garder les proportions. */
+function dims(b: Uint8Array): [number, number, "png" | "jpeg"] | null {
+  if (b[0] === 0x89 && b[1] === 0x50) return [(b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19], (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23], "png"];
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i < b.length - 9;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+      if (m >= 0xc0 && m <= 0xc3) return [(b[i + 7] << 8) | b[i + 8], (b[i + 5] << 8) | b[i + 6], "jpeg"];
+      i += 2 + len;
+    }
+  }
+  return null;
+}
 
-function tableau(t: TableauDocx) {
+class Medias {
+  n = 0; rels: string[] = [];
+  constructor(private zip: JSZip) {}
+  /** Run Word contenant l'image, dans un cadre largeur × hauteur (pt), proportions conservées. */
+  run(octets: Uint8Array | undefined, largeur: number, hauteur: number) {
+    const d = octets && dims(octets);
+    if (!octets || !d) return "";
+    const k = Math.min(largeur / d[0], hauteur / d[1]);
+    const cx = Math.round(d[0] * k * 12700), cy = Math.round(d[1] * k * 12700);
+    const id = ++this.n, rid = `rIdGotrm${id}`, nom = `gotrm${id}.${d[2] === "png" ? "png" : "jpg"}`;
+    this.zip.file(`word/media/${nom}`, octets);
+    this.rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${nom}"/>`);
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${9000 + id}" name="Signature ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${9000 + id}" name="${nom}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+  async finir() {
+    if (!this.n) return;
+    const rp = "word/_rels/document.xml.rels";
+    const rels = await this.zip.file(rp)?.async("string") || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+    this.zip.file(rp, rels.replace("</Relationships>", this.rels.join("") + "</Relationships>"));
+    let ct = await this.zip.file("[Content_Types].xml")!.async("string");
+    if (!/Extension="png"/i.test(ct)) ct = ct.replace("<Types ", '<Types ').replace(/(<Types[^>]*>)/, '$1<Default Extension="png" ContentType="image/png"/>');
+    if (!/Extension="jpg"/i.test(ct)) ct = ct.replace(/(<Types[^>]*>)/, '$1<Default Extension="jpg" ContentType="image/jpeg"/>');
+    this.zip.file("[Content_Types].xml", ct);
+  }
+}
+
+const cellule = (t: string, w: number, gras = false, img = "") => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:spacing w:before="60" w:after="60"/></w:pPr>${img || `<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${gras ? "<w:b/>" : ""}<w:sz w:val="21"/></w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`}</w:p></w:tc>`;
+
+function tableau(t: TableauDocx, m: Medias) {
   const w = Math.floor(9600 / t.entetes.length);
   const bord = ["top", "left", "bottom", "right", "insideH", "insideV"].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join("");
-  const ligne = (l: string[], g = false) => `<w:tr><w:trPr><w:trHeight w:val="560"/></w:trPr>${l.map((c) => cellule(c, w, g)).join("")}</w:tr>`;
+  const ligne = (l: CelluleDocx[], g = false) => `<w:tr><w:trPr><w:trHeight w:val="560"/></w:trPr>${l.map((c) => (typeof c === "string" ? cellule(c, w, g) : cellule("", w, false, m.run(c.image, 90, 26)))).join("")}</w:tr>`;
   return `<w:tbl><w:tblPr><w:tblW w:w="${w * t.entetes.length}" w:type="dxa"/><w:tblBorders>${bord}</w:tblBorders></w:tblPr><w:tblGrid>${t.entetes.map(() => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${ligne(t.entetes, true)}${t.lignes.map((l) => ligne(l)).join("")}</w:tbl>`;
 }
 
-export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
+export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx, extra: { cases?: number[]; images?: ImageDocx[] } = {}): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
   const zip = await JSZip.loadAsync(modele);
   const xml = await zip.file("word/document.xml")!.async("string");
   let n = 0;
   const out = xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => paragraphe(p, () => valeurs[n++], entete));
+  const m = new Medias(zip);
   let fin = out;
-  if (tab) { const i = fin.indexOf(tab.apres); const j = i < 0 ? -1 : fin.indexOf("</w:p>", i); if (j >= 0) fin = fin.slice(0, j + 6) + tableau(tab) + fin.slice(j + 6); }
+  if (tab) { const i = fin.indexOf(tab.apres); const j = i < 0 ? -1 : fin.indexOf("</w:p>", i); if (j >= 0) fin = fin.slice(0, j + 6) + tableau(tab, m) + fin.slice(j + 6); }
+  // Cases à cocher du modèle = petites cellules encadrées vides (dans l'ordre du document)
+  let k = -1;
+  fin = fin.replace(/<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="(\d+)"\/>((?:(?!<\/w:tcPr>).)*)<\/w:tcPr><w:p\/><\/w:tc>/g, (a, w: string, pr: string) => {
+    if (+w >= 300 || !pr.includes("w:tcBorders")) return a;
+    k++;
+    return extra.cases?.includes(k) ? `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/>${pr}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="150" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="16"/></w:rPr><w:t>X</w:t></w:r></w:p></w:tc>` : a;
+  });
+  // Signatures / tampon : paragraphe ajouté juste après chaque libellé
+  for (const im of extra.images || []) {
+    if (!im.octets) continue;
+    let pos = 0;
+    for (;;) {
+      const i = fin.indexOf(im.apres, pos); if (i < 0) break;
+      const j = fin.indexOf("</w:p>", i); if (j < 0) break;
+      const r = m.run(im.octets, im.largeur, im.hauteur);
+      const para = `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${r}</w:p>`;
+      fin = fin.slice(0, j + 6) + para + fin.slice(j + 6);
+      pos = j + 6 + para.length;
+    }
+  }
+  await m.finir();
   zip.file("word/document.xml", fin);
   return { donnees: await zip.generateAsync({ type: "uint8array" }), restants: valeurs.length - n, utilises: n };
 }

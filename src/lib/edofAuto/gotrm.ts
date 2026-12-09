@@ -12,7 +12,7 @@ import { ECRITURE_PV, ecriture, policeImprimee, type Ecriture } from "./manuscri
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack, type Jure } from "./rs7650Pdf";
 import { cleCandidat, marqueCentre, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
-import { remplirDocx } from "./gotrmDocx";
+import { remplirDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
 import type { Champ } from "./gotrmLayout";
 import { ajoutOuvres, hm, jourOuvre, planSessionExamen, type PlanSession } from "@/lib/gotrm/sessionExamen";
 import type { GotrmSession } from "@/lib/gotrm/gotrmTypes";
@@ -85,12 +85,18 @@ class Remplisseur {
   cocher([x, y, w]: [number, number, number]) { if (this.f) this.page.drawText("X", { x: x + w / 2 - 3.3, y: this.page.getHeight() - y - w / 2 - 3.5, size: 10, font: this.f, color: rgb(0, 0, 0) }); }
 }
 
+/** Position (page, haut du libellé) de « Le responsable du centre » dans chaque modèle PDF. */
+const RESPONSABLE: Record<string, [number, number][]> = {
+  "01_Convocation_candidat.pdf": [[0, 626]], "02_Convocation_jury.pdf": [[0, 476]], "03_Planning_session.pdf": [[0, 560]],
+  "04_Surveillants_emargement.pdf": [[0, 471], [1, 291]], "06_Sujet_epreuve.pdf": [[0, 504]], "07_Rapport_circonstancie.pdf": [[1, 613]],
+};
+
 const LIBRES = new Map<Champ[][], number[][]>([
   [L.CONVOC_CANDIDAT, L.CONVOC_CANDIDAT_LIBRE], [L.CONVOC_JURY, L.CONVOC_JURY_LIBRE], [L.PLANNING, L.PLANNING_LIBRE],
   [L.SURVEILLANCE, L.SURVEILLANCE_LIBRE], [L.SUJETS, L.SUJETS_LIBRE], [L.RAPPORT, L.RAPPORT_LIBRE],
 ]);
 
-async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true, opt: { stagiaire?: string; pagesStagiaire?: number[]; images?: [number, Uint8Array | undefined, number, number, number, number][] } = {}) {
+async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true, opt: { stagiaire?: string; pagesStagiaire?: number[]; images?: [number, Uint8Array | undefined, number, number, number, number][]; word?: { cases?: number[]; images?: ImageDocx[] } } = {}) {
   const libres = LIBRES.get(champs) || [];
   const pdf = await PDFDocument.load(await charger(fichier));
   const e = await ecriture(pdf, ECRITURE_PV);
@@ -106,10 +112,13 @@ async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: Context
     (valeurs[p] || []).forEach((v, i) => champs[p][i] && r.ecrire(champs[p][i], v, 10.5, libres[p]?.[i]));
     (cases[p] || []).forEach((i) => casesLayout[p]?.[i] && r.cocher(casesLayout[p][i]));
   }
-  if (signer) {
-    const m = marqueCentre(ctx.signatures);
-    const champ = champs[0][champs[0].length - 1];
-    if (m && champ) await poserImage(pdf, pages[0], m, champ[0], champ[2] + 2, 110, 50);
+  // Signature + tampon du responsable sous chaque « Le responsable du centre » (et « M. Thobois » du rapport)
+  void signer;
+  const sg = ctx.signatures;
+  for (const [pg, top] of RESPONSABLE[fichier] || []) {
+    if (!pages[pg]) continue;
+    if (sg?.signatureCentre) await poserImage(pdf, pages[pg], sg.signatureCentre, 312, top + 24, 95, 36);
+    if (sg?.tamponCentre) await poserImage(pdf, pages[pg], sg.tamponCentre, sg.signatureCentre ? 410 : 312, top + 14, 110, 52);
   }
   for (const [pg, img, x, y, w, h] of opt.images || []) if (img && pages[pg]) await poserImage(pdf, pages[pg], img, x, y, w, h);
   return pdf.save();
@@ -145,7 +154,16 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const word = format === "docx";
   const ext = (c: string) => (word ? c.replace(/\.pdf$/, ".docx") : c);
   const remplir: typeof remplirPdf = word
-    ? async (ch, fichier, cx, _champs, valeurs) => (await verifierDocx(fichier, await remplirDocx(await ch(ext(fichier)), (fichier.startsWith("04_") ? valeurs.slice(0, 2) : valeurs).flat(), { adresse: cx.centre.adresse, telephone: cx.gotrm?.telephone, email: cx.gotrm?.email, siret: cx.siret, nda: cx.gotrm?.nda }, fichier.startsWith("04_") ? emargementWord(valeurs[2] || []) : undefined))).donnees
+    ? async (ch, fichier, cx, _champs, valeurs, _c, _cl, _s, opt = {}) => (await verifierDocx(fichier, await remplirDocx(await ch(ext(fichier)), (fichier.startsWith("04_") ? valeurs.slice(0, 2) : valeurs).flat(), { adresse: cx.centre.adresse, telephone: cx.gotrm?.telephone, email: cx.gotrm?.email, siret: cx.siret, nda: cx.gotrm?.nda }, fichier.startsWith("04_") ? emargementWord(valeurs[2] || [], opt.word?.images?.filter((x) => !x.apres).map((x) => x.octets)) : undefined, {
+      cases: opt.word?.cases,
+      images: [
+        { apres: "Le responsable du centre", octets: cx.signatures?.signatureCentre, largeur: 110, hauteur: 40 },
+        { apres: "Le responsable du centre", octets: cx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },
+        { apres: "M. Thobois", octets: cx.signatures?.signatureCentre, largeur: 110, hauteur: 40 },
+        { apres: "M. Thobois", octets: cx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },
+        ...(opt.word?.images || []).filter((x) => x.apres),
+      ],
+    }))).donnees
     : remplirPdf;
   // Word : pas de fusion, un fichier par page/personne
   const pousser = async (chemin: string, docs: Uint8Array[], noms?: string[]) => {
@@ -158,7 +176,11 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   for (let i = 0; i < s.candidats.length; i++) {
     const c = s.candidats[i];
     const base = `${dossier}/${String(i + 1).padStart(2, "0")}_${slug(`${c.nom}_${c.prenom}`)}`;
-    fichiers.push({ candidat: cleCandidat(c), chemin: ext(`${base}/01_Convocation_candidat.pdf`), donnees: await remplir(charger, "01_Convocation_candidat.pdf", ctx, L.CONVOC_CANDIDAT, valeursConvocationCandidat(p, ctx, c), [[], [2]], L.CONVOC_CANDIDAT_CASES, true, {
+    fichiers.push({ candidat: cleCandidat(c), chemin: ext(`${base}/01_Convocation_candidat.pdf`), donnees: await remplir(charger, "01_Convocation_candidat.pdf", ctx, L.CONVOC_CANDIDAT, valeursConvocationCandidat(p, ctx, c), [[0, 1, 2, 3], [2]], L.CONVOC_CANDIDAT_CASES, true, {
+      word: { cases: [0, 1, 2, 3, 6], images: [
+        { apres: "Signature du candidat", octets: ctx.signatures?.candidats?.[cleCandidat(c)], largeur: 110, hauteur: 40 },
+        { apres: "Pour SPACE CONSEILS", octets: marqueCentre(ctx.signatures), largeur: 110, hauteur: 55 },
+      ] },
       // récépissé rempli par le candidat : son écriture propre, sa signature ; cachet du centre dans « Pour … »
       stagiaire: cleCandidat(c), pagesStagiaire: [1],
       images: [[1, ctx.signatures?.candidats?.[cleCandidat(c)], 57, 292, 120, 45], [1, marqueCentre(ctx.signatures), 317, 292, 120, 55]],
@@ -174,7 +196,10 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
         dmy(p.correction.date), hm(p.correction.debut), hm(p.correction.fin), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(p.accueilJ3.debut), hm(p.deliberation.fin),
         String(p.presents), ctx.gotrm?.habilitation || "", dmy(ctx.gotrm?.dateHabilitation || ""), ...faitA(ctx, p.convocJury)],
       [`${j.civilite} ${j.nom},`.trim(), `${j.qualite || j.statut},`, dm(p.j1), `${dmy(p.jFin)},`, `${ctx.centre.ville},`, dmy(p.convocJury)],
-    ], [[], [0, 1, 2]], L.CONVOC_JURY_CASES));
+    ], [[], [0, 1, 2]], L.CONVOC_JURY_CASES, true, {
+      images: [[1, ctx.signatures?.jurys?.[ctx.jury.indexOf(j)], 317, 340, 110, 40]],
+      word: { cases: [0, 1, 2], images: [{ apres: "Signature du juré", octets: ctx.signatures?.jurys?.[ctx.jury.indexOf(j)], largeur: 110, hauteur: 40 }] },
+    }));
   }
   if (convJury.length) await pousser(`${com}/02_Convocation_jury.pdf`, convJury, jury.map((j) => j.nom));
   // 03 — planning (3 candidats par page, page reprise au-delà)
@@ -203,7 +228,22 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
         dmy(p.j3), hm(p.passages[0]?.debut ?? 540), hm((p.passages.at(-1)?.debut ?? 540) + 20), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
       [...lignes, nomJure(ctx.jury[0]), hm(p.accueil), nomJure(ctx.jury[1]), hm(p.accueil), nomJure(surv), hm(p.accueil)],
-    ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES));
+    ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES, true, (() => {
+      const sg = ctx.signatures;
+      // lignes : 3 candidats, juré 1, juré 2, surveillant
+      const parLigne = [0, 1, 2].map((n) => (grp[n] ? sg?.candidats?.[grp[n].candidat.id] : undefined)).concat([sg?.jurys?.[0], sg?.jurys?.[1], sg?.jurys?.[2]]);
+      return {
+        images: [
+          ...parLigne.map((im, n) => [2, im, 406, 182 + 31 * n, 128, 28] as [number, Uint8Array | undefined, number, number, number, number]),
+          [2, sg?.jurys?.[2], 69, 408, 110, 40], [2, sg?.jurys?.[0], 329, 408, 110, 40],
+        ],
+        word: { images: [
+          ...parLigne.map((octets) => ({ apres: "", octets, largeur: 0, hauteur: 0 })),
+          { apres: "Le surveillant", octets: sg?.jurys?.[2], largeur: 110, hauteur: 40 },
+          { apres: "Le président du jury", octets: sg?.jurys?.[0], largeur: 110, hauteur: 40 },
+        ] },
+      };
+    })()));
   }
   await pousser(`${com}/04_Surveillants_emargement.pdf`, emarg);
   // 06 — fiche des sujets
@@ -229,9 +269,9 @@ async function verifierDocx(fichier: string, r: Promise<{ donnees: Uint8Array; r
 }
 
 /** Feuille d'émargement Word : le modèle n'a pas de tableau, il est ajouté (candidats, jurés, surveillant). */
-function emargementWord(v: string[]) {
+function emargementWord(v: string[], sig: (Uint8Array | undefined)[] = []) {
   const qual = ["Candidat", "Candidat", "Candidat", "Jury", "Jury", "Surveillant"];
-  const lignes: string[][] = [];
-  for (let i = 0; i < v.length; i += 2) if (v[i]) lignes.push([v[i], qual[i / 2] || "", v[i + 1] || "", ""]);
-  return { apres: "FEUILLE D'ÉMARGEMENT", entetes: ["Nom Prénom", "Qualité", "Arrivée", "Signature"], lignes };
+  const lignes: CelluleDocx[][] = [];
+  for (let i = 0; i < v.length; i += 2) if (v[i]) lignes.push([v[i], qual[i / 2] || "", i < 6 ? "X" : "", v[i + 1] || "", { image: sig[i / 2] }]);
+  return { apres: "FEUILLE D'ÉMARGEMENT", entetes: ["Nom Prénom", "Qualité", "Identité vérifiée", "Arrivée", "Signature"], lignes };
 }

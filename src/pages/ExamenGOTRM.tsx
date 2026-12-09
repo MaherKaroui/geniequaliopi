@@ -19,7 +19,7 @@ interface Form {
   habilitation: string; dateHabilitation: string;
   dateDebut: string; dateFin: string; lieu: string; adresseEpreuve: string; formateur: string;
   jury: Jure[]; candidats: Cand[];
-  tampon?: string; signatureResponsable?: string;
+  tampon?: string; signatureResponsable?: string; signaturesJury?: (string | undefined)[];
 }
 const candVide = (): Cand => ({ civilite: "", prenom: "", nom: "", dateNaissance: "", adresse: "", codePostal: "", ville: "", email: "", telephone: "", numeroDossier: "" });
 const vide: Form = {
@@ -67,6 +67,7 @@ export default function ExamenGOTRM() {
         signatures: {
           tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
           signatureCentre: f.signatureResponsable ? dataUrlEnOctets(f.signatureResponsable) : undefined,
+          jurys: (f.signaturesJury || []).map((x) => (x ? dataUrlEnOctets(x) : undefined)),
           candidats: Object.fromEntries(candidats.flatMap((c, k) => { const sg = f.candidats.filter((x) => x.nom)[k]?.signature; return sg ? [[cleCandidat(c), dataUrlEnOctets(sg)]] : []; })),
         },
         jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve },
@@ -144,6 +145,7 @@ export default function ExamenGOTRM() {
                 {champ("Nom", j.nom, (v) => mj({ nom: v }))}
                 {champ("Qualité", j.qualite, (v) => mj({ qualite: v }))}
                 {champ("Courriel", j.email || "", (v) => mj({ email: v }))}
+                <div className="md:col-span-4"><SignatureChamp compact libelle={i < 2 ? `Signature du juré ${i + 1}` : "Signature du surveillant"} valeur={(f.signaturesJury || [])[i]} onChange={(v) => { const t = [...(f.signaturesJury || [])]; t[i] = v; maj({ ...f, signaturesJury: t }); }} /></div>
               </div>
             );
           })}

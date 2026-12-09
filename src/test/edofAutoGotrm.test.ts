@@ -61,7 +61,10 @@ describe("GOTRM modèles Word", () => {
   it("remplit les .docx : une valeur par pointillé, texte simple", async () => {
     const JSZip = (await import("jszip")).default;
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
-    const f = await genererSessionGotrm("X", s, ctx, charger, undefined, "docx");
+    const sig = process.env.GOTRM_SIG ? new Uint8Array(readFileSync(process.env.GOTRM_SIG)) : new Uint8Array();
+    const ctxS = process.env.GOTRM_SIG ? { ...ctx, signatures: { signatureCentre: sig, tamponCentre: sig, jurys: [sig, sig, sig], candidats: Object.fromEntries(s.candidats.map((c) => [c.numeroDossier, sig])) } } : ctx;
+    const f = await genererSessionGotrm("X", s, ctxS, charger, undefined, "docx");
+    if (process.env.GOTRM_SIG) { const g = await genererSessionGotrm("X", s, ctxS, charger); mkdirSync("/tmp/gw", { recursive: true }); for (const x of g) writeFileSync(join("/tmp/gw", "P_" + x.chemin.replace(/\//g, "_")), x.donnees); }
     expect(f.every((x) => x.chemin.endsWith(".docx"))).toBe(true);
     expect(f.filter((x) => x.chemin.includes("02_Convocation_jury"))).toHaveLength(2);
     const txt = async (n: string) => (await (await JSZip.loadAsync(f.find((x) => x.chemin.includes(n))!.donnees)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
