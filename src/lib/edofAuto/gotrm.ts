@@ -10,7 +10,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { EdofCandidat, SessionExamen } from "./candidats";
 import { ECRITURE_PV, ecriture, policeImprimee, type Ecriture } from "./manuscrit";
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack, type Jure } from "./rs7650Pdf";
-import { cleCandidat, marqueCentre, poserImage } from "./signatures";
+import { cleCandidat, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
 import { listeCases, remplirDocx, tableauLibelles, type BlocDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
 import type { Champ } from "./gotrmLayout";
@@ -122,8 +122,8 @@ async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: Context
   const sg = ctx.signatures;
   for (const [pg, top] of RESPONSABLE[fichier] || []) {
     if (!pages[pg]) continue;
-    if (sg?.signatureCentre) await poserImage(pdf, pages[pg], sg.signatureCentre, 312, top + 24, 95, 36);
-    if (sg?.tamponCentre) await poserImage(pdf, pages[pg], sg.tamponCentre, sg.signatureCentre ? 410 : 312, top + 14, 110, 52);
+    // responsable du centre : tampon seul, sans signature du dirigeant (demande du 09/12/2026)
+    if (sg?.tamponCentre) await poserImage(pdf, pages[pg], sg.tamponCentre, 312, top + 14, 110, 52);
   }
   for (const [pg, img, x, y, w, h] of opt.images || []) if (img && pages[pg]) await poserImage(pdf, pages[pg], img, x, y, w, h);
   return pdf.save();
@@ -170,9 +170,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
         ...(cx.jury.slice(0, 2).filter((j) => j.nom).length === 1 ? [[", habilités pour ce titre", ", habilité(e) pour ce titre"]] as [string, string][] : []),
       ],
       images: [
-        { apres: "Le responsable du centre", octets: cx.signatures?.signatureCentre, largeur: 110, hauteur: 40 },
         { apres: "Le responsable du centre", octets: cx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },
-        { apres: "M. Thobois", octets: cx.signatures?.signatureCentre, largeur: 110, hauteur: 40 },
         { apres: "M. Thobois", octets: cx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },
         ...(opt.word?.images || []).filter((x) => x.apres),
       ],
@@ -203,11 +201,11 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
         ]) },
       ], images: [
         { apres: "Signature du candidat", octets: ctx.signatures?.candidats?.[cleCandidat(c)], largeur: 110, hauteur: 40 },
-        { apres: "Pour SPACE CONSEILS", octets: marqueCentre(ctx.signatures), largeur: 110, hauteur: 55 },
+        { apres: "Pour SPACE CONSEILS", octets: ctx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },
       ] },
       // récépissé rempli par le candidat : son écriture propre, sa signature ; cachet du centre dans « Pour … »
       stagiaire: cleCandidat(c), pagesStagiaire: [1],
-      images: [[1, ctx.signatures?.candidats?.[cleCandidat(c)], 57, 292, 120, 45], [1, marqueCentre(ctx.signatures), 317, 292, 120, 55]],
+      images: [[1, ctx.signatures?.candidats?.[cleCandidat(c)], 57, 292, 120, 45], [1, ctx.signatures?.tamponCentre, 317, 292, 120, 55]],
     }) });
     progression?.();
   }
