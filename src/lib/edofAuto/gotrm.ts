@@ -6,7 +6,7 @@
  * précédents ; passages de 2 h 20 dans l'ordre de l'export (planSessionExamen).
  * Jury = deux premiers jurés saisis, surveillant = troisième juré. Le n° d'habilitation n'est pas inventé.
  */
-import { PDFDocument, rgb, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { EdofCandidat, SessionExamen } from "./candidats";
 import { ECRITURE_PV, ecriture, Plume, type Ecriture } from "./manuscrit";
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack, type Jure } from "./rs7650Pdf";
@@ -49,28 +49,47 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
 }
 
 class Remplisseur {
-  constructor(private page: PDFPage, private e: Ecriture) {}
-  ecrire([x0, x1, b]: Champ, v: string, size = 10, place?: number) {
+  constructor(private page: PDFPage, private e: Ecriture, private f?: PDFFont) {}
+  ecrire([x0, x1, b]: Champ, v: string, size = 12.5, place?: number) {
     if (!v) return;
     this.page.drawRectangle({ x: x0 - 0.5, y: this.page.getHeight() - b - 2, width: x1 - x0 + 1, height: 13.5, color: rgb(1, 1, 1) });
-    new Plume(this.page, this.e).texte(v, x0, b - 0.5, size, place ?? Math.max(x1 - x0, 30) + 12);
+    new Plume(this.page, this.e).texte(v, x0, b - 0.5, size, place ?? x1 - x0 + 2);
+  }
+  /** Réécrit une ligne imprimée trop serrée (libellés + valeurs manuscrites), à partir de x, sur la ligne de base b. */
+  ligne(x: number, xFin: number, b: number, morceaux: [string, string][], taille: number) {
+    if (!this.f || !morceaux.some(([, v]) => v)) return;
+    const H = this.page.getHeight();
+    this.page.drawRectangle({ x: x - 1, y: H - b - 3, width: xFin - x + 2, height: taille + 6, color: rgb(1, 1, 1) });
+    const pl = new Plume(this.page, this.e);
+    let cx = x;
+    for (const [lib, v] of morceaux) {
+      if (lib) { this.page.drawText(lib, { x: cx, y: H - b, size: taille, font: this.f, color: rgb(0, 0, 0) }); cx += this.f.widthOfTextAtSize(lib, taille) + 2; }
+      const val = v || "..........";
+      if (v) { pl.texte(v, cx, b - 0.5, taille + 2.5); cx += pl.largeur(v, taille + 2.5) + 4; }
+      else { this.page.drawText(val, { x: cx, y: H - b, size: taille, font: this.f }); cx += this.f.widthOfTextAtSize(val, taille) + 3; }
+    }
   }
   cocher([x, y, w]: [number, number, number]) { new Plume(this.page, this.e).croix(x + w / 2, y + w / 2); }
 }
 
+const LIBRES = new Map<Champ[][], number[][]>([
+  [L.CONVOC_CANDIDAT, L.CONVOC_CANDIDAT_LIBRE], [L.CONVOC_JURY, L.CONVOC_JURY_LIBRE], [L.PLANNING, L.PLANNING_LIBRE],
+  [L.SURVEILLANCE, L.SURVEILLANCE_LIBRE], [L.SUJETS, L.SUJETS_LIBRE], [L.RAPPORT, L.RAPPORT_LIBRE],
+]);
+
 async function remplir(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true) {
+  const libres = LIBRES.get(champs) || [];
   const pdf = await PDFDocument.load(await charger(fichier));
   const e = await ecriture(pdf, ECRITURE_PV);
+  const police = await pdf.embedFont(StandardFonts.Helvetica);
   const pages = pdf.getPages();
   for (let p = 0; p < pages.length; p++) {
-    const r = new Remplisseur(pages[p], e);
+    const r = new Remplisseur(pages[p], e, police);
     const g = ctx.gotrm || {};
-    r.ecrire(L.ENTETE.adresse, ctx.centre.adresse, 9, 300);
-    r.ecrire(L.ENTETE.tel, g.telephone || "", 9, 30);
-    r.ecrire(L.ENTETE.courriel, g.email || "", 9, 230);
-    r.ecrire(L.ENTETE.siret, ctx.siret || "", 8, 34);
-    r.ecrire(L.ENTETE.nda, g.nda || "", 8, 110);
-    (valeurs[p] || []).forEach((v, i) => champs[p][i] && r.ecrire(champs[p][i], v, champs[p][i][1] - champs[p][i][0] < 40 ? 9 : 10));
+    r.ecrire(L.ENTETE.adresse, ctx.centre.adresse, 11.5, L.ENTETE_LIBRE.adresse);
+    r.ligne(56.7, 172, 98.2, [["Tél. :", g.telephone || ""], ["- Courriel :", g.email || ""]], 9);
+    r.ligne(234.3, 420, 812, [["- SIRET", ctx.siret || ""], ["- N° de déclaration d'activité", g.nda || ""]], 8);
+    (valeurs[p] || []).forEach((v, i) => champs[p][i] && r.ecrire(champs[p][i], v, 12.5, libres[p]?.[i]));
     (cases[p] || []).forEach((i) => casesLayout[p]?.[i] && r.cocher(casesLayout[p][i]));
   }
   if (signer) {
@@ -153,7 +172,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx),
         dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
         dmy(p.j3), hm(p.passages[0]?.debut ?? 540), hm((p.passages.at(-1)?.debut ?? 540) + 20), ...faitA(ctx, p.convocSurveillant)],
-      [surv?.nom || "", surv?.civilite || "", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
+      [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
       [...lignes, nomJure(ctx.jury[0]), hm(500), nomJure(ctx.jury[1]), hm(500), nomJure(surv), hm(480)],
     ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES));
   }

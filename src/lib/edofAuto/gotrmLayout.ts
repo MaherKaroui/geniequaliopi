@@ -14,3 +14,13 @@ export const RAPPORT: Champ[][] = [[[56.7, 131.7, 222.4], [147.4, 222.5, 222.4],
 export const RAPPORT_CASES: [number, number, number][][] = [[], []];
 /** En-tête et pied communs à toutes les pages. */
 export const ENTETE = { adresse: [92, 150, 85] as Champ, tel: [76, 102, 98] as Champ, courriel: [145, 171, 98] as Champ, siret: [258, 291, 812] as Champ, nda: [387, 415, 812] as Champ };
+
+/** Largeur réellement libre de chaque champ (jusqu'au mot imprimé ou au trait de tableau suivant) : l'écriture ne déborde jamais sur le modèle. */
+export const CONVOC_CANDIDAT_LIBRE: number[][] = [[192.8, 238.2, 238.2, 238.2, 72.6, 35.9, 72.7, 68.5, 72.7, 68.5, 72.7, 68.5, 91.2, 441.4, 35.9, 184.2, 232.5], [87.3, 62.1, 40.3, 75.0, 353.9, 318.8]];
+export const CONVOC_JURY_LIBRE: number[][] = [[192.8, 238.2, 238.2, 63.3, 97.8, 33.6, 63.2, 97.8, 33.6, 63.2, 33.8, 28.1, 232.7, 35.9, 184.2, 232.5], [51.0, 81.3, 40.4, 140.5, 35.9, 184.2]];
+export const PLANNING_LIBRE: number[][] = [[467.7, 48.0, 406.0, 439.0, 73.8, 33.6, 43.7, 73.8, 33.6, 43.7, 73.8, 33.6, 43.7, 63.8, 73.8, 33.6, 43.7, 33.6, 43.7, 173.0, 33.6, 43.7, 173.0, 33.6, 43.7, 173.0, 33.6, 43.7, 63.8, 35.9, 184.2, 232.5]];
+export const SURVEILLANCE_LIBRE: number[][] = [[192.8, 238.2, 238.2, 63.2, 88.1, 33.6, 43.6, 88.1, 33.6, 43.6, 88.1, 33.6, 43.6, 35.9, 184.2, 232.5], [97.1, 73.8, 77.5, 61.5, 130.7, 97.1, 73.8, 77.5, 61.5, 130.7, 97.1, 73.8, 77.5, 61.5, 130.7, 35.9, 184.2, 232.5], [85.8, 56.2, 85.8, 56.2, 85.8, 56.2, 85.8, 56.2, 85.8, 56.2, 85.8, 56.2]];
+export const SUJETS_LIBRE: number[][] = [[37.9, 252.8, 98.9, 73.4, 73.4, 73.4, 73.4, 35.9, 184.2, 232.5]];
+export const RAPPORT_LIBRE: number[][] = [[75.0, 75.1, 80.1, 35.9, 35.9, 78.6, 75.5, 36.1, 32.9, 444.1, 75.9, 151.4, 75.1, 78.0, 35.9, 69.2, 60.1, 31.8], [90.6, 40.3, 37.1, 39.8, 89.4, 35.8, 38.8, 75.6, 78.0, 40.4, 75.2, 36.0, 291.5, 493.3, 493.3, 35.9, 184.2, 179.8]];
+export const ENTETE_LIBRE = {"adresse": 458.0, "tel": 25.1, "courriel": 405.0, "siret": 32.5, "nda": 163.0};
+
