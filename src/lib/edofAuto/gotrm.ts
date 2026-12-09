@@ -77,14 +77,15 @@ const LIBRES = new Map<Champ[][], number[][]>([
   [L.SURVEILLANCE, L.SURVEILLANCE_LIBRE], [L.SUJETS, L.SUJETS_LIBRE], [L.RAPPORT, L.RAPPORT_LIBRE],
 ]);
 
-async function remplir(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true) {
+async function remplir(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true, opt: { stagiaire?: string; pagesStagiaire?: number[]; images?: [number, Uint8Array | undefined, number, number, number, number][] } = {}) {
   const libres = LIBRES.get(champs) || [];
   const pdf = await PDFDocument.load(await charger(fichier));
   const e = await ecriture(pdf, ECRITURE_PV);
+  const es = opt.stagiaire ? await ecriture(pdf, opt.stagiaire) : e;
   const police = await pdf.embedFont(StandardFonts.Helvetica);
   const pages = pdf.getPages();
   for (let p = 0; p < pages.length; p++) {
-    const r = new Remplisseur(pages[p], e, police);
+    const r = new Remplisseur(pages[p], opt.pagesStagiaire?.includes(p) ? es : e, police);
     const g = ctx.gotrm || {};
     r.ecrire(L.ENTETE.adresse, ctx.centre.adresse, 11.5, L.ENTETE_LIBRE.adresse);
     r.ligne(56.7, 172, 98.2, [["Tél. :", g.telephone || ""], ["- Courriel :", g.email || ""]], 9);
@@ -97,6 +98,7 @@ async function remplir(charger: ChargeurModele, fichier: string, ctx: ContexteRS
     const champ = champs[0][champs[0].length - 1];
     if (m && champ) await poserImage(pdf, pages[0], m, champ[0], champ[2] + 2, 110, 50);
   }
+  for (const [pg, img, x, y, w, h] of opt.images || []) if (img && pages[pg]) await poserImage(pdf, pages[pg], img, x, y, w, h);
   return pdf.save();
 }
 
@@ -133,7 +135,11 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   for (let i = 0; i < s.candidats.length; i++) {
     const c = s.candidats[i];
     const base = `${dossier}/${String(i + 1).padStart(2, "0")}_${slug(`${c.nom}_${c.prenom}`)}`;
-    fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/01_Convocation_candidat.pdf`, donnees: await remplir(charger, "01_Convocation_candidat.pdf", ctx, L.CONVOC_CANDIDAT, valeursConvocationCandidat(p, ctx, c), [[], [2]], L.CONVOC_CANDIDAT_CASES) });
+    fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/01_Convocation_candidat.pdf`, donnees: await remplir(charger, "01_Convocation_candidat.pdf", ctx, L.CONVOC_CANDIDAT, valeursConvocationCandidat(p, ctx, c), [[], [2]], L.CONVOC_CANDIDAT_CASES, true, {
+      // récépissé rempli par le candidat : son écriture propre, sa signature ; cachet du centre dans « Pour … »
+      stagiaire: cleCandidat(c), pagesStagiaire: [1],
+      images: [[1, ctx.signatures?.candidats?.[cleCandidat(c)], 57, 292, 120, 45], [1, marqueCentre(ctx.signatures), 317, 292, 120, 55]],
+    }) });
     progression?.();
   }
   const com = `${dossier}/_Session`;

@@ -2,7 +2,9 @@
 import { useState } from "react";
 import JSZip from "jszip";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Download, Plus, Trash2, Truck } from "lucide-react";
+import { ArrowLeft, Download, Plus, Save, Trash2, Truck } from "lucide-react";
+import SignatureChamp from "@/components/SignatureChamp";
+import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,12 +13,13 @@ import { genererSessionGotrm, planGotrm } from "@/lib/edofAuto/gotrm";
 import { mailsConvocationsGotrm } from "@/lib/edofAuto/gotrmMails";
 import type { ContexteRS7650, Jure } from "@/lib/edofAuto/rs7650Pdf";
 
-type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" | "adresse" | "codePostal" | "ville" | "email" | "telephone" | "numeroDossier">;
+type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" | "adresse" | "codePostal" | "ville" | "email" | "telephone" | "numeroDossier"> & { signature?: string };
 interface Form {
   centre: { nom: string; adresse: string; ville: string; siret: string; telephone: string; email: string; nda: string };
   habilitation: string; dateHabilitation: string;
   dateDebut: string; dateFin: string; lieu: string; adresseEpreuve: string; formateur: string;
   jury: Jure[]; candidats: Cand[];
+  tampon?: string; signatureResponsable?: string;
 }
 const candVide = (): Cand => ({ civilite: "", prenom: "", nom: "", dateNaissance: "", adresse: "", codePostal: "", ville: "", email: "", telephone: "", numeroDossier: "" });
 const vide: Form = {
@@ -26,12 +29,23 @@ const vide: Form = {
   candidats: [candVide()],
 };
 const CLE = "examen-gotrm-formulaire";
+const CLE_SESSIONS = "examen-gotrm-sessions";
+type Enreg = { nom: string; date: string; form: Form };
+const lireSessions = (): Enreg[] => { try { return JSON.parse(localStorage.getItem(CLE_SESSIONS) || "[]"); } catch { return []; } };
 
 export default function ExamenGOTRM() {
   const [f, setF] = useState<Form>(() => { try { return { ...vide, ...JSON.parse(localStorage.getItem(CLE) || "{}") }; } catch { return vide; } });
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
-  const maj = (n: Form) => { setF(n); localStorage.setItem(CLE, JSON.stringify(n)); };
+  const [sessions, setSessions] = useState<Enreg[]>(lireSessions);
+  const [info, setInfo] = useState("");
+  const enregistrer = () => {
+    const nom = `${f.centre.nom || "Session"} – ${f.dateFin || "sans date"}`;
+    const liste = [{ nom, date: new Date().toISOString(), form: f }, ...sessions.filter((x) => x.nom !== nom)];
+    try { localStorage.setItem(CLE_SESSIONS, JSON.stringify(liste)); setSessions(liste); setInfo(`Session « ${nom} » enregistrée.`); }
+    catch { setInfo("Enregistrement impossible : images trop lourdes pour ce navigateur."); }
+  };
+  const maj = (n: Form) => { setF(n); try { localStorage.setItem(CLE, JSON.stringify(n)); } catch { /* quota */ } };
   const champ = (label: string, v: string, on: (x: string) => void, type = "text") => (
     <div className="space-y-1"><Label>{label}</Label><Input type={type} value={v} onChange={(e) => on(e.target.value)} /></div>
   );
@@ -44,12 +58,17 @@ export default function ExamenGOTRM() {
     setErreur(""); setEnCours(true);
     try {
       const candidats: EdofCandidat[] = f.candidats.filter((c) => c.nom).map((c) => ({
-        ...c, codeCertif: "RNCP40990", intitule: "Gestionnaire des opérations de transport routier de marchandises",
+        ...c, signature: undefined, codeCertif: "RNCP40990", intitule: "Gestionnaire des opérations de transport routier de marchandises",
         numeroSession: "", dateDebut: f.dateDebut, dateFin: f.dateFin, lieuVille: f.centre.ville, statut: "Terminé (saisie manuelle)", dateInscription: "",
       }));
       const ctx: ContexteRS7650 = {
         centre: { nom: f.centre.nom, adresse: f.centre.adresse, ville: f.centre.ville }, siret: f.centre.siret,
         gotrm: { telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation },
+        signatures: {
+          tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
+          signatureCentre: f.signatureResponsable ? dataUrlEnOctets(f.signatureResponsable) : undefined,
+          candidats: Object.fromEntries(candidats.flatMap((c, k) => { const sg = f.candidats.filter((x) => x.nom)[k]?.signature; return sg ? [[cleCandidat(c), dataUrlEnOctets(sg)]] : []; })),
+        },
         jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve },
       };
       const dossier = `Examen_GOTRM_${f.dateFin}`;
@@ -92,6 +111,10 @@ export default function ExamenGOTRM() {
             {champ("N° de déclaration d'activité", c.nda, (v) => maj({ ...f, centre: { ...c, nda: v } }))}
             {champ("N° d'habilitation du jury", f.habilitation, (v) => maj({ ...f, habilitation: v }))}
             {champ("Habilitation délivrée le", f.dateHabilitation, (v) => maj({ ...f, dateHabilitation: v }), "date")}
+          </div>
+          <div className="grid md:grid-cols-2 gap-3">
+            <SignatureChamp libelle="Tampon du centre" valeur={f.tampon} onChange={(v) => maj({ ...f, tampon: v })} />
+            <SignatureChamp libelle="Signature du responsable du centre" valeur={f.signatureResponsable} onChange={(v) => maj({ ...f, signatureResponsable: v })} />
           </div>
         </section>
 
@@ -142,6 +165,7 @@ export default function ExamenGOTRM() {
                 {champ("Code postal", cd.codePostal, (v) => mc({ codePostal: v }))}
                 {champ("Ville", cd.ville, (v) => mc({ ville: v }))}
                 {champ("Courriel", cd.email, (v) => mc({ email: v }))}
+                <SignatureChamp compact libelle="Signature du candidat" valeur={cd.signature} onChange={(v) => mc({ signature: v })} />
                 <Button variant="ghost" className="text-destructive" onClick={() => maj({ ...f, candidats: f.candidats.filter((_, k) => k !== i) })}><Trash2 className="w-4 h-4 mr-1" /> Retirer</Button>
               </div>
             );
@@ -150,7 +174,25 @@ export default function ExamenGOTRM() {
 
         {manque.length > 0 && <p className="text-sm text-muted-foreground">À compléter : {manque.join(", ")}.</p>}
         {erreur && <p className="text-sm text-destructive">{erreur}</p>}
-        <Button disabled={manque.length > 0 || enCours} onClick={generer}><Download className="w-4 h-4 mr-2" />{enCours ? "Génération…" : "Générer les fichiers (ZIP)"}</Button>
+        {info && <p className="text-sm text-primary">{info}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" onClick={enregistrer}><Save className="w-4 h-4 mr-2" /> Enregistrer la session</Button>
+          <Button disabled={manque.length > 0 || enCours} onClick={generer}><Download className="w-4 h-4 mr-2" />{enCours ? "Génération…" : "Générer les fichiers (ZIP)"}</Button>
+        </div>
+        {sessions.length > 0 && (
+          <section className="border rounded-lg p-4 space-y-2">
+            <h2 className="font-semibold">Sessions enregistrées</h2>
+            {sessions.map((x) => (
+              <div key={x.nom} className="flex items-center justify-between gap-2 text-sm">
+                <span>{x.nom}</span>
+                <span className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => { maj({ ...vide, ...x.form }); setInfo(`Session « ${x.nom} » rouverte.`); }}>Ouvrir</Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { const l = sessions.filter((y) => y.nom !== x.nom); localStorage.setItem(CLE_SESSIONS, JSON.stringify(l)); setSessions(l); }}><Trash2 className="w-4 h-4" /></Button>
+                </span>
+              </div>
+            ))}
+          </section>
+        )}
       </div>
     </div>
   );
