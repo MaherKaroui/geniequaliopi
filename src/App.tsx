@@ -14,6 +14,7 @@ import OPCOMobilites from "./pages/OPCOMobilites";
 import GenerationRapide from "./pages/GenerationRapide";
 import AnalyseBPF from "./pages/AnalyseBPF";
 import AutomatisationEDOF from "./pages/AutomatisationEDOF";
+import ExamenGOTRM from "./pages/ExamenGOTRM";
 import AuditEDOF from "./pages/AuditEDOF";
 import GOTRMPage from "./pages/GOTRM";
 import MuseeDossier from "./pages/MuseeDossier";
@@ -83,7 +84,7 @@ const ApplicationContent = () => {
           <Route path="/rapide" element={<GenerationRapide />} />
           <Route path="/analyse-bpf" element={<AnalyseBPF />} />
           <Route path="/automatisation-edof" element={<AutomatisationEDOF />} />
-          <Route path="/examen-gotrm" element={<AutomatisationEDOF espaceGotrm />} />
+          <Route path="/examen-gotrm" element={<ExamenGOTRM />} />
           <Route path="/audit-edof" element={<AuditEDOF />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
