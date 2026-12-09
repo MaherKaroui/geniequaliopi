@@ -3,3 +3,4 @@ Licence SIL Open Font License 1.1 (OFL) ou Apache 2.0 selon la famille ; utilisa
 et redistribution autorisées. Familles : Annie Use Your Telescope, Calligraffitti, Covered By Your Grace,
 Indie Flower, Just Me Again Down Here, La Belle Aurore, Loved by the King, Nothing You Could Do,
 Over the Rainbow, Reenie Beanie, Shadows Into Light, Sue Ellen Francisco, Waiting for the Sunrise, Zeyada.
+carlito.ttf : Carlito (métriques Calibri), SIL Open Font License 1.1

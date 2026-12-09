@@ -226,3 +226,9 @@ export class Plume {
   croix(cx: number, cyTop: number, d = 3.2) { cocherManuscrit(this.page, this.e, cx, this.H - cyTop, d); }
   coche(cx: number, cyTop: number, d = 3.2, style: "croix" | "coche" = "croix") { cocherManuscrit(this.page, this.e, cx, this.H - cyTop, d, style); }
 }
+
+/** Police imprimée des modèles (Carlito, métriques identiques à Calibri), embarquée entière pour les accents. */
+export async function policeImprimee(pdf: PDFDocument) {
+  pdf.registerFontkit(fontkit);
+  return pdf.embedFont(await octetsPolice("carlito.ttf"), { subset: false });
+}

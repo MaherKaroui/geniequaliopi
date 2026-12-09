@@ -6,9 +6,9 @@
  * précédents ; passages de 2 h 20 dans l'ordre de l'export (planSessionExamen).
  * Jury = deux premiers jurés saisis, surveillant = troisième juré. Le n° d'habilitation n'est pas inventé.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { EdofCandidat, SessionExamen } from "./candidats";
-import { ECRITURE_PV, ecriture, type Ecriture } from "./manuscrit";
+import { ECRITURE_PV, ecriture, policeImprimee, type Ecriture } from "./manuscrit";
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack, type Jure } from "./rs7650Pdf";
 import { cleCandidat, marqueCentre, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
@@ -51,7 +51,14 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
 
 class Remplisseur {
   constructor(private page: PDFPage, private e: Ecriture, private f?: PDFFont) {}
-  ecrire([x0, x1, b]: Champ, v: string, size = 12.5, place?: number) {
+  /** Lettre par lettre : évite les ligatures « ti »/« fi » mal placées par pdf-lib avec Carlito. */
+  private tracer(t: string, x: number, y: number, size: number) {
+    if (!this.f) return 0;
+    let cx = x;
+    for (const ch of t) { if (ch !== " ") this.page.drawText(ch, { x: cx, y, size, font: this.f, color: rgb(0, 0, 0) }); cx += this.f.widthOfTextAtSize(ch, size); }
+    return cx - x;
+  }
+  ecrire([x0, x1, b]: Champ, v: string, size = 10.5, place?: number) {
     if (!v) return;
     this.page.drawRectangle({ x: x0 - 0.5, y: this.page.getHeight() - b - 2, width: x1 - x0 + 1, height: 13.5, color: rgb(1, 1, 1) });
     this.droit(v, x0, b, size, place ?? x1 - x0 + 2);
@@ -59,8 +66,8 @@ class Remplisseur {
   /** Texte imprimé simple (Helvetica), réduit pour tenir dans la place disponible. */
   private droit(v: string, x: number, b: number, size: number, place: number) {
     if (!this.f) return;
-    const t = Math.max(6, Math.min(size - 2, size * place / Math.max(1, this.f.widthOfTextAtSize(v, size))));
-    this.page.drawText(v, { x, y: this.page.getHeight() - b, size: t, font: this.f, color: rgb(0, 0, 0) });
+    const t = Math.max(6, Math.min(size, size * place / Math.max(1, this.f.widthOfTextAtSize(v, size))));
+    this.tracer(v, x, this.page.getHeight() - b + 1.5, t);
   }
   /** Réécrit une ligne imprimée trop serrée (libellés + valeurs manuscrites), à partir de x, sur la ligne de base b. */
   ligne(x: number, xFin: number, b: number, morceaux: [string, string][], taille: number) {
@@ -69,10 +76,10 @@ class Remplisseur {
     this.page.drawRectangle({ x: x - 1, y: H - b - 3, width: xFin - x + 2, height: taille + 6, color: rgb(1, 1, 1) });
     let cx = x;
     for (const [lib, v] of morceaux) {
-      if (lib) { this.page.drawText(lib, { x: cx, y: H - b, size: taille, font: this.f, color: rgb(0, 0, 0) }); cx += this.f.widthOfTextAtSize(lib, taille) + 2; }
+      if (lib) cx += this.tracer(lib, cx, H - b, taille) + 2;
       const val = v || "..........";
-      if (v) { this.page.drawText(v, { x: cx, y: H - b, size: taille, font: this.f, color: rgb(0, 0, 0) }); cx += this.f.widthOfTextAtSize(v, taille) + 4; }
-      else { this.page.drawText(val, { x: cx, y: H - b, size: taille, font: this.f }); cx += this.f.widthOfTextAtSize(val, taille) + 3; }
+      if (v) cx += this.tracer(v, cx, H - b, taille) + 3;
+      else cx += this.tracer(val, cx, H - b, taille) + 3;
     }
   }
   cocher([x, y, w]: [number, number, number]) { if (this.f) this.page.drawText("X", { x: x + w / 2 - 3.3, y: this.page.getHeight() - y - w / 2 - 3.5, size: 10, font: this.f, color: rgb(0, 0, 0) }); }
@@ -88,15 +95,15 @@ async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: Context
   const pdf = await PDFDocument.load(await charger(fichier));
   const e = await ecriture(pdf, ECRITURE_PV);
   const es = opt.stagiaire ? await ecriture(pdf, opt.stagiaire) : e;
-  const police = await pdf.embedFont(StandardFonts.Helvetica);
+  const police = await policeImprimee(pdf);
   const pages = pdf.getPages();
   for (let p = 0; p < pages.length; p++) {
     const r = new Remplisseur(pages[p], opt.pagesStagiaire?.includes(p) ? es : e, police);
     const g = ctx.gotrm || {};
-    r.ecrire(L.ENTETE.adresse, ctx.centre.adresse, 11.5, L.ENTETE_LIBRE.adresse);
+    r.ecrire(L.ENTETE.adresse, ctx.centre.adresse, 9, L.ENTETE_LIBRE.adresse);
     r.ligne(56.7, 172, 98.2, [["Tél. :", g.telephone || ""], ["- Courriel :", g.email || ""]], 9);
     r.ligne(234.3, 420, 812, [["- SIRET", ctx.siret || ""], ["- N° de déclaration d'activité", g.nda || ""]], 8);
-    (valeurs[p] || []).forEach((v, i) => champs[p][i] && r.ecrire(champs[p][i], v, 12.5, libres[p]?.[i]));
+    (valeurs[p] || []).forEach((v, i) => champs[p][i] && r.ecrire(champs[p][i], v, 10.5, libres[p]?.[i]));
     (cases[p] || []).forEach((i) => casesLayout[p]?.[i] && r.cocher(casesLayout[p][i]));
   }
   if (signer) {
