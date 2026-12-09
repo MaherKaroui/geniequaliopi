@@ -24,6 +24,7 @@ function paragraphe(p: string, valeur: () => string | undefined, entete: EnteteD
   let txt = plein.split("");
   const owner = morceaux.flatMap((x, i) => x.texte.split("").map(() => i));
   const rep: { d: number; f: number; v: string }[] = [];
+  const civs: { pos: number; civ: string }[] = [];
   jetons.forEach((j, k) => { const v0 = fixes ? fixes[k] ?? "" : valeur(); if (v0 !== undefined) { let v = v0; // valeur vide : pointillés effacés, comme dans les PDF
       // parenthèses déjà imprimées autour des pointillés dans le modèle Word : ne pas les doubler
       if (v.startsWith("(") && plein[j.index! - 1] === "(") v = v.slice(1);
@@ -34,13 +35,23 @@ function paragraphe(p: string, valeur: () => string | undefined, entete: EnteteD
       if (v && !/[.!?]$/.test(v) && (/^\s+[A-ZÀ-Ý]/.test(suite) || /^\s+\.{4,}/.test(suite) || (!suite.trim() && /(\/\.{11,}|h\.{6,})$/.test(j[0])))) v = `${v.replace(/,$/, "")}.`;
       if (v && plein[j.index! - 1] === ":") v = ` ${v}`;
       // « M. / Mme » déjà imprimé : pas de deuxième civilité
-      if (/M\. \/ Mme\s*$/.test(plein.slice(0, j.index!))) v = v.replace(/^(M\.|Mme|Mlle|Monsieur|Madame)\s+/, ""); // « Lieu :valeur » → « Lieu : valeur »
+      // « M. / Mme » imprimé : la civilité saisie remplace le choix (comme un formulaire rempli), sans doublon
+      if (/M\. \/ Mme\s*$/.test(plein.slice(0, j.index!))) {
+        const mc = /^\s*(M\.|Mme|Mlle|Monsieur|Madame|Mademoiselle)\s+/.exec(v);
+        if (mc) { civs.push({ pos: plein.lastIndexOf("M. / Mme", j.index!), civ: /^(M\.|Monsieur)$/.test(mc[1]) ? "M." : /^(Mlle|Mademoiselle)$/.test(mc[1]) ? "Mlle" : "Mme" }); v = v.slice(mc[0].length); }
+      }
       const f = j.index! + j[0].length; rep.push({ d: j.index!, f, v: v && /[,.]$/.test(v) && /^\s*[,.:;]/.test(plein.slice(f)) ? v.slice(0, -1) : v }); } });
   const nouv = morceaux.map((x) => x.texte.split(""));
   // « .....h..... à .....h..... » sans horaire : le « à » isolé est effacé aussi
   for (let q = 0; q + 1 < rep.length; q++) {
     const [r1, r2] = [rep[q], rep[q + 1]];
     if (!r1.v && !r2.v && plein.slice(r1.f, r2.d) === " à ") for (let c = r1.f; c < r2.d; c++) nouv[owner[c]][c - morceaux[owner[c]].debut] = "";
+    // « X et ........ » avec une seule valeur : le « et » orphelin est effacé
+    else if (!r1.v !== !r2.v && plein.slice(r1.f, r2.d) === " et ") for (let c = r1.f; c < r2.d; c++) nouv[owner[c]][c - morceaux[owner[c]].debut] = "";
+  }
+  for (const { pos, civ } of civs) {
+    for (let c = pos; c < pos + 8; c++) nouv[owner[c]][c - morceaux[owner[c]].debut] = "";
+    nouv[owner[pos]][pos - morceaux[owner[pos]].debut] = civ;
   }
   // Espaces perdus dans le texte du modèle (« a étéouvert », « aété », « chaqueétape »)
   let espaces = 0;
@@ -48,7 +59,7 @@ function paragraphe(p: string, valeur: () => string | undefined, entete: EnteteD
     const pos = t.index! + (t[0] === "aété" ? 1 : t[0] === "chaqueétape" ? 6 : 3);
     const o = owner[pos]; nouv[o][pos - morceaux[o].debut] = ` ${nouv[o][pos - morceaux[o].debut]}`; espaces++;
   }
-  if (!rep.length && !espaces) return p;
+  if (!rep.length && !espaces && !civs.length) return p;
   for (const r of rep.reverse()) {
     const i0 = owner[r.d];
     for (let c = r.d; c < r.f; c++) nouv[owner[c]][c - morceaux[owner[c]].debut] = "";
@@ -170,7 +181,7 @@ export function aplatirSections(xml: string): string {
     .replace(/<w:trHeight w:hRule="exact" w:val="(\d+)"\/>/g, (_t, v: string) => `<w:trHeight w:hRule="atLeast" w:val="${Math.min(+v, 1400)}"/>`); // hauteur minimale : le texte des cellules n'est plus coupé
 }
 
-export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx, extra: { cases?: number[]; images?: ImageDocx[]; remplacer?: [string, string][] } = {}): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
+export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: string[], entete: EnteteDocx, tab?: TableauDocx, extra: { cases?: number[]; images?: ImageDocx[]; remplacer?: [string, string][]; blocs?: BlocDocx[]; supprimerLignes?: RegExp } = {}): Promise<{ donnees: Uint8Array; restants: number; utilises: number }> {
   const zip = await JSZip.loadAsync(modele);
   const xml = aplatirSections(await zip.file("word/document.xml")!.async("string"));
   let n = 0;
@@ -200,8 +211,102 @@ export async function remplirDocx(modele: ArrayBuffer | Uint8Array, valeurs: str
       pos = j + 6 + para.length;
     }
   }
-  for (const [de, par] of extra.remplacer || []) if (par) fin = fin.split(esc(de)).join(esc(par));
+  for (const [de, par] of extra.remplacer || []) if (par) fin = remplacerTexte(fin, de, par);
+  if (extra.supprimerLignes) fin = fin.replace(/<w:tr[ >](?:(?!<w:tr[ >])[\s\S])*?<\/w:tr>/g, (tr) => (!tr.includes("<w:tbl>") && extra.supprimerLignes!.test(texteDe(tr)) ? "" : tr));
+  for (const b of extra.blocs || []) fin = remplacerBlocs(fin, b);
+  fin = await enteteEtPied(fin, zip);
   await m.finir();
   zip.file("word/document.xml", fin);
   return { donnees: await zip.generateAsync({ type: "uint8array" }), restants: valeurs.length - n, utilises: n };
+}
+
+/** Remplace un texte même réparti sur plusieurs runs Word (balises entre les lettres). */
+export function remplacerTexte(xml: string, de: string, par: string): string {
+  const src = (/^\d/.test(de) ? "(?<![0-9])" : "") + [...de].map((c) => esc(c).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(?:<[^>]+>)*");
+  return xml.replace(new RegExp(src, "g"), (m) => { let fait = false; return m.replace(/(<[^>]+>)|([^<]+)/g, (_x, tag: string) => (tag ? tag : fait ? "" : ((fait = true), esc(par)))); });
+}
+
+const texteDe = (x: string) => unesc(x.replace(/<w:br[^>]*\/>/g, " ").replace(/<[^>]+>/g, ""));
+const vide = (x: string) => x.startsWith("<w:p") && !/<w:t[ >]|<w:drawing|<w:br/.test(x);
+
+/** Enfants directs de <w:body> (paragraphes et tableaux, tableaux imbriqués compris). */
+function enfantsCorps(xml: string): { d: number; f: number; x: string }[] {
+  const re = /<w:tbl>|<\/w:tbl>|<w:p\/>|<w:p(?=[ >])[^>]*>|<\/w:p>|<w:sectPr\b/g;
+  re.lastIndex = xml.indexOf("<w:body>") + 8;
+  const out: { d: number; f: number; x: string }[] = [];
+  let prof = 0, d = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(xml))) {
+    const t = m[0];
+    if (t.startsWith("<w:sectPr")) { if (prof === 0) break; continue; }
+    if (t === "<w:p/>") { if (prof === 0) out.push({ d: m.index, f: m.index + 6, x: t }); continue; }
+    if (t.startsWith("</")) { if (--prof === 0) out.push({ d, f: m.index + t.length, x: xml.slice(d, m.index + t.length) }); }
+    else { if (prof === 0) d = m.index; prof++; }
+  }
+  return out;
+}
+
+/** Bloc du modèle (mise en page de conversion PDF) remplacé par une version Word propre. */
+export interface BlocDocx { de: string; a: string; xml: string; inclus?: boolean }
+function remplacerBlocs(xml: string, b: BlocDocx): string {
+  const e = enfantsCorps(xml);
+  const i = e.findIndex((x) => texteDe(x.x).includes(b.de));
+  const j = e.findIndex((x, k) => k > i && texteDe(x.x).includes(b.a));
+  if (i < 0 || j < 0 || (!b.inclus && j <= i + 1)) return xml;
+  return xml.slice(0, b.inclus ? e[i].d : e[i].f) + b.xml + xml.slice(e[j].d);
+}
+
+const runTexte = (t: string, o: { gras?: boolean; taille?: number; police?: string } = {}) =>
+  `<w:r><w:rPr><w:rFonts w:ascii="${o.police || "Calibri"}" w:hAnsi="${o.police || "Calibri"}" w:eastAsia="${o.police || "Calibri"}"/>${o.gras ? "<w:b/>" : ""}<w:color w:val="000000"/><w:sz w:val="${o.taille || 21}"/></w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+const caseRun = (coche: boolean) => runTexte(coche ? "☒" : "☐", { police: "Segoe UI Symbol" });
+
+/** Liste de cases (une par ligne), comme dans un formulaire Word saisi à la main. */
+export function listeCases(items: { texte: string; coche: boolean }[]): string {
+  return items.map((it) => `<w:p><w:pPr><w:spacing w:before="20" w:after="20"/><w:ind w:left="284"/></w:pPr>${caseRun(it.coche)}${runTexte(`  ${it.texte}`)}</w:p>`).join("");
+}
+
+/** Tableau 2 colonnes encadré : libellé en gras | contenu (texte ou cases sur une ligne). */
+export function tableauLibelles(lignes: [string, string | { texte: string; coche: boolean }[]][]): string {
+  const bord = ["top", "left", "bottom", "right", "insideH", "insideV"].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join("");
+  const tc = (w: number, contenu: string) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="60" w:after="60"/></w:pPr>${contenu}</w:p></w:tc>`;
+  const rows = lignes.map(([lib, c]) => `<w:tr><w:trPr><w:trHeight w:val="400"/></w:trPr>${tc(3000, runTexte(lib, { gras: true, taille: 20 }))}${tc(6600, typeof c === "string" ? runTexte(c) : c.map((x, k) => `${k ? runTexte("      ") : ""}${caseRun(x.coche)}${runTexte(` ${x.texte}`)}`).join(""))}</w:tr>`).join("");
+  return `<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>${bord}</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="6600"/></w:tblGrid>${rows}</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="120"/></w:pPr></w:p>`;
+}
+
+const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+/**
+ * Les modèles convertis depuis le PDF répètent l'en-tête (centre, adresse, tél.) et le pied (SIRET, NDA)
+ * dans le corps de chaque page : ils sont déplacés dans le vrai en-tête et le vrai pied de page Word,
+ * comme dans un document tapé à la main.
+ */
+async function enteteEtPied(xml: string, zip: JSZip): Promise<string> {
+  const e = enfantsCorps(xml);
+  const estEntete = (t: string) => (/Organisme de formation/.test(t) && /Adresse\s*:/.test(t)) || /^\s*Titre professionnel GOTRM \(TP-01329\)\s*$/.test(t) || /^\s*Tél\. :.*Courriel/.test(t);
+  const estPied = (t: string) => /SIRET/.test(t) && /déclaration d'activité/.test(t);
+  const ent: string[] = [], pied: string[] = [], retirer = new Set<number>();
+  let entFini = false;
+  e.forEach((b, k) => {
+    if (!b.x.startsWith("<w:p")) return;
+    const t = texteDe(b.x);
+    if (estEntete(t)) { if (!entFini) ent.push(b.x); if (/^\s*Tél\./.test(t)) entFini = true; retirer.add(k); }
+    else if (estPied(t)) { if (!pied.length) pied.push(b.x.replace(/w:before="\d+"/, 'w:before="0"')); retirer.add(k); }
+  });
+  if (!ent.length && !pied.length) return xml;
+  // paragraphes vides de calage collés à un en-tête/pied retiré
+  for (const k of [...retirer]) for (const n of [k - 1, k + 1]) if (e[n] && !retirer.has(n) && vide(e[n].x) && !e[n].x.includes('w:type="page"')) retirer.add(n);
+  let out = xml;
+  for (const k of [...retirer].sort((a, b) => b - a)) out = out.slice(0, e[k].d) + out.slice(e[k].f);
+  // dernier paragraphe de l'en-tête : petit espace sous le bloc
+  if (ent.length) ent[ent.length - 1] = ent[ent.length - 1].replace(/w:after="\d+"/, 'w:after="160"');
+  zip.file("word/header1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${ent.join("") || "<w:p/>"}</w:hdr>`);
+  zip.file("word/footer1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}>${pied.join("") || "<w:p/>"}</w:ftr>`);
+  const rp = "word/_rels/document.xml.rels";
+  const rels = (await zip.file(rp)?.async("string")) || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  zip.file(rp, rels.replace("</Relationships>", '<Relationship Id="rIdGotrmHdr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdGotrmFtr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'));
+  const ct = await zip.file("[Content_Types].xml")!.async("string");
+  zip.file("[Content_Types].xml", ct.replace("</Types>", '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'));
+  // section finale : références + marges laissant la place à l'en-tête et au pied
+  const s = out.lastIndexOf("<w:sectPr");
+  const fin = out.slice(s).replace(/^<w:sectPr[^>]*>/, (o) => `${o}<w:headerReference w:type="default" r:id="rIdGotrmHdr"/><w:footerReference w:type="default" r:id="rIdGotrmFtr"/>`)
+    .replace(/<w:pgMar [^>]*\/>/, (pm) => pm.replace(/w:top="\d+"/, 'w:top="1900"').replace(/w:bottom="\d+"/, 'w:bottom="1000"').replace(/w:header="\d+"/, 'w:header="420"').replace(/w:footer="\d+"/, 'w:footer="400"'));
+  return out.slice(0, s) + fin;
 }

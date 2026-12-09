@@ -71,7 +71,12 @@ describe("GOTRM modèles Word", () => {
     const c = await txt("01_Convocation_candidat");
     expect(c).toContain("Test A");
     expect(c).toContain("8h00");
-    expect(c).toContain("84691234569");
+    // SIRET / NDA dans le vrai pied de page Word, plus dans le corps
+    const z = await JSZip.loadAsync(f.find((x) => x.chemin.includes("01_Convocation_candidat"))!.donnees);
+    const pied = (await z.file("word/footer1.xml")!.async("string")).replace(/<[^>]+>/g, "");
+    expect(pied).toContain("84691234569");
+    expect(c).not.toContain("84691234569");
+    expect((await z.file("word/header1.xml")!.async("string")).replace(/<[^>]+>/g, "")).toContain("contact@space.fr");
     if (process.env.GOTRM_OUT) { mkdirSync(process.env.GOTRM_OUT, { recursive: true }); for (const x of f) writeFileSync(join(process.env.GOTRM_OUT, x.chemin.replace(/\//g, "_")), x.donnees); }
   });
 });

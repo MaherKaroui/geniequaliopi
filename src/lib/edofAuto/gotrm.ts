@@ -12,7 +12,7 @@ import { ECRITURE_PV, ecriture, policeImprimee, type Ecriture } from "./manuscri
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack, type Jure } from "./rs7650Pdf";
 import { cleCandidat, marqueCentre, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
-import { remplirDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
+import { listeCases, remplirDocx, tableauLibelles, type BlocDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
 import type { Champ } from "./gotrmLayout";
 import { ajoutOuvres, hm, jourOuvre, planSessionExamen, type PlanSession } from "@/lib/gotrm/sessionExamen";
 import type { GotrmSession } from "@/lib/gotrm/gotrmTypes";
@@ -97,7 +97,7 @@ const LIBRES = new Map<Champ[][], number[][]>([
   [L.SURVEILLANCE, L.SURVEILLANCE_LIBRE], [L.SUJETS, L.SUJETS_LIBRE], [L.RAPPORT, L.RAPPORT_LIBRE],
 ]);
 
-async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true, opt: { stagiaire?: string; pagesStagiaire?: number[]; images?: [number, Uint8Array | undefined, number, number, number, number][]; word?: { cases?: number[]; images?: ImageDocx[] } } = {}) {
+async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true, opt: { stagiaire?: string; pagesStagiaire?: number[]; images?: [number, Uint8Array | undefined, number, number, number, number][]; word?: { cases?: number[]; images?: ImageDocx[]; blocs?: BlocDocx[]; supprimerLignes?: RegExp } } = {}) {
   const libres = LIBRES.get(champs) || [];
   const pdf = await PDFDocument.load(await charger(fichier));
   const e = await ecriture(pdf, ECRITURE_PV);
@@ -139,17 +139,16 @@ async function fusionner(docs: Uint8Array[]) {
 }
 
 const faitA = (ctx: ContexteRS7650, date: string, resp = ctx.gotrm?.responsable || "") => [`${ctx.centre.ville},`, dmy(date), resp];
-const lieuCourt = (ctx: ContexteRS7650) => ctx.epreuve?.lieu || ctx.centre.ville;
 const lieuComplet = (ctx: ContexteRS7650) => { const a = ctx.epreuve?.adresse || ctx.centre.adresse; return a && ctx.centre.ville && a.toLowerCase().includes(ctx.centre.ville.toLowerCase()) ? a : [a, ctx.centre.ville].filter(Boolean).join(", "); };
 
 export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, c: EdofCandidat): string[][] {
   const pass = p.passages.find((x) => x.candidat.id === cleCandidat(c));
   return [
-    [`${c.prenom} ${c.nom}`, c.adresse, [c.codePostal, c.ville].filter(Boolean).join(" "), c.email,
+    [nomCand(c), c.adresse, [c.codePostal, c.ville].filter(Boolean).join(" "), c.email,
       `${ctx.epreuve?.adresse || ctx.centre.ville},`, `${ctx.epreuve?.lieu || "d'examen"},`,
       dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(p.accueil),
       dmy(p.remiseProduction), ctx.gotrm?.telephone || "", ...faitA(ctx, p.convocCandidats)],
-    [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), lieuCourt(ctx), dmy(p.convocCandidats)],
+    [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), ctx.centre.ville, dmy(p.convocCandidats)],
   ];
 }
 
@@ -161,8 +160,15 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const remplir: typeof remplirPdf = word
     ? async (ch, fichier, cx, _champs, valeurs, _c, _cl, _s, opt = {}) => (await verifierDocx(fichier, await remplirDocx(await ch(ext(fichier)), (fichier.startsWith("04_") ? valeurs.slice(0, 2) : valeurs).flat(), { adresse: cx.centre.adresse, telephone: cx.gotrm?.telephone, email: cx.gotrm?.email, siret: cx.siret, nda: cx.gotrm?.nda }, fichier.startsWith("04_") ? emargementWord(valeurs[2] || [], opt.word?.images?.filter((x) => !x.apres).map((x) => x.octets)) : undefined, {
       cases: opt.word?.cases,
-      // nom du responsable imprimé dans le modèle du rapport remplacé par celui saisi
-      remplacer: [["M. Thobois", cx.gotrm?.responsable || ""]],
+      blocs: opt.word?.blocs, supprimerLignes: opt.word?.supprimerLignes,
+      // nom du responsable imprimé dans le modèle du rapport remplacé par celui saisi (sinon sa fonction seule),
+      // accords au singulier quand un seul candidat / un seul juré
+      remplacer: [
+        cx.gotrm?.responsable ? ["M. Thobois", cx.gotrm.responsable] : ["M. Thobois, responsable du centre", "Le responsable du centre"],
+        ...(s.candidats.length === 1 ? [["1 candidats étaient inscrits", "1 candidat était inscrit"], ["1 étaient présents", "1 était présent"], ["1 candidats, liste jointe", "1 candidat, liste jointe"]] as [string, string][] : []),
+        ...(!cx.gotrm?.habilitation ? [["N°  délivrée le", "Habilitation délivrée le"]] as [string, string][] : []),
+        ...(cx.jury.slice(0, 2).filter((j) => j.nom).length === 1 ? [[", habilités pour ce titre", ", habilité(e) pour ce titre"]] as [string, string][] : []),
+      ],
       images: [
         { apres: "Le responsable du centre", octets: cx.signatures?.signatureCentre, largeur: 110, hauteur: 40 },
         { apres: "Le responsable du centre", octets: cx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },
@@ -184,7 +190,18 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     const c = s.candidats[i];
     const base = `${dossier}/${String(i + 1).padStart(2, "0")}_${slug(`${c.nom}_${c.prenom}`)}`;
     fichiers.push({ candidat: cleCandidat(c), chemin: ext(`${base}/01_Convocation_candidat.pdf`), donnees: await remplir(charger, "01_Convocation_candidat.pdf", ctx, L.CONVOC_CANDIDAT, valeursConvocationCandidat(p, ctx, c), [[0, 1, 2, 3], [2]], L.CONVOC_CANDIDAT_CASES, true, {
-      word: { cases: [0, 1, 2, 3, 6], images: [
+      word: { cases: [0, 1, 2, 3, 6], blocs: [
+        // cases « À apporter » et « Mode de remise » : la grille issue de la conversion PDF est remplacée par une liste lisible
+        { de: "À apporter", a: "Règles de l'épreuve", xml: listeCases([
+          "Pièce d'identité en cours de validité", "Dossier Professionnel (DP) complété et signé",
+          "Livret de suivi des évaluations en cours de formation (ECF)",
+          `Production écrite réalisée en entreprise pour le questionnement, à remettre au plus tard le ${dmy(p.remiseProduction)}`,
+        ].map((texte) => ({ texte, coche: true }))) },
+        { de: "Mode de remise", inclus: true, a: "Signature du candidat", xml: tableauLibelles([
+          ["Mode de remise", [{ texte: "En main propre", coche: false }, { texte: "Courrier recommandé", coche: false }, { texte: "Courriel", coche: true }]],
+          ["Date de remise", dmy(p.convocCandidats)],
+        ]) },
+      ], images: [
         { apres: "Signature du candidat", octets: ctx.signatures?.candidats?.[cleCandidat(c)], largeur: 110, hauteur: 40 },
         { apres: "Pour SPACE CONSEILS", octets: marqueCentre(ctx.signatures), largeur: 110, hauteur: 55 },
       ] },
@@ -221,7 +238,10 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
       dmy(p.correction.date), hm(p.correction.debut), hm(p.correction.fin), hm(p.correction.duree),
       dmy(grp[0]?.date || p.j3), hm(p.accueilJ3.debut), hm(p.accueilJ3.fin), ...cand,
       dernier ? hm(p.deliberation.debut) : "", dernier ? hm(p.deliberation.fin) : "", dernier ? hm(p.deliberation.fin - p.deliberation.debut) : "",
-      ...faitA(ctx, p.convocCandidats)]]));
+      ...faitA(ctx, p.convocCandidats)]], [], [], true, {
+      // lignes de passage sans candidat (et délibération hors dernière page) retirées du tableau Word
+      word: { supprimerLignes: /Candidat \d+ :\s*Reprise|^\s*(?:à)?\s*Délibération du jury\s*$/ },
+    }));
   }
   await pousser(`${com}/03_Planning_session.pdf`, plannings);
   // 04 — surveillant, liste, émargement (3 candidats par feuille)

@@ -21,6 +21,8 @@ interface Form {
   jury: Jure[]; candidats: Cand[];
   tampon?: string; signatureResponsable?: string; signaturesJury?: (string | undefined)[];
 }
+/** Un candidat compte dès qu'un nom ou un prénom est saisi (sinon une ligne ajoutée disparaissait du ZIP). */
+const aNom = (c: Cand) => !!(c.nom.trim() || c.prenom.trim());
 const candVide = (): Cand => ({ civilite: "", prenom: "", nom: "", dateNaissance: "", adresse: "", codePostal: "", ville: "", email: "", telephone: "", numeroDossier: "" });
 const vide: Form = {
   centre: { nom: "", adresse: "", ville: "", siret: "", telephone: "", email: "", nda: "" }, habilitation: "", dateHabilitation: "",
@@ -51,14 +53,17 @@ export default function ExamenGOTRM() {
   );
   const manque = [
     !f.centre.nom && "le nom du centre", !f.dateFin && "le dernier jour de formation",
-    !f.jury[0]?.nom && "le 1er juré", !f.candidats.some((c) => c.nom) && "au moins un candidat",
+    !f.jury[0]?.nom && "le 1er juré", !f.candidats.some(aNom) && "au moins un candidat",
   ].filter(Boolean) as string[];
 
   async function generer() {
     setErreur(""); setEnCours(true);
     try {
-      const candidats: EdofCandidat[] = f.candidats.filter((c) => c.nom).map((c) => ({
-        ...c, signature: undefined, codeCertif: "RNCP40990", intitule: "Gestionnaire des opérations de transport routier de marchandises",
+      const saisis = f.candidats.filter(aNom);
+      const candidats: EdofCandidat[] = saisis.map((c, k) => ({
+        ...c, nom: c.nom.trim() || c.prenom.trim(), prenom: c.nom.trim() ? c.prenom.trim() : "", signature: undefined,
+        // n° de dossier vide : identifiant propre au rang pour ne jamais confondre deux candidats
+        numeroDossier: c.numeroDossier && saisis.filter((x) => x.numeroDossier === c.numeroDossier).length === 1 ? c.numeroDossier : `${c.numeroDossier || "GOTRM"}-${k + 1}`, codeCertif: "RNCP40990", intitule: "Gestionnaire des opérations de transport routier de marchandises",
         numeroSession: "", dateDebut: f.dateDebut, dateFin: f.dateFin, lieuVille: f.centre.ville, statut: "Terminé (saisie manuelle)", dateInscription: "",
       }));
       const ctx: ContexteRS7650 = {
@@ -68,7 +73,7 @@ export default function ExamenGOTRM() {
           tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
           signatureCentre: f.signatureResponsable ? dataUrlEnOctets(f.signatureResponsable) : undefined,
           jurys: (f.signaturesJury || []).map((x) => (x ? dataUrlEnOctets(x) : undefined)),
-          candidats: Object.fromEntries(candidats.flatMap((c, k) => { const sg = f.candidats.filter((x) => x.nom)[k]?.signature; return sg ? [[cleCandidat(c), dataUrlEnOctets(sg)]] : []; })),
+          candidats: Object.fromEntries(candidats.flatMap((c, k) => { const sg = saisis[k]?.signature; return sg ? [[cleCandidat(c), dataUrlEnOctets(sg)]] : []; })),
         },
         jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve },
       };
@@ -178,11 +183,12 @@ export default function ExamenGOTRM() {
         </section>
 
         {manque.length > 0 && <p className="text-sm text-muted-foreground">À compléter : {manque.join(", ")}.</p>}
+        {!f.jury[2]?.nom && <p className="text-sm text-muted-foreground">Surveillant non saisi : la liste des surveillants et le rapport resteront sans nom de surveillant.</p>}
         {erreur && <p className="text-sm text-destructive">{erreur}</p>}
         {info && <p className="text-sm text-primary">{info}</p>}
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" onClick={enregistrer}><Save className="w-4 h-4 mr-2" /> Enregistrer la session</Button>
-          <Button disabled={manque.length > 0 || enCours} onClick={generer}><Download className="w-4 h-4 mr-2" />{enCours ? "Génération…" : "Générer les fichiers (ZIP)"}</Button>
+          <Button disabled={manque.length > 0 || enCours} onClick={generer}><Download className="w-4 h-4 mr-2" />{enCours ? "Génération…" : `Générer les fichiers (ZIP) — ${f.candidats.filter(aNom).length} candidat${f.candidats.filter(aNom).length > 1 ? "s" : ""}`}</Button>
         </div>
         {sessions.length > 0 && (
           <section className="border rounded-lg p-4 space-y-2">
