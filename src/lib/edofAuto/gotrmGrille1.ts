@@ -56,17 +56,26 @@ const CELLULES_PROD: [number, number, number, number][] = [
   [7, 188, 262, 320], [7, 188, 412, 482], [8, 266, 195, 303], [8, 266, 434, 512], [9, 266, 234, 366],
 ];
 /** « oui » à entourer : page, x du mot, haut du mot. */
-const OUI: [number, number, number][] = [
-  [11, 722, 277], [11, 722, 419], [12, 722, 197], [12, 721, 347], [12, 721, 457],
-  [13, 719, 196], [13, 719, 325], [13, 719, 414], [13, 716, 492], [14, 719, 208], [14, 719, 359], [14, 716, 423],
+const OUI: [number, number, number, number][] = [
+  [11, 722, 277, 768], [11, 722, 419, 768], [12, 722, 197, 768], [12, 721, 347, 767], [12, 721, 457, 766],
+  [13, 719, 196, 754], [13, 719, 325, 754], [13, 719, 414, 754], [13, 716, 492, 751], [14, 719, 208, 754], [14, 719, 359, 754], [14, 716, 423, 751],
 ];
 
-export function contenuGrille1(cle: string, rang = 0) {
+/** Observations d'un candidat non reçu : préfixes négatifs combinés au thème de chaque dossier. */
+const DOSSIERS_NON = ["Analyse insuffisante", "Traitement incomplet", "Maîtrise insuffisante", "Réponse peu justifiée", "Erreurs dans le raisonnement", "Notions confuses"];
+const THEMES = ["des commandes", "des moyens affectés", "du planning", "des temps de service", "de la sous-traitance", "des tournées", "des coûts", "des indicateurs", "des litiges", "des besoins en personnel"];
+const PRODUCTION_NON = ["Document peu structuré, manque de rigueur", "Présentation de l'entreprise trop succincte", "Rechargement peu analysé, choix non justifiés", "Analyse des impacts insuffisante", "Litige mal identifié, solutions peu pertinentes"];
+
+export function contenuGrille1(cle: string, rang = 0, reussi = true) {
   const r = rng(`gj1|${cle}`);
   const pick = (b: string[], i: number, k: number) => b[(rang + i * k) % b.length];
   const comp = (i: number) => COMPLEMENTS[(Math.floor(rang / 4) + i * 2) % COMPLEMENTS.length];
   const dossiers = DOSSIERS.map(([o, q], i) => ({ obs: pick(o, i, 1) + comp(i), question: pick(q, i, 3) }));
   const production = PRODUCTION.map((b, i) => pick(b, i, 1));
+  if (!reussi) {
+    dossiers.forEach((d, i) => { d.obs = `${DOSSIERS_NON[(rang + i) % DOSSIERS_NON.length]} ${THEMES[i]}`; });
+    PRODUCTION_NON.forEach((t, i) => { production[i] = t; });
+  }
   // exactement une faute, dans une observation (jamais dans une question)
   const cibles: (() => boolean)[] = [
     ...dossiers.map((d) => () => { const f = fauter(d.obs); if (f) d.obs = f; return !!f; }),
@@ -77,7 +86,7 @@ export function contenuGrille1(cle: string, rang = 0) {
   return { dossiers, production };
 }
 
-export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: { nom: string; prenom: string; identifiant?: string; cle: string; rang?: number }): Promise<Uint8Array> {
+export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: { nom: string; prenom: string; identifiant?: string; cle: string; rang?: number; reussi?: boolean }): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(modele);
   const e = await ecriture(pdf, ECRITURE_PV);
   const pages = pdf.getPages();
@@ -85,7 +94,7 @@ export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: {
   a.texte(c.nom.toUpperCase(), 100, 617, 16, 220);
   a.texte(c.prenom.toUpperCase(), 115, 629, 16, 210);
   if (c.identifiant) a.texte(c.identifiant, 210, 652, 13, 130);
-  const g = contenuGrille1(c.cle, c.rang ?? 0);
+  const g = contenuGrille1(c.cle, c.rang ?? 0, c.reussi !== false);
   const plumes = new Map<number, Plume>();
   const plume = (n: number) => { if (!plumes.has(n)) plumes.set(n, new Plume(pages[n], e)); return plumes.get(n)!; };
   const bloc = (n: number, s: string, [x0, x1]: [number, number], haut: number, bas: number, size = 15) => {
@@ -99,6 +108,6 @@ export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: {
     bloc(n, g.dossiers[i].question, COL_Q, h, bas);
   });
   CELLULES_PROD.forEach(([n, x, h, bas], i) => bloc(n, g.production[i], [x, 458], h - 12, bas, 13));
-  for (const [n, x, top] of OUI) plume(n).cercle(x + 9.5, top + 4.5, 12.5, 7.5);
+  for (const [n, x, top, xNon] of OUI) plume(n).cercle((c.reussi === false ? xNon + 2 : x) + 9.5, top + 4.5, 12.5, 7.5);
   return pdf.save();
 }

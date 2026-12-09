@@ -40,16 +40,18 @@ const BANQUE: string[][] = [
 ];
 /** Compléments courts : combinés aux formulations, ils rendent chaque grille différente d'un candidat à l'autre. */
 const COMPLEMENTS = ["", ", exemples concrets", ", réponse spontanée", ", bien argumenté", ", avec son vécu en stage", ", sans hésitation", ", de façon claire", ", exemple vécu cité"];
-const BANQUE_NON = ["Réponses encore imprécises", "À approfondir", "Peu développé lors de l'échange"];
+const BANQUE_NON = ["Réponses encore imprécises", "À approfondir", "Peu développé lors de l'échange", "Connaissances insuffisantes",
+  "Réponse incomplète, manque d'exemples", "Hésitant, peu argumenté", "Notions confuses", "Maîtrise insuffisante sur ce point",
+  "N'a pas su répondre précisément", "Vision partielle, à retravailler", "Réponse vague", "Manque de recul"];
 const CONCLUSION_OUI = ["Maîtrise globale suffisante", "Candidat prêt pour l'emploi", "Bon entretien dans l'ensemble"];
-const CONCLUSION_NON = ["Maîtrise insuffisante à ce jour"];
+const CONCLUSION_NON = ["Maîtrise insuffisante à ce jour", "Niveau insuffisant pour l'emploi visé", "Compétences encore à consolider"];
 
 /** Fautes « humaines » : accent oublié, consonne simple/doublée, accord. */
 const FAUTES: [RegExp, string][] = [
   [/environnementales/, "environementales"], [/interlocuteurs/, "interlocuteur"], [/pertinent/, "pertinant"],
   [/réglementaires/, "règlementaires"], [/précise/, "precise"], [/kilomètres/, "kilometres"], [/délais/, "délai"],
   [/carburant/, "carburent"], [/structurée/, "structuré"], [/différencie/i, "Différentie"], [/adapté/, "adaptée"],
-  [/professionnelle/, "profesionnelle"], [/coordination/, "coordinnation"], [/approfondir/, "approfondire"],
+  [/professionnelle/, "profesionnelle"], [/coordination/, "coordinnation"], [/approfondir/, "approfondire"], [/insuffisante/, "insufisante"], [/imprécises/, "imprecises"], [/argumenté/, "argumanté"],
 ];
 export const fauter = (s: string) => { for (const [re, f] of FAUTES) if (re.test(s)) return s.replace(re, f); return null; };
 
@@ -59,13 +61,15 @@ export interface ReponsesGrille {
   /** observations saisies par critère ; vide = rédigée automatiquement */
   observations?: (string | undefined)[];
   conclusion?: boolean;
+  /** false = candidat non reçu : « non » par défaut et observations négatives */
+  reussi?: boolean;
   observationConclusion?: string;
 }
 
 /** Observations et réponses finales d'un candidat (déterministes par clé), une faute exactement si possible. */
 export function contenuGrille(cle: string, rep: ReponsesGrille = {}, rang?: number) {
   const r = rng(`gj2|${cle}`);
-  const criteres = CRITERES_GRILLE_GOTRM.map((_, i) => rep.criteres?.[i] ?? true);
+  const criteres = CRITERES_GRILLE_GOTRM.map((_, i) => rep.criteres?.[i] ?? rep.reussi !== false);
   const auto: boolean[] = [];
   const obs = criteres.map((ok, i) => {
     const saisi = rep.observations?.[i]?.trim();
@@ -75,14 +79,14 @@ export function contenuGrille(cle: string, rep: ReponsesGrille = {}, rang?: numb
     // rang connu : formulation + complément décalés par candidat → jamais deux fois la même observation dans la session
     if (rang !== undefined) {
       const n = rang + i;
-      const base = b[n % b.length];
+      const base = ok ? b[n % b.length] : b[(rang * 5 + i) % b.length];
       const comp = ok ? COMPLEMENTS[(Math.floor(rang / b.length) + i * 3) % COMPLEMENTS.length] : "";
       return base + comp;
     }
     return b[Math.floor(r() * b.length)];
   });
-  const conclusion = rep.conclusion ?? criteres.filter(Boolean).length >= 7;
-  const obsConc = rep.observationConclusion?.trim() || (conclusion ? CONCLUSION_OUI : CONCLUSION_NON)[Math.floor(r() * (conclusion ? 3 : 1))];
+  const conclusion = rep.conclusion ?? (rep.reussi === false ? false : undefined) ?? criteres.filter(Boolean).length >= 7;
+  const obsConc = rep.observationConclusion?.trim() || (conclusion ? CONCLUSION_OUI : CONCLUSION_NON)[Math.floor(r() * 3)];
   // une faute dans une observation rédigée automatiquement (jamais dans un texte saisi)
   const candidats = obs.map((o, i) => (auto[i] && fauter(o) ? i : -1)).filter((i) => i >= 0);
   let faute = -1;

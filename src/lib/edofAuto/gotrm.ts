@@ -212,6 +212,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     // grille 1 jury (GJ1) : écrite à la main comme la GJ2, toujours en PDF
     fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/05_Grille_1_jury.pdf`, donnees: await remplirGrille1Gotrm(await charger(FICHIER_GRILLE1_GOTRM), {
       nom: c.nom, prenom: c.prenom, cle: cleCandidat(c), rang: i, identifiant: /^GOTRM-\d+$/.test(c.numeroDossier) ? "" : c.numeroDossier,
+      reussi: ctx.gotrm?.grilles?.[cleCandidat(c)]?.reussi,
     }) });
     // grille d'entretien final (GJ2) : seul document écrit à la main, toujours en PDF
     fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/08_Grille_entretien_final.pdf`, donnees: await remplirGrilleGotrm(await charger(FICHIER_GRILLE_GOTRM), {

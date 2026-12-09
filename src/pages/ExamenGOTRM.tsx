@@ -178,6 +178,10 @@ export default function ExamenGOTRM() {
                 {champ("Ville", cd.ville, (v) => mc({ ville: v }))}
                 {champ("Courriel", cd.email, (v) => mc({ email: v }))}
                 <SignatureChamp compact libelle="Signature du candidat" valeur={cd.signature} onChange={(v) => mc({ signature: v })} />
+                <label className="md:col-span-5 flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={cd.grille?.reussi !== false} onChange={(e) => mc({ grille: { ...cd.grille, reussi: e.target.checked, criteres: undefined, conclusion: undefined } })} />
+                  Candidat reçu (décochez s'il n'a pas réussi : « non » partout dans les grilles du jury, observations négatives)
+                </label>
                 <details className="md:col-span-5 border rounded-md p-3">
                   <summary className="cursor-pointer text-sm font-medium">Grille d'entretien final (écrite à la main) — réponses du candidat</summary>
                   <p className="text-xs text-muted-foreground mt-2">Cochez « oui » si le critère est satisfaisant. Une observation laissée vide est rédigée automatiquement.</p>
@@ -188,14 +192,14 @@ export default function ExamenGOTRM() {
                       return (
                         <div key={n} className="grid md:grid-cols-[1fr_auto_2fr] gap-2 items-center text-sm">
                           <span>{lib}</span>
-                          <label className="flex items-center gap-1"><input type="checkbox" checked={g.criteres?.[n] ?? true} onChange={(e) => { const t = [...(g.criteres || [])]; t[n] = e.target.checked; set({ criteres: t }); }} /> oui</label>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={g.criteres?.[n] ?? g.reussi !== false} onChange={(e) => { const t = [...(g.criteres || [])]; t[n] = e.target.checked; set({ criteres: t }); }} /> oui</label>
                           <Input placeholder="Observation (facultatif)" value={g.observations?.[n] || ""} onChange={(e) => { const t = [...(g.observations || [])]; t[n] = e.target.value; set({ observations: t }); }} />
                         </div>
                       );
                     })}
                     <div className="grid md:grid-cols-[1fr_auto_2fr] gap-2 items-center text-sm font-medium">
                       <span>Conclusion : maîtrise globale suffisante</span>
-                      <label className="flex items-center gap-1"><input type="checkbox" checked={cd.grille?.conclusion ?? true} onChange={(e) => mc({ grille: { ...cd.grille, conclusion: e.target.checked } })} /> oui</label>
+                      <label className="flex items-center gap-1"><input type="checkbox" checked={cd.grille?.conclusion ?? cd.grille?.reussi !== false} onChange={(e) => mc({ grille: { ...cd.grille, conclusion: e.target.checked } })} /> oui</label>
                       <Input placeholder="Observation (facultatif)" value={cd.grille?.observationConclusion || ""} onChange={(e) => mc({ grille: { ...cd.grille, observationConclusion: e.target.value } })} />
                     </div>
                   </div>
