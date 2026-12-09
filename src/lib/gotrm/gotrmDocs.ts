@@ -28,7 +28,7 @@ export function dateLongue(iso?: string): string {
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 }
 
-function esc(v?: string): string {
+export function esc(v?: string): string {
   return (v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
@@ -100,7 +100,7 @@ function footer(s: GotrmSession): string {
   return `<div class="footer"><b>${esc(o.nom || "Organisme")}</b> — ${parts.map(esc).join(" — ")}</div>`;
 }
 
-function wrap(s: GotrmSession, docTitle: string, body: string, landscape = false): string {
+export function wrap(s: GotrmSession, docTitle: string, body: string, landscape = false): string {
   const page = landscape ? `<style>@page { size: A4 landscape; margin: 12mm; }</style>` : "";
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(docTitle)}</title>${CSS}${page}</head>
   <body>${header(s, docTitle)}${body}${footer(s)}</body></html>`;

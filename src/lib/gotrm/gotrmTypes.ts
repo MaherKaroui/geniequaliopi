@@ -32,6 +32,8 @@ export interface GotrmSession {
   dateDebut: string;
   dateFin: string;
   lieu: string;
+  /** Salle d'examen (facultatif) */
+  salle?: string;
   jury: GotrmJure[];
   surveillants: string[];
   organisme: OrganismeInfo;

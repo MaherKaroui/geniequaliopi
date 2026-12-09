@@ -45,6 +45,14 @@ import {
   type GotrmCandidat,
   type GotrmSession,
 } from "@/lib/gotrm/gotrmTypes";
+import {
+  buildConvocationExamen,
+  buildConvocationsJury,
+  buildFicheSujets,
+  buildPlanningExamen,
+  buildRapportCirconstancie,
+  buildSurveillanceEmargement,
+} from "@/lib/gotrm/sessionExamen";
 import { genECFGotrm, genDPGotrm } from "@/lib/gotrm/ecfDp";
 import { genGJ1Gotrm, genGJ2Gotrm } from "@/lib/gotrm/grillesJury";
 import { DPControleCoherence } from "@/components/DPControleCoherence";
@@ -64,6 +72,14 @@ const emptyOrganisme: OrganismeInfo = {
   domainesFormation: "", typesActions: [], certifications: "", outilsUtilises: "",
   version: "1", dateMaj: new Date().toISOString().slice(0, 10),
 };
+
+const sessionExamenDocs = (s: GotrmSession): [string, string][] => [
+  ["Planning de session", buildPlanningExamen(s)],
+  ["Convocations jury", buildConvocationsJury(s)],
+  ["Surveillants et emargement", buildSurveillanceEmargement(s)],
+  ["Fiche identification sujets", buildFicheSujets(s)],
+  ["Rapport circonstancie", buildRapportCirconstancie(s)],
+];
 
 function readSession<T>(key: string, fallback: T): T {
   try {
@@ -128,13 +144,14 @@ const GOTRMPage = () => {
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
   const [lieu, setLieu] = useState(organisme.ville ? `${organisme.nom} — ${organisme.ville}` : "");
+  const [salle, setSalle] = useState("");
   const [jury, setJury] = useState([{ nom: "", qualite: "Président du jury" }]);
   const [surveillants, setSurveillants] = useState<string[]>([""]);
   const [candidats, setCandidats] = useState<GotrmCandidat[]>([]);
 
   const session: GotrmSession = useMemo(
-    () => ({ intitule, dateDebut, dateFin, lieu, jury, surveillants, organisme, candidats }),
-    [intitule, dateDebut, dateFin, lieu, jury, surveillants, organisme, candidats],
+    () => ({ intitule, dateDebut, dateFin, lieu, salle, jury, surveillants, organisme, candidats }),
+    [intitule, dateDebut, dateFin, lieu, salle, jury, surveillants, organisme, candidats],
   );
 
   /** Formation GOTRM déduite de la session, pour l'ECF et le DP */
@@ -310,6 +327,12 @@ const GOTRMPage = () => {
         zip.file(fileName("Proces verbal de session"), await htmlToPdfBlob(withActiveDossierStyle(buildProcesVerbal(snapshot))));
         step("Procès-verbal");
         zip.file(fileName("Synthese de session"), await htmlToPdfBlob(withActiveDossierStyle(buildSyntheseSession(snapshot))));
+        for (const [lab, html] of sessionExamenDocs(snapshot)) {
+          zip.file(fileName(lab), await htmlToPdfBlob(withActiveDossierStyle(html)));
+        }
+        for (const c of snapshot.candidats) {
+          zip.file(fileName(`Convocation examen ${c.nom}`), await htmlToPdfBlob(withActiveDossierStyle(buildConvocationExamen(snapshot, c))));
+        }
         step("Synthèse");
 
         const blob = await zip.generateAsync({ type: "blob" });
@@ -322,6 +345,7 @@ const GOTRMPage = () => {
   const perCandidatDocs: { label: string; build: (c: GotrmCandidat) => string }[] = [
     { label: "Fiche candidat", build: (c) => buildFicheCandidat(session, c) },
     { label: "Convocation", build: (c) => buildConvocation(session, c) },
+    { label: "Convocation examen + récépissé", build: (c) => buildConvocationExamen(session, c) },
     { label: "Grille jury", build: (c) => buildGrilleEvaluation(session, c) },
     { label: "Livret de certification", build: (c) => buildLivretCertification(session, c) },
     { label: "GJ1 — Grilles épreuve", build: (c) => genGJ1Gotrm(session, c) },
@@ -378,6 +402,10 @@ const GOTRMPage = () => {
             <div className="space-y-1.5 md:col-span-2">
               <Label>Lieu / centre organisateur</Label>
               <Input value={lieu} onChange={(e) => setLieu(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Salle d'examen</Label>
+              <Input value={salle} onChange={(e) => setSalle(e.target.value)} placeholder="Facultatif" />
             </div>
             <div className="space-y-1.5">
               <Label>Organisme</Label>
@@ -620,6 +648,14 @@ const GOTRMPage = () => {
             <Button variant="outline" className="gap-2" onClick={() => requireCandidats() && downloadDoc("Synthese de session", buildSyntheseSession(session))}>
               <FileDown className="w-4 h-4" /> Synthèse de session
             </Button>
+          </div>
+          <h3 className="font-medium text-sm pt-2">Organisation de l'examen (dates et horaires calculés)</h3>
+          <div className="flex flex-wrap gap-2">
+            {sessionExamenDocs(session).map(([lab, html]) => (
+              <Button key={lab} variant="outline" className="gap-2" onClick={() => requireCandidats() && downloadDoc(lab, html)}>
+                <FileDown className="w-4 h-4" /> {lab}
+              </Button>
+            ))}
           </div>
           <p className="text-xs text-muted-foreground">
             Ce module produit uniquement les pièces d'organisation et d'évaluation de la session. Les dossiers AC1 et AC2
