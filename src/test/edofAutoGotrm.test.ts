@@ -15,7 +15,7 @@ const cand = (nom: string, i: number): EdofCandidat => ({
   dateDebut: "2026-09-01", dateFin: "2026-12-16", lieuVille: "Lyon", statut: "Terminé", dateInscription: "",
 });
 const ctx: ContexteRS7650 = {
-  centre: { nom: "SPACE CONSEILS", adresse: "12 rue de Lyon 69003 Lyon", ville: "Lyon" }, siret: "12345678900011", gotrm: { telephone: "0472000000", email: "contact@space.fr", nda: "84691234569", habilitation: "H-2026-118", dateHabilitation: "2026-03-02" },
+  centre: { nom: "SPACE CONSEILS", adresse: "12 rue de Lyon 69003 Lyon", ville: "Lyon" }, siret: "12345678900011", gotrm: { responsable: "M. Karim Durand", telephone: "0472000000", email: "contact@space.fr", nda: "84691234569", habilitation: "H-2026-118", dateHabilitation: "2026-03-02" },
   jury: [{ civilite: "M.", nom: "Paul Essai", statut: "Jury", qualite: "Président du jury" }, { civilite: "Mme", nom: "Lina Fictive", statut: "Jury", qualite: "Membre du jury" }, { civilite: "Mme", nom: "Sarah Exemple", statut: "Surveillant", qualite: "Surveillante" }],
 };
 const charger = async (f: string) => new Uint8Array(readFileSync(join(__dirname, "../../public/edof-auto/gotrm", f)));

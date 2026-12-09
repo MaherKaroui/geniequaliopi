@@ -15,7 +15,7 @@ import type { ContexteRS7650, Jure } from "@/lib/edofAuto/rs7650Pdf";
 
 type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" | "adresse" | "codePostal" | "ville" | "email" | "telephone" | "numeroDossier"> & { signature?: string };
 interface Form {
-  centre: { nom: string; adresse: string; ville: string; siret: string; telephone: string; email: string; nda: string };
+  centre: { nom: string; adresse: string; ville: string; siret: string; telephone: string; email: string; nda: string; responsable?: string };
   habilitation: string; dateHabilitation: string;
   dateDebut: string; dateFin: string; lieu: string; adresseEpreuve: string; formateur: string;
   jury: Jure[]; candidats: Cand[];
@@ -63,7 +63,7 @@ export default function ExamenGOTRM() {
       }));
       const ctx: ContexteRS7650 = {
         centre: { nom: f.centre.nom, adresse: f.centre.adresse, ville: f.centre.ville }, siret: f.centre.siret,
-        gotrm: { telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation },
+        gotrm: { responsable: f.centre.responsable, telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation },
         signatures: {
           tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
           signatureCentre: f.signatureResponsable ? dataUrlEnOctets(f.signatureResponsable) : undefined,
@@ -111,6 +111,7 @@ export default function ExamenGOTRM() {
             {champ("SIRET", c.siret, (v) => maj({ ...f, centre: { ...c, siret: v } }))}
             {champ("Téléphone", c.telephone, (v) => maj({ ...f, centre: { ...c, telephone: v } }))}
             {champ("Courriel", c.email, (v) => maj({ ...f, centre: { ...c, email: v } }))}
+            {champ("Nom du responsable du centre", c.responsable || "", (v) => maj({ ...f, centre: { ...c, responsable: v } }))}
             {champ("N° de déclaration d'activité", c.nda, (v) => maj({ ...f, centre: { ...c, nda: v } }))}
             {champ("N° d'habilitation du jury", f.habilitation, (v) => maj({ ...f, habilitation: v }))}
             {champ("Habilitation délivrée le", f.dateHabilitation, (v) => maj({ ...f, dateHabilitation: v }), "date")}

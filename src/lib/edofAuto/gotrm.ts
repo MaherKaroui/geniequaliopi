@@ -59,8 +59,9 @@ class Remplisseur {
     return cx - x;
   }
   ecrire([x0, x1, b]: Champ, v: string, size = 10.5, place?: number) {
-    if (!v) return;
+    // valeur absente : les pointillés sont effacés (champ vide plutôt que des points)
     this.page.drawRectangle({ x: x0 - 0.5, y: this.page.getHeight() - b - 2, width: x1 - x0 + 1, height: 13.5, color: rgb(1, 1, 1) });
+    if (!v) return;
     this.droit(v, x0, b, size, place ?? x1 - x0 + 2);
   }
   /** Texte imprimé simple (Helvetica), réduit pour tenir dans la place disponible. */
@@ -133,9 +134,9 @@ async function fusionner(docs: Uint8Array[]) {
   return out.save();
 }
 
-const faitA = (ctx: ContexteRS7650, date: string, resp = "") => [`${ctx.centre.ville},`, dmy(date), resp];
+const faitA = (ctx: ContexteRS7650, date: string, resp = ctx.gotrm?.responsable || "") => [`${ctx.centre.ville},`, dmy(date), resp];
 const lieuCourt = (ctx: ContexteRS7650) => ctx.epreuve?.lieu || ctx.centre.ville;
-const lieuComplet = (ctx: ContexteRS7650) => [ctx.epreuve?.adresse || ctx.centre.adresse, ctx.centre.ville].filter(Boolean).join(", ");
+const lieuComplet = (ctx: ContexteRS7650) => { const a = ctx.epreuve?.adresse || ctx.centre.adresse; return a && ctx.centre.ville && a.toLowerCase().includes(ctx.centre.ville.toLowerCase()) ? a : [a, ctx.centre.ville].filter(Boolean).join(", "); };
 
 export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, c: EdofCandidat): string[][] {
   const pass = p.passages.find((x) => x.candidat.id === cleCandidat(c));
@@ -223,7 +224,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     const grp = p.passages.slice(k, k + 3);
     const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(p.accueil)] : ["", ""]);
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
-      [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx),
+      [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${ctx.centre.ville}.` : lieuComplet(ctx),
         dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
         dmy(p.j3), hm(p.passages[0]?.debut ?? 540), hm((p.passages.at(-1)?.debut ?? 540) + 20), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
