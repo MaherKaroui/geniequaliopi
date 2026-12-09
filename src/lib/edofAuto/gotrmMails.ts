@@ -26,7 +26,7 @@ export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, cand
   const de = { fromName: ctx.centre.nom, fromEmail: ctx.gotrm?.email || "" };
   const out: { dossier: string; mail: MailAuto }[] = [];
   for (const c of candidats) {
-    if (!c.nom) continue;
+    if (!c.nom && !c.prenom) continue;
     const pa = p.passages.find((x) => x.candidat.nom === c.nom && x.candidat.prenom === c.prenom);
     const date = heure(p.convocCandidats, c.email || c.nom);
     const subject = `Convocation à la session d'examen – TP GOTRM – ${c.prenom} ${c.nom}`;
