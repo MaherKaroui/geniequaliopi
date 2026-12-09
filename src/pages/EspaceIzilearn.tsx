@@ -178,7 +178,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
         titre: `${libelleFichier(fx.chemin)}${s ? ` — ${s.prenom} ${s.nom}`.trimEnd() : commun ? " (document commun)" : ""}`,
         fichier: `${nomFichier.replace(/\.(pdf|xlsx)$/i, "")}${s ? `_${dossierApprenant(s)}` : ""}`,
         extension: excel ? "xlsx" as const : undefined,
-        pdf: async () => new Blob([fx.donnees], { type: excel ? MIME_XLSX : "application/pdf" }),
+        pdf: async () => new Blob([fx.donnees as BlobPart], { type: excel ? MIME_XLSX : "application/pdf" }),
         rendre: () => "",
       };
     });
