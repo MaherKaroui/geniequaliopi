@@ -105,15 +105,15 @@ export async function remplirGrilleGotrm(modele: Uint8Array | ArrayBuffer, c: { 
   if (c.identifiant) a.texte(c.identifiant, 230, 653, 13, 130);
   const g = contenuGrille(c.cle, rep, c.rang);
   const b = new Plume(p3, e);
-  const ecrireObs = (s: string, [h, bas]: [number, number]) => {
-    let sz = 8.5, l = b.lignes(s, L_OBS, sz);
-    while (l.length * sz * 1.15 > bas - h - 4 && sz > 6) { sz -= 0.5; l = b.lignes(s, L_OBS, sz); }
+  const ecrireObs = (s: string, [h, bas]: [number, number], rature = false) => {
+    let sz = 8.5, l = b.lignes(s, L_OBS - (rature ? 28 : 0), sz);
+    while (l.length * sz * 1.15 > bas - h - 4 && sz > 6) { sz -= 0.5; l = b.lignes(s, L_OBS - (rature ? 28 : 0), sz); }
     const y0 = h + (bas - h - l.length * sz * 1.15) / 2 + sz * 0.95;
-    l.forEach((t, k) => b.texte(t, X_OBS, y0 + k * sz * 1.15, sz));
+    l.forEach((t, k) => b.texte(t, X_OBS, y0 + k * sz * 1.15, sz, undefined, rature && k === 0));
   };
   LIGNES.forEach((ln, i) => {
     b.croix(g.criteres[i] ? X_OUI : X_NON, CASES[i]);
-    ecrireObs(g.obs[i], ln);
+    ecrireObs(g.obs[i], ln, !rep.observations?.[i]?.trim() && ((c.rang ?? 0) * 3 + i) % 5 === 1);
   });
   b.croix(g.conclusion ? X_OUI : X_NON, 593);
   ecrireObs(g.obsConc, CONCLUSION);

@@ -97,11 +97,13 @@ export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: {
   const g = contenuGrille1(c.cle, c.rang ?? 0, c.reussi !== false);
   const plumes = new Map<number, Plume>();
   const plume = (n: number) => { if (!plumes.has(n)) plumes.set(n, new Plume(pages[n], e)); return plumes.get(n)!; };
+  let nb = 0;
   const bloc = (n: number, s: string, [x0, x1]: [number, number], haut: number, bas: number, size = 15) => {
+    const rature = ((c.rang ?? 0) * 3 + nb++) % 7 === 2; // 2 à 3 mots barrés par grille, comme un jury qui se reprend
     const b = plume(n);
-    let sz = size, l = b.lignes(s, x1 - x0, sz);
-    while (l.length * sz * 1.5 > bas - haut - 8 && sz > 8) { sz -= 0.5; l = b.lignes(s, x1 - x0, sz); }
-    l.forEach((t, k) => b.texte(t, x0, haut + 22 + k * sz * 1.6, sz));
+    let sz = size, l = b.lignes(s, x1 - x0 - (rature ? 60 : 0), sz);
+    while (l.length * sz * 1.5 > bas - haut - 8 && sz > 8) { sz -= 0.5; l = b.lignes(s, x1 - x0 - (rature ? 60 : 0), sz); }
+    l.forEach((t, k) => b.texte(t, x0, haut + 22 + k * sz * 1.6, sz, undefined, rature && k === 0));
   };
   LIGNES_DOSSIERS.forEach(([n, h, bas], i) => {
     bloc(n, g.dossiers[i].obs, COL_OBS, h, bas);
