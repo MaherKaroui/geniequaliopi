@@ -7,7 +7,7 @@
 import { GOTRM_TITRE } from "@/data/gotrm";
 import type { GotrmCandidat, GotrmSession } from "./gotrmTypes";
 import { gotrmCandidatNomComplet } from "./gotrmTypes";
-import { dateLongue, esc, wrap } from "./gotrmDocs";
+import { dateLongue, esc } from "./gotrmDocs";
 
 const DTE = "GOTRM_DTE_TP-01329m03_01v01";
 const OUI = "☒ Oui";
@@ -95,27 +95,66 @@ const ville = (s: GotrmSession) => s.organisme.ville || "";
 const titre = `${GOTRM_TITRE.intitule} (TP-01329)`;
 function fait(s: GotrmSession, date: string, signataire = "Le responsable du centre") {
   const nom = s.organisme.dirigeant;
-  return `<p>${ville(s) ? `Fait à ${esc(ville(s))}, le ` : "Fait le "}${d(date)}</p>
-  <div class="sign-grid"><div class="sign-box">${esc(signataire)}${nom ? `<br><b>${esc(nom)}</b>` : ""}</div></div>`;
+  return `<div class="sign-grid"><div class="sign-box">${ville(s) ? `Fait à ${esc(ville(s))}, le ` : "Fait le "}${d(date)}</div><div class="sign-box">${esc(signataire)}${nom ? `<br>${esc(nom)}` : ""}</div></div>`;
 }
-const page = (html: string) => `<div style="page-break-before:always"></div>${html}`;
+const SAUT = "<!--PAGE-->";
+const page = (html: string) => `${SAUT}${html}`;
+
+// Mise en page identique aux modèles PDF fournis (en-tête, titre encadré, pied de page)
+const CSS_SP = `<style>
+  @page { size: A4; margin: 14mm 16mm; }
+  body { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10.5pt; color: #111; line-height: 1.45; margin: 0; }
+  .feuille { min-height: 265mm; display: flex; flex-direction: column; }
+  .feuille + .feuille { page-break-before: always; }
+  .sp-head { display: flex; justify-content: space-between; }
+  .sp-org b { font-size: 13pt; } .sp-org div { font-size: 8.5pt; }
+  .sp-tp { font-size: 8.5pt; }
+  .sp-titre { border-top: 1px solid #111; border-bottom: 1px solid #111; text-align: center; font-weight: bold; font-size: 11.5pt; padding: 6px 0; margin: 16px 0 14px; }
+  .sp-corps { flex: 1; }
+  .sp-pied { border-top: 1px solid #111; text-align: center; font-size: 7.5pt; padding-top: 4px; margin-top: 18px; }
+  .dest { margin-left: 52%; margin-bottom: 18px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  th, td { border: 1px solid #555; padding: 4px 6px; text-align: left; vertical-align: top; font-size: 9pt; }
+  th { font-weight: bold; background: #fff; }
+  h3 { font-size: 10.5pt; text-decoration: underline; margin: 12px 0 4px; }
+  h2 { font-size: 10.5pt; margin: 10px 0 3px; }
+  ul { list-style: none; padding: 0; margin: 4px 0; } li::before { content: "☐ "; } li.ok::before { content: "☒ "; }
+  .small { font-size: 8.5pt; }
+  .sign-grid { display: flex; gap: 20px; margin-top: 14px; }
+  .sign-box { flex: 1; min-height: 70px; font-size: 10pt; }
+</style>`;
+
+function wrap(s: GotrmSession, docTitle: string, body: string): string {
+  const o = s.organisme;
+  const nom = esc(o.nom || "Organisme de formation");
+  const adresse = [o.adresse, [o.codePostal, o.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const head = `<div class="sp-head"><div class="sp-org"><b>${nom}</b><div>Organisme de formation</div>${adresse ? `<div>Adresse : ${esc(adresse)}</div>` : ""}${o.telephone || o.email ? `<div>${[o.telephone ? `Tél. : ${esc(o.telephone)}` : "", o.email ? `Courriel : ${esc(o.email)}` : ""].filter(Boolean).join(" - ")}</div>` : ""}</div><div class="sp-tp">Titre professionnel GOTRM (TP-01329)</div></div>`;
+  const pied = `<div class="sp-pied">${[nom, o.siret ? `SIRET ${esc(o.siret)}` : "", o.nda ? `N° de déclaration d'activité ${esc(o.nda)}` : ""].filter(Boolean).join(" - ")}</div>`;
+  const feuilles = body.split(SAUT).map((chunk, i) => {
+    let titre = i === 0 ? docTitle : "";
+    const m = chunk.match(/^\s*<h1>([\s\S]*?)<\/h1>/);
+    if (m) { titre = m[1]; chunk = chunk.slice(m[0].length); }
+    return `<div class="feuille">${head}${titre ? `<div class="sp-titre">${titre}</div>` : ""}<div class="sp-corps">${chunk}</div>${pied}</div>`;
+  });
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(docTitle)}</title>${CSS_SP}</head><body>${feuilles.join("")}</body></html>`;
+}
 const tbl = (head: string[], rows: string[][]) => `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 
 export function buildConvocationExamen(s: GotrmSession, c: GotrmCandidat): string {
   const p = planSessionExamen(s); const nom = gotrmCandidatNomComplet(c);
   const arr = hm(p.accueil);
   const pass = p.passages.find((x) => x.candidat.id === c.id);
-  const body = `<p><b>${esc(nom)}</b><br>Identifiant : ${esc(c.identifiant)}</p>
+  const body = `<div class="dest">${esc(nom)}${c.identifiant ? `<br>Identifiant : ${esc(c.identifiant)}` : ""}</div>
   <p>Madame, Monsieur,</p>
-  <p>Nous vous convoquons à la session d'examen du Titre Professionnel ${esc(titre)}, qui se tiendra à ${esc(lieuDe(s))}${s.salle ? `, salle ${esc(s.salle)}` : ""}, selon le calendrier suivant :</p>
+  <p>Nous vous convoquons à la session d'examen du <b>Titre Professionnel ${esc(GOTRM_TITRE.intitule)}</b> (TP-01329), qui se tiendra à ${esc(lieuDe(s))}${s.salle ? `, salle ${esc(s.salle)}` : ""}, selon le calendrier suivant :</p>
   ${tbl(["Date", "Heure d'arrivée", "Épreuve"], [
     [`Jour 1 : ${d(p.j1)}`, arr, "Étude de cas, partie 1 (5 h)"],
     [`Jour 2 : ${d(p.j2)}`, arr, "Étude de cas, partie 2 (5 h)"],
     [`Jour 3 : ${d(p.j3)}`, pass ? hm(pass.debut - 15) : arr, `Entretiens avec le jury (2 h 20)${pass ? ` — passage de ${hm(pass.debut)} à ${hm(pass.fin)}` : ""}`],
   ])}
-  <p>Le jour 3 comprend la reprise de vos travaux (20 min), l'entretien technique (1 h), le questionnement à partir de votre production (30 min) et l'entretien final (30 min).</p>
+  <p class="small">Le jour 3 comprend la reprise de vos travaux (20 min), l'entretien technique (1 h), le questionnement à partir de votre production (30 min) et l'entretien final (30 min).</p>
   <h3>À apporter</h3><ul><li>Pièce d'identité en cours de validité</li><li>Dossier Professionnel (DP) complété et signé</li><li>Livret de suivi des évaluations en cours de formation (ECF)</li><li>Production écrite réalisée en entreprise pour le questionnement, à remettre au plus tard le ${d(p.remiseProduction)}</li></ul>
-  <h3>Règles de l'épreuve</h3><p>Téléphones et objets connectés interdits : ils sont déposés au début de chaque épreuve. Les fichiers personnels ne sont pas autorisés ; l'accès à internet est limité à la consultation des textes législatifs et réglementaires. Le règlement général des sessions d'examen est affiché dans la salle. Tout retard peut entraîner un refus d'accès à l'épreuve.${s.organisme.telephone ? ` En cas d'empêchement, prévenez-nous au plus tôt au ${esc(s.organisme.telephone)}.` : ""}</p>
+  <h3>Règles de l'épreuve</h3><p class="small">Téléphones et objets connectés interdits : ils sont déposés au début de chaque épreuve. Les fichiers personnels ne sont pas autorisés ; l'accès à internet est limité à la consultation des textes législatifs et réglementaires. Le règlement général des sessions d'examen est affiché dans la salle. Tout retard peut entraîner un refus d'accès à l'épreuve.${s.organisme.telephone ? ` En cas d'empêchement, prévenez-nous au plus tôt au ${esc(s.organisme.telephone)}.` : ""}</p>
   <p>Nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p>
   ${fait(s, p.convocCandidats)}
   ${page(`<h1>RÉCÉPISSÉ DE REMISE DE CONVOCATION</h1>
@@ -129,7 +168,7 @@ export function buildConvocationsJury(s: GotrmSession): string {
   const p = planSessionExamen(s);
   const jures = s.jury.filter((j) => j.nom.trim());
   const parts = jures.map((j, i) => {
-    const conv = `<p><b>${esc(j.nom)}</b>${j.qualite ? `<br>${esc(j.qualite)}` : ""}</p><p>Madame, Monsieur,</p>
+    const conv = `<div class="dest">${esc(j.nom)}${j.qualite ? `<br>${esc(j.qualite)}` : ""}</div><p>Madame, Monsieur,</p>
     <p>Nous vous remercions d'avoir accepté de siéger en qualité de membre du jury pour la session du Titre Professionnel ${esc(titre)}, et vous prions de vous présenter à ${esc(lieuDe(s))} selon le calendrier suivant :</p>
     ${tbl(["Date", "Horaires", "Mission"], [
       [d(p.correction.date), `${hm(p.correction.debut)} à ${hm(p.correction.fin)}`, "Correction des études de cas"],
@@ -171,7 +210,7 @@ export function buildPlanningExamen(s: GotrmSession): string {
 export function buildSurveillanceEmargement(s: GotrmSession): string {
   const p = planSessionExamen(s);
   const conv = p.surveillants.map((nom, i) => {
-    const html = `<h1>CONVOCATION DU SURVEILLANT</h1><p><b>${esc(nom)}</b></p><p>Madame, Monsieur,</p>
+    const html = `<h1>CONVOCATION DU SURVEILLANT</h1><div class="dest">${esc(nom)}</div><p>Madame, Monsieur,</p>
     <p>Vous êtes désigné(e) pour assurer la surveillance de la session d'examen du Titre Professionnel ${esc(titre)}, à ${esc(lieuDe(s))} :</p>
     ${tbl(["Date", "Horaires", "Surveillance"], [
       [d(p.j1), `${hm(p.msp.debut)} à ${hm(p.msp.fin)}`, "Étude de cas, partie 1 (5 h)"],
@@ -190,10 +229,10 @@ export function buildSurveillanceEmargement(s: GotrmSession): string {
       ...(k === 2 || k === 1 ? p.jury.map((n) => [esc(n), "Jury", "—", hm(k === 2 ? H(8, 20) : p.correction.debut - 10), ""]) : []),
       ...p.surveillants.map((n) => [esc(n), "Surveillant", "—", hm(H(8)), ""]),
     ];
-    return page(`<h1>FEUILLE D'ÉMARGEMENT — ${esc(lib.toUpperCase())}</h1><p>${d(date)} — ${esc(lieuDe(s))}</p>${tbl(["Nom Prénom", "Qualité", "Identité vérifiée", "Arrivée", "Signature"], lignes)}
+    return page(`<h1>FEUILLE D'ÉMARGEMENT - JOUR DE L'EXAMEN</h1><p><b>${esc(lib)}</b> — ${d(date)} — ${esc(lieuDe(s))}</p>${tbl(["Nom Prénom", "Qualité", "Identité vérifiée", "Arrivée", "Signature"], lignes)}
     <div class="sign-grid"><div class="sign-box">Le surveillant</div><div class="sign-box">Le président du jury</div></div>`);
   }).join("");
-  return wrap(s, "SURVEILLANCE ET ÉMARGEMENT", (conv || "") + (conv ? page(liste) : liste) + emarg);
+  return wrap(s, "CONVOCATION DU SURVEILLANT", (conv || "") + (conv ? page(liste) : liste) + emarg);
 }
 
 export function buildFicheSujets(s: GotrmSession): string {
@@ -223,7 +262,7 @@ export function buildRapportCirconstancie(s: GotrmSession): string {
   <h2>3. Convocations</h2><p>Les candidats ont été convoqués le ${d(p.convocCandidats)} par courriel avec récépissé, soit au moins un mois avant le début de la session. Les membres du jury ont été convoqués le ${d(p.convocJury)} et le surveillant le ${d(p.convocSurveillant)}, par courriel. Les justificatifs figurent en pièces 01 et 02.</p>
   <h2>4. Jury et surveillance</h2><p>Le jury était composé de ${jury}, habilités pour ce titre et sans lien avec les candidats. La surveillance a été assurée par ${surv}, qui a reçu les consignes de l'annexe n°1 du dossier organisateur. Les coordonnées figurent en pièce 04.</p>
   <h2>5. Locaux et matériel</h2><p>La salle${s.salle ? ` ${esc(s.salle)}` : " d'examen"} comportait un poste informatique par candidat (${p.presents} poste(s), Microsoft Office, accès internet limité à la consultation des textes réglementaires) et une imprimante réseau dans la salle. Étaient mis à disposition : feuilles de brouillon, deux exemplaires papier du Code des transports, cartes routières France et Europe, chemises et sous-chemises au nom de chaque candidat.</p>
-  ${page(`<h2>6. Mise en situation professionnelle (10 h sur deux jours)</h2><p>Jour 1 (${d(p.j1)}), partie 1 : accueil à ${hm(p.accueil)}, contrôle des identités, émargement et dépôt des téléphones. Les fichiers du dossier « GOTRM_AC1_01v01 » ont été copiés sur les postes juste avant le début, puis l'annexe 1 a été distribuée. Épreuve de ${hm(p.msp.debut)} à ${hm(p.msp.fin)}. Les candidats ont remis leurs travaux imprimés, brouillons et sujets au surveillant ; les fichiers ont été supprimés des postes.</p>
+  ${page(`<h1>RAPPORT CIRCONSTANCIÉ (SUITE)</h1><h2>6. Mise en situation professionnelle (10 h sur deux jours)</h2><p>Jour 1 (${d(p.j1)}), partie 1 : accueil à ${hm(p.accueil)}, contrôle des identités, émargement et dépôt des téléphones. Les fichiers du dossier « GOTRM_AC1_01v01 » ont été copiés sur les postes juste avant le début, puis l'annexe 1 a été distribuée. Épreuve de ${hm(p.msp.debut)} à ${hm(p.msp.fin)}. Les candidats ont remis leurs travaux imprimés, brouillons et sujets au surveillant ; les fichiers ont été supprimés des postes.</p>
   <p>Jour 2 (${d(p.j2)}), partie 2 : même déroulé avec le dossier « GOTRM_AC2_01v01 » et l'annexe 2, de ${hm(p.msp.debut)} à ${hm(p.msp.fin)}. L'annexe 2 a été conservée en lieu sécurisé jusqu'à ce moment.</p>
   <h2>7. Correction</h2><p>Le jury a corrigé les travaux le ${d(p.correction.date)}, de ${hm(p.correction.debut)} à ${hm(p.correction.fin)}, sans annoter les copies, en renseignant le guide d'observation de l'étude de cas et la partie « mise en situation » de la grille GJ1.</p>
   <h2>8. Entretiens</h2><p>Le ${d(p.j3)}, chaque candidat a repris connaissance de ses travaux pendant 20 minutes en présence du surveillant, puis a passé l'entretien technique (1 h), le questionnement à partir de sa production (30 min) et l'entretien final (30 min), conformément au planning (pièce 03), de ${hm(p.passages[0]?.debut ?? H(9))} à ${hm(p.passages.at(-1)?.fin ?? H(9))}. Le jury disposait des dossiers professionnels et des résultats des évaluations en cours de formation.</p>
