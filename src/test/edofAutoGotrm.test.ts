@@ -95,3 +95,14 @@ describe("GOTRM grille d'entretien final manuscrite", async () => {
     expect(f.filter((x) => x.chemin.endsWith("08_Grille_entretien_final.pdf"))).toHaveLength(2);
   });
 });
+
+it("GOTRM grille : observations rédigées différentes pour chaque candidat", async () => {
+  const { contenuGrille } = await import("@/lib/edofAuto/gotrmGrille");
+  const vues = new Set<string>();
+  for (let rang = 0; rang < 12; rang++) vues.add(contenuGrille(`c${rang}`, {}, rang).obs.join("|"));
+  expect(vues.size).toBe(12);
+  for (let i = 0; i < 10; i++) {
+    const parCritere = new Set(Array.from({ length: 12 }, (_, rang) => contenuGrille("x", {}, rang).obs[i].replace(/[^a-z]/gi, "")));
+    expect(parCritere.size).toBeGreaterThan(6);
+  }
+});

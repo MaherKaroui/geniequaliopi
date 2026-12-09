@@ -38,6 +38,8 @@ const BANQUE: string[][] = [
   ["Posture professionnelle, à l'écoute", "Comportement adapté au métier", "Attitude sérieuse et professionnelle"],
   ["Vocabulaire technique pertinent", "Langage clair et adapté", "Utilise un vocabulaire métier précis"],
 ];
+/** Compléments courts : combinés aux formulations, ils rendent chaque grille différente d'un candidat à l'autre. */
+const COMPLEMENTS = ["", ", exemples concrets", ", réponse spontanée", ", bien argumenté", ", avec son vécu en stage", ", sans hésitation", ", de façon claire", ", exemple vécu cité"];
 const BANQUE_NON = ["Réponses encore imprécises", "À approfondir", "Peu développé lors de l'échange"];
 const CONCLUSION_OUI = ["Maîtrise globale suffisante", "Candidat prêt pour l'emploi", "Bon entretien dans l'ensemble"];
 const CONCLUSION_NON = ["Maîtrise insuffisante à ce jour"];
@@ -61,7 +63,7 @@ export interface ReponsesGrille {
 }
 
 /** Observations et réponses finales d'un candidat (déterministes par clé), une faute exactement si possible. */
-export function contenuGrille(cle: string, rep: ReponsesGrille = {}) {
+export function contenuGrille(cle: string, rep: ReponsesGrille = {}, rang?: number) {
   const r = rng(`gj2|${cle}`);
   const criteres = CRITERES_GRILLE_GOTRM.map((_, i) => rep.criteres?.[i] ?? true);
   const auto: boolean[] = [];
@@ -70,6 +72,13 @@ export function contenuGrille(cle: string, rep: ReponsesGrille = {}) {
     auto.push(!saisi);
     if (saisi) return saisi;
     const b = ok ? BANQUE[i] : BANQUE_NON;
+    // rang connu : formulation + complément décalés par candidat → jamais deux fois la même observation dans la session
+    if (rang !== undefined) {
+      const n = rang + i;
+      const base = b[n % b.length];
+      const comp = ok ? COMPLEMENTS[(Math.floor(rang / b.length) + i * 3) % COMPLEMENTS.length] : "";
+      return base + comp;
+    }
     return b[Math.floor(r() * b.length)];
   });
   const conclusion = rep.conclusion ?? criteres.filter(Boolean).length >= 7;
@@ -81,7 +90,7 @@ export function contenuGrille(cle: string, rep: ReponsesGrille = {}) {
   return { criteres, obs, conclusion, obsConc, faute };
 }
 
-export async function remplirGrilleGotrm(modele: Uint8Array | ArrayBuffer, c: { nom: string; prenom: string; identifiant?: string; cle: string },
+export async function remplirGrilleGotrm(modele: Uint8Array | ArrayBuffer, c: { nom: string; prenom: string; identifiant?: string; cle: string; rang?: number },
   rep: ReponsesGrille = {}, signaturesJury: (Uint8Array | undefined)[] = []): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(modele);
   const e = await ecriture(pdf, ECRITURE_PV);
@@ -90,7 +99,7 @@ export async function remplirGrilleGotrm(modele: Uint8Array | ArrayBuffer, c: { 
   a.texte(c.nom.toUpperCase(), 130, 618, 14, 220);
   a.texte(c.prenom.toUpperCase(), 140, 630, 14, 210);
   if (c.identifiant) a.texte(c.identifiant, 230, 653, 13, 130);
-  const g = contenuGrille(c.cle, rep);
+  const g = contenuGrille(c.cle, rep, c.rang);
   const b = new Plume(p3, e);
   const ecrireObs = (s: string, [h, bas]: [number, number]) => {
     let sz = 8.5, l = b.lignes(s, L_OBS, sz);

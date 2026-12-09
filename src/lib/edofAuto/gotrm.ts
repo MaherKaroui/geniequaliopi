@@ -210,7 +210,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     }) });
     // grille d'entretien final (GJ2) : seul document écrit à la main, toujours en PDF
     fichiers.push({ candidat: cleCandidat(c), chemin: `${base}/08_Grille_entretien_final.pdf`, donnees: await remplirGrilleGotrm(await charger(FICHIER_GRILLE_GOTRM), {
-      nom: c.nom, prenom: c.prenom, cle: cleCandidat(c), identifiant: /^GOTRM-\d+$/.test(c.numeroDossier) ? "" : c.numeroDossier,
+      nom: c.nom, prenom: c.prenom, cle: cleCandidat(c), rang: i, identifiant: /^GOTRM-\d+$/.test(c.numeroDossier) ? "" : c.numeroDossier,
     }, ctx.gotrm?.grilles?.[cleCandidat(c)], ctx.signatures?.jurys?.slice(0, 2)) });
     progression?.();
   }
