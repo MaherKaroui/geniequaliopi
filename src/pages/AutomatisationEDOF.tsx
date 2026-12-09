@@ -11,6 +11,7 @@ import { fetchEntreprise } from "@/lib/bpfAnalyse";
 import { cleFormation, formationRealisee, frDate, grouperSessions, lireDossierPdfEdof, lireExportEdof, type EdofCandidat, type EdofExport } from "@/lib/edofAuto/candidats";
 import { readPdf } from "@/lib/stagiaireFileExtractor";
 import { reponsesDe, type Epreuve, type Jure } from "@/lib/edofAuto/rs7650Pdf";
+import { estGotrm, type InfosGotrm } from "@/lib/edofAuto/gotrm";
 import { completerJury, juryInitial } from "@/lib/edofAuto/jury";
 import { memoriserJury, signaturesMemorisees } from "@/lib/edofAuto/juryMemorise";
 import { construireSujet, genererReponsesGeneriques, type SujetCertification } from "@/lib/edofAuto/generique";
@@ -38,6 +39,9 @@ export default function AutomatisationEDOF() {
   const [chargement, setChargement] = useState(false);
   const [realisesSeulement, setRealisesSeulement] = useState(true);
   const [centre, setCentre] = useState({ nom: "", adresse: "", ville: "" });
+  /** Informations propres aux modèles d'examen GOTRM (en-tête, pied, habilitation du jury), gardées dans le navigateur. */
+  const [infosGotrm, setInfosGotrm] = useState<InfosGotrm>(() => { try { return JSON.parse(localStorage.getItem("edof-gotrm-infos") || "{}"); } catch { return {}; } });
+  const majGotrm = (v: Partial<InfosGotrm>) => setInfosGotrm((p) => { const n = { ...p, ...v }; localStorage.setItem("edof-gotrm-infos", JSON.stringify(n)); return n; });
   const [jurys, setJurys] = useState<Record<string, Jure[]>>({});
   const [epreuves, setEpreuves] = useState<Record<string, Epreuve>>({});
   const [recherche, setRecherche] = useState(false);
@@ -229,6 +233,7 @@ export default function AutomatisationEDOF() {
       const contextes = Object.fromEntries(codesGenerables.map((code) => [code, {
         centre,
         siret: exportEdof?.siret || "",
+        gotrm: infosGotrm,
         jury: jurys[code],
         formateur,
         epreuve: epreuves[code],
@@ -453,6 +458,16 @@ export default function AutomatisationEDOF() {
               <div className="space-y-1"><Label>Adresse</Label><Input value={centre.adresse} onChange={(e) => setCentre({ ...centre, adresse: e.target.value })} /></div>
               <div className="space-y-1"><Label>Ville du jury / « Fait à »</Label><Input value={centre.ville} onChange={(e) => setCentre({ ...centre, ville: e.target.value })} /></div>
             </div>
+            {codesGenerables.some((c) => estGotrm(c)) && (
+              <div className="grid md:grid-cols-5 gap-3 border rounded-xl p-3">
+                <p className="md:col-span-5 text-xs text-muted-foreground">Examen GOTRM : informations écrites dans les modèles SPACE CONSEILS (laisser vide si inconnu).</p>
+                <div className="space-y-1"><Label>Téléphone du centre</Label><Input value={infosGotrm.telephone || ""} onChange={(e) => majGotrm({ telephone: e.target.value })} /></div>
+                <div className="space-y-1"><Label>Courriel du centre</Label><Input value={infosGotrm.email || ""} onChange={(e) => majGotrm({ email: e.target.value })} /></div>
+                <div className="space-y-1"><Label>N° de déclaration d'activité</Label><Input value={infosGotrm.nda || ""} onChange={(e) => majGotrm({ nda: e.target.value })} /></div>
+                <div className="space-y-1"><Label>N° d'habilitation du jury</Label><Input value={infosGotrm.habilitation || ""} onChange={(e) => majGotrm({ habilitation: e.target.value })} /></div>
+                <div className="space-y-1"><Label>Habilitation délivrée le</Label><Input type="date" value={infosGotrm.dateHabilitation || ""} onChange={(e) => majGotrm({ dateHabilitation: e.target.value })} /></div>
+              </div>
+            )}
             {exportEdof.siret && (
               <Button variant="outline" size="sm" onClick={() => chercherCentre(exportEdof.siret)} disabled={recherche} className="gap-1">
                 {recherche && <Loader2 className="w-4 h-4 animate-spin" />} Reprendre depuis le SIRET {exportEdof.siret}

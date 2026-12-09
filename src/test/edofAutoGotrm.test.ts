@@ -15,7 +15,7 @@ const cand = (nom: string, i: number): EdofCandidat => ({
   dateDebut: "2026-09-01", dateFin: "2026-12-16", lieuVille: "Lyon", statut: "Terminé", dateInscription: "",
 });
 const ctx: ContexteRS7650 = {
-  centre: { nom: "SPACE CONSEILS", adresse: "12 rue de Lyon 69003 Lyon", ville: "Lyon" }, siret: "12345678900011",
+  centre: { nom: "SPACE CONSEILS", adresse: "12 rue de Lyon 69003 Lyon", ville: "Lyon" }, siret: "12345678900011", gotrm: { telephone: "0472000000", email: "contact@space.fr", nda: "84691234569", habilitation: "H-2026-118", dateHabilitation: "2026-03-02" },
   jury: [{ civilite: "M.", nom: "Paul Essai", statut: "Jury", qualite: "Président du jury" }, { civilite: "Mme", nom: "Lina Fictive", statut: "Jury", qualite: "Membre du jury" }, { civilite: "Mme", nom: "Sarah Exemple", statut: "Surveillant", qualite: "Surveillante" }],
 };
 const charger = async (f: string) => new Uint8Array(readFileSync(join(__dirname, "../../public/edof-auto/gotrm", f)));
@@ -30,6 +30,13 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     const s = grouperSessions([cand("A", 1)])[0];
     const p = planGotrm(s, ctx);
     expect([p.j1, p.j2, p.j3]).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
+  });
+  it("3 candidats par jour d'entretiens, le dernier jour = fin de formation", () => {
+    const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
+    const p = planGotrm(s, ctx);
+    expect([p.j1, p.j2, p.j3, p.jFin]).toEqual(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]);
+    expect(p.passages.map((x) => x.date)).toEqual(["2026-12-15", "2026-12-15", "2026-12-15", "2026-12-16"]);
+    expect(p.deliberation.fin).toBeLessThanOrEqual(11 * 60 + 50);
   });
   it("remplit les modèles en gardant leurs pages, une convocation par candidat", async () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];

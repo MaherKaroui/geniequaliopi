@@ -16,6 +16,8 @@ import type { Champ } from "./gotrmLayout";
 import { ajoutOuvres, hm, jourOuvre, planSessionExamen, type PlanSession } from "@/lib/gotrm/sessionExamen";
 import type { GotrmSession } from "@/lib/gotrm/gotrmTypes";
 
+export type InfosGotrm = NonNullable<ContexteRS7650["gotrm"]>;
+
 export const CODES_GOTRM = ["RNCP40990", "TP-01329"];
 export const estGotrm = (code: string, intitule = "") =>
   CODES_GOTRM.includes(code.toUpperCase()) || /op[ée]rations de transport routier de marchandises/i.test(intitule);
@@ -33,9 +35,11 @@ const nomCand = (c: EdofCandidat) => `${c.civilite} ${c.prenom} ${c.nom}`.replac
 
 /** Session au format du planning GOTRM : jour 3 = dernier jour de formation. */
 export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
-  const j3 = jourOuvre(s.dateExamen, -1);
+  // Dernier jour d'entretiens = dernier jour de formation ; 3 candidats par jour, les jours 1 et 2 juste avant.
+  const fin = jourOuvre(s.dateExamen, -1);
+  const j3 = ajoutOuvres(fin, -(Math.max(1, Math.ceil(s.candidats.length / 3)) - 1));
   const gs: GotrmSession = {
-    intitule: "", dateDebut: ajoutOuvres(j3, -2), dateFin: j3, lieu: ctx.epreuve?.adresse || ctx.centre.adresse,
+    intitule: "", dateDebut: ajoutOuvres(j3, -2), dateFin: fin, lieu: ctx.epreuve?.adresse || ctx.centre.adresse,
     jury: ctx.jury.slice(0, 2).map((j) => ({ nom: nomJure(j), qualite: j.qualite })),
     surveillants: ctx.jury[2] ? [nomJure(ctx.jury[2])] : [],
     organisme: { nom: ctx.centre.nom, ville: ctx.centre.ville } as never,
@@ -46,10 +50,10 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
 
 class Remplisseur {
   constructor(private page: PDFPage, private e: Ecriture) {}
-  ecrire([x0, x1, b]: Champ, v: string, size = 10) {
+  ecrire([x0, x1, b]: Champ, v: string, size = 10, place?: number) {
     if (!v) return;
     this.page.drawRectangle({ x: x0 - 0.5, y: this.page.getHeight() - b - 2, width: x1 - x0 + 1, height: 13.5, color: rgb(1, 1, 1) });
-    new Plume(this.page, this.e).texte(v, x0, b - 0.5, size, Math.max(x1 - x0, 30) + 12);
+    new Plume(this.page, this.e).texte(v, x0, b - 0.5, size, place ?? Math.max(x1 - x0, 30) + 12);
   }
   cocher([x, y, w]: [number, number, number]) { new Plume(this.page, this.e).croix(x + w / 2, y + w / 2); }
 }
@@ -60,8 +64,12 @@ async function remplir(charger: ChargeurModele, fichier: string, ctx: ContexteRS
   const pages = pdf.getPages();
   for (let p = 0; p < pages.length; p++) {
     const r = new Remplisseur(pages[p], e);
-    r.ecrire(L.ENTETE.adresse, [ctx.centre.adresse].filter(Boolean).join(", "), 8);
-    r.ecrire(L.ENTETE.siret, ctx.siret || "", 7);
+    const g = ctx.gotrm || {};
+    r.ecrire(L.ENTETE.adresse, ctx.centre.adresse, 9, 300);
+    r.ecrire(L.ENTETE.tel, g.telephone || "", 9, 30);
+    r.ecrire(L.ENTETE.courriel, g.email || "", 9, 230);
+    r.ecrire(L.ENTETE.siret, ctx.siret || "", 8, 34);
+    r.ecrire(L.ENTETE.nda, g.nda || "", 8, 110);
     (valeurs[p] || []).forEach((v, i) => champs[p][i] && r.ecrire(champs[p][i], v, champs[p][i][1] - champs[p][i][0] < 40 ? 9 : 10));
     (cases[p] || []).forEach((i) => casesLayout[p]?.[i] && r.cocher(casesLayout[p][i]));
   }
@@ -91,9 +99,9 @@ export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, 
   return [
     [`${c.prenom} ${c.nom}`, c.adresse, [c.codePostal, c.ville].filter(Boolean).join(" "), c.email,
       `${ctx.epreuve?.adresse || ctx.centre.ville},`, `${ctx.epreuve?.lieu || "d'examen"},`,
-      dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(p.j3), hm(pass ? pass.debut - 15 : p.accueil),
-      dmy(p.remiseProduction), "", ...faitA(ctx, p.convocCandidats)],
-    [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(p.j3), lieuCourt(ctx), dmy(p.convocCandidats)],
+      dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(pass ? pass.debut - 15 : p.accueil),
+      dmy(p.remiseProduction), ctx.gotrm?.telephone || "", ...faitA(ctx, p.convocCandidats)],
+    [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), lieuCourt(ctx), dmy(p.convocCandidats)],
   ];
 }
 
@@ -114,10 +122,10 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const convJury = [];
   for (const j of jury) {
     convJury.push(await remplir(charger, "02_Convocation_jury.pdf", ctx, L.CONVOC_JURY, [
-      [`${j.civilite} ${j.nom}`.trim(), j.qualite || j.statut, j.email || "", lieuComplet(ctx),
-        dmy(p.correction.date), hm(p.correction.debut), hm(p.correction.fin), dmy(p.j3), hm(p.accueilJ3.debut), hm(p.deliberation.fin),
-        String(p.presents), "", "", ...faitA(ctx, p.convocJury)],
-      [`${j.civilite} ${j.nom},`.trim(), `${j.qualite || j.statut},`, dm(p.j1), `${dmy(p.j3)},`, `${ctx.centre.ville},`, dmy(p.convocJury)],
+      [`${j.civilite} ${j.nom}`.trim(), j.qualite || j.statut, j.email || "", ctx.epreuve?.adresse || ctx.centre.ville,
+        dmy(p.correction.date), hm(p.correction.debut), hm(p.correction.fin), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(p.accueilJ3.debut), hm(p.deliberation.fin),
+        String(p.presents), ctx.gotrm?.habilitation || "", dmy(ctx.gotrm?.dateHabilitation || ""), ...faitA(ctx, p.convocJury)],
+      [`${j.civilite} ${j.nom},`.trim(), `${j.qualite || j.statut},`, dm(p.j1), `${dmy(p.jFin)},`, `${ctx.centre.ville},`, dmy(p.convocJury)],
     ], [[], [0, 1, 2]], L.CONVOC_JURY_CASES));
   }
   if (convJury.length) fichiers.push({ chemin: `${com}/02_Convocation_jury.pdf`, donnees: await fusionner(convJury) });
@@ -131,7 +139,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
       lieuComplet(ctx), nomJure(ctx.jury[0]), nomJure(ctx.jury[1]), nomJure(surv),
       dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
       dmy(p.correction.date), hm(p.correction.debut), hm(p.correction.fin), hm(p.correction.duree),
-      dmy(p.j3), hm(p.accueilJ3.debut), hm(p.accueilJ3.fin), ...cand,
+      dmy(grp[0]?.date || p.j3), hm(p.accueilJ3.debut), hm(p.accueilJ3.fin), ...cand,
       dernier ? hm(p.deliberation.debut) : "", dernier ? hm(p.deliberation.fin) : "", dernier ? hm(p.deliberation.fin - p.deliberation.debut) : "",
       ...faitA(ctx, p.convocCandidats)]]));
   }
@@ -152,16 +160,16 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   fichiers.push({ chemin: `${com}/04_Surveillants_emargement.pdf`, donnees: await fusionner(emarg) });
   // 06 — fiche des sujets
   fichiers.push({ chemin: `${com}/06_Sujet_epreuve.pdf`, donnees: await remplir(charger, "06_Sujet_epreuve.pdf", ctx, L.SUJETS, [[
-    dm(p.j1), dmy(p.j3), dmy(p.pliRecu), dmy(p.j1), dmy(p.j2), dmy(p.j1), dmy(p.j1), ...faitA(ctx, p.j1)]]) });
+    dm(p.j1), dmy(p.jFin), dmy(p.pliRecu), dmy(p.j1), dmy(p.j2), dmy(p.j1), dmy(p.j1), ...faitA(ctx, p.j1)]]) });
   // 07 — rapport circonstancié
   const juryTxt = jury.map((j) => `${j.civilite} ${j.nom}`.trim()).join(" et ");
   fichiers.push({ chemin: `${com}/07_Rapport_circonstancie.pdf`, donnees: await remplir(charger, "07_Rapport_circonstancie.pdf", ctx, L.RAPPORT, [
-    [dmy(p.j1), dmy(p.j3), ctx.centre.ville, String(p.inscrits), String(p.presents), dmy(p.pliRecu),
+    [dmy(p.j1), dmy(p.jFin), ctx.centre.ville, String(p.inscrits), String(p.presents), dmy(p.pliRecu),
       dmy(p.j1), hm(p.ouvertureScellee), nomJure(surv), "une armoire fermée à clé du centre", dmy(p.convocCandidats),
       "courriel avec récépissé,", dmy(p.convocJury), `${dmy(p.convocSurveillant)},`, "courriel", `${juryTxt},`, `${nomJure(surv)},`, ctx.epreuve?.lieu || "d'examen"],
     [`(${dmy(p.j1)}),`, `${hm(p.accueil)},`, hm(p.msp.debut), hm(p.msp.fin), `(${dmy(p.j2)}),`, hm(p.msp.debut), hm(p.msp.fin),
-      dmy(p.correction.date), `${dmy(p.j3)},`, "(30 min)", dmy(p.j3), hm(p.deliberation.debut), dmy(p.destruction),
-      "Aucun incident constaté.", "Néant.", `${ctx.centre.ville},`, dmy(p.j3), "responsable du centre"],
+      dmy(p.correction.date), `${p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3)},`, "(30 min)", dmy(p.jFin), hm(p.deliberation.debut), dmy(p.destruction),
+      "Aucun incident constaté.", "Néant.", `${ctx.centre.ville},`, dmy(p.jFin), "responsable du centre"],
   ], [], [], false) });
   return fichiers;
 }

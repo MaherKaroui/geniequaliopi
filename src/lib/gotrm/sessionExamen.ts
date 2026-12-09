@@ -29,11 +29,15 @@ export const hm = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStar
 const H = (h: number, m = 0) => h * 60 + m;
 const DUREE_ENTRETIENS = 140; // 20 + 60 + 30 + 30 min
 const MSP = { debut: H(9), fin: H(14) }; // 5 h
-const PAUSE = { debut: H(12, 30), fin: H(13, 30) };
+/** 3 candidats par jour d'entretiens : 9h00, 13h30 (après le déjeuner) et 15h50. */
+const PAR_JOUR = 3;
+const CRENEAUX = [H(9), H(13, 30), H(15, 50)];
 
-export interface PassageCandidat { candidat: GotrmCandidat; debut: number; fin: number; }
+export interface PassageCandidat { candidat: GotrmCandidat; debut: number; fin: number; /** jour d'entretien (3 candidats au plus par jour) */ date: string; }
 export interface PlanSession {
   j1: string; j2: string; j3: string;
+  /** dernier jour d'entretiens (délibération) ; = j3 jusqu'à 3 candidats */
+  jFin: string;
   accueil: number; msp: { debut: number; fin: number };
   correction: { date: string; debut: number; fin: number; duree: number };
   accueilJ3: { debut: number; fin: number };
@@ -52,20 +56,22 @@ export function planSessionExamen(s: GotrmSession): PlanSession {
   const base = s.dateDebut || tri.find((c) => c.msp1Date)?.msp1Date || iso(new Date());
   const j1 = jourOuvre(base);
   const j2 = ajoutOuvres(j1, 1);
-  const j3 = s.dateFin && s.dateFin > j2 ? jourOuvre(s.dateFin) : ajoutOuvres(j2, 1);
   const n = presents.length;
-  const dureeCorr = Math.max(60, 45 * n);
+  const nJours = Math.max(1, Math.ceil(n / PAR_JOUR));
+  let j3 = s.dateFin && s.dateFin > j2 ? jourOuvre(s.dateFin) : ajoutOuvres(j2, 1);
+  if (s.dateFin && s.dateFin > j2 && nJours > 1) j3 = ajoutOuvres(j3, -(nJours - 1));
+  if (j3 <= j2) j3 = ajoutOuvres(j2, 1);
+  const jFin = ajoutOuvres(j3, nJours - 1);
+  const dureeCorr = Math.min(210, Math.max(60, 45 * n));
   const corrDebut = MSP.fin + 30;
-  const passages: PassageCandidat[] = [];
-  let t = H(9);
-  for (const c of presents) {
-    if (t < PAUSE.fin && t + DUREE_ENTRETIENS > PAUSE.debut && t >= H(11)) t = PAUSE.fin;
-    passages.push({ candidat: c, debut: t, fin: t + DUREE_ENTRETIENS });
-    t += DUREE_ENTRETIENS;
-  }
-  const delib = { debut: t, fin: t + 30 + 10 * Math.max(0, n - 1) };
+  const passages: PassageCandidat[] = presents.map((c, i) => {
+    const debut = CRENEAUX[i % PAR_JOUR];
+    return { candidat: c, debut, fin: debut + DUREE_ENTRETIENS, date: ajoutOuvres(j3, Math.floor(i / PAR_JOUR)) };
+  });
+  const t = passages.length ? passages[passages.length - 1].fin : H(9);
+  const delib = { debut: t, fin: t + 30 + 10 * Math.max(0, (n - 1) % PAR_JOUR) };
   return {
-    j1, j2, j3, accueil: H(8, 30), msp: MSP,
+    j1, j2, j3, jFin, accueil: H(8, 30), msp: MSP,
     correction: { date: j2, debut: corrDebut, fin: corrDebut + dureeCorr, duree: dureeCorr },
     accueilJ3: { debut: H(8, 30), fin: H(9) },
     passages, deliberation: delib,
@@ -75,7 +81,7 @@ export function planSessionExamen(s: GotrmSession): PlanSession {
     remiseProduction: jourOuvre(ajoutJours(j1, -7), -1),
     pliRecu: ajoutOuvres(j1, -10),
     ouvertureScellee: H(8),
-    destruction: j3,
+    destruction: jFin,
     inscrits: s.candidats.length, presents: n,
     jury: s.jury.map((j) => j.nom.trim()).filter(Boolean),
     surveillants: s.surveillants.map((x) => x.trim()).filter(Boolean),
@@ -150,7 +156,7 @@ export function buildConvocationExamen(s: GotrmSession, c: GotrmCandidat): strin
   ${tbl(["Date", "Heure d'arrivée", "Épreuve"], [
     [`Jour 1 : ${d(p.j1)}`, arr, "Étude de cas, partie 1 (5 h)"],
     [`Jour 2 : ${d(p.j2)}`, arr, "Étude de cas, partie 2 (5 h)"],
-    [`Jour 3 : ${d(p.j3)}`, pass ? hm(pass.debut - 15) : arr, `Entretiens avec le jury (2 h 20)${pass ? ` — passage de ${hm(pass.debut)} à ${hm(pass.fin)}` : ""}`],
+    [`Jour 3 : ${d(pass?.date || p.j3)}`, pass ? hm(pass.debut - 15) : arr, `Entretiens avec le jury (2 h 20)${pass ? ` — passage de ${hm(pass.debut)} à ${hm(pass.fin)}` : ""}`],
   ])}
   <p class="small">Le jour 3 comprend la reprise de vos travaux (20 min), l'entretien technique (1 h), le questionnement à partir de votre production (30 min) et l'entretien final (30 min).</p>
   <h3>À apporter</h3><ul><li>Pièce d'identité en cours de validité</li><li>Dossier Professionnel (DP) complété et signé</li><li>Livret de suivi des évaluations en cours de formation (ECF)</li><li>Production écrite réalisée en entreprise pour le questionnement, à remettre au plus tard le ${d(p.remiseProduction)}</li></ul>
@@ -158,7 +164,7 @@ export function buildConvocationExamen(s: GotrmSession, c: GotrmCandidat): strin
   <p>Nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p>
   ${fait(s, p.convocCandidats)}
   ${page(`<h1>RÉCÉPISSÉ DE REMISE DE CONVOCATION</h1>
-  <p>Je soussigné(e) <b>${esc(nom)}</b>, reconnais avoir reçu ce jour ma convocation à la session d'examen du Titre Professionnel ${esc(GOTRM_TITRE.intitule)}, qui se déroulera les ${d(p.j1)}, ${d(p.j2)} et ${d(p.j3)} à ${esc(lieuDe(s))}.</p>
+  <p>Je soussigné(e) <b>${esc(nom)}</b>, reconnais avoir reçu ce jour ma convocation à la session d'examen du Titre Professionnel ${esc(GOTRM_TITRE.intitule)}, qui se déroulera les ${d(p.j1)}, ${d(p.j2)} et ${d(pass?.date || p.j3)} à ${esc(lieuDe(s))}.</p>
   ${tbl(["Mode de remise", "Date de remise"], [["☐ En main propre &nbsp; ☐ Courrier recommandé &nbsp; ☒ Courriel", d(p.convocCandidats)]])}
   <div class="sign-grid"><div class="sign-box">Signature du candidat</div><div class="sign-box">Pour ${esc(s.organisme.nom)}</div></div>`)}`;
   return wrap(s, "CONVOCATION À LA SESSION D'EXAMEN", body);
@@ -172,7 +178,7 @@ export function buildConvocationsJury(s: GotrmSession): string {
     <p>Nous vous remercions d'avoir accepté de siéger en qualité de membre du jury pour la session du Titre Professionnel ${esc(titre)}, et vous prions de vous présenter à ${esc(lieuDe(s))} selon le calendrier suivant :</p>
     ${tbl(["Date", "Horaires", "Mission"], [
       [d(p.correction.date), `${hm(p.correction.debut)} à ${hm(p.correction.fin)}`, "Correction des études de cas"],
-      [d(p.j3), `${hm(p.accueilJ3.debut)} à ${hm(p.deliberation.fin)}`, "Entretiens des candidats et délibération"],
+      [p.jFin !== p.j3 ? `${d(p.j3)} au ${d(p.jFin)}` : d(p.j3), `${hm(p.accueilJ3.debut)} à ${hm(p.deliberation.fin)}`, "Entretiens des candidats et délibération"],
     ])}
     <p>Candidats : <b>${p.presents}</b> candidat(s), liste jointe : ${p.passages.map((x) => esc(gotrmCandidatNomComplet(x.candidat))).join(", ")}.</p>
     <p>Le REAC et le référentiel d'évaluation du titre, le dossier jury, les dossiers professionnels et les productions des candidats vous seront remis sur place.</p>
@@ -198,7 +204,7 @@ export function buildPlanningExamen(s: GotrmSession): string {
     r(`<b>Jour 2</b><br>${d(p.j2)}`, `${hm(p.msp.debut)} à ${hm(p.msp.fin)}`, "Étude de cas, partie 2 (annexe 2)", "5 h"),
     r(d(p.j2), `${hm(p.correction.debut)} à ${hm(p.correction.fin)}`, "Correction des travaux par le jury", hm(p.correction.duree)),
     r(`<b>Jour 3</b><br>${d(p.j3)}`, `${hm(p.accueilJ3.debut)} à ${hm(p.accueilJ3.fin)}`, "Accueil et contrôle des identités", "30 min"),
-    ...p.passages.map((x, i) => r("", `${hm(x.debut)} à ${hm(x.fin)}`, `Candidat ${i + 1} : <b>${esc(gotrmCandidatNomComplet(x.candidat))}</b><br>Reprise des travaux (20 min), entretien technique (1 h), questionnement (30 min), entretien final (30 min)`, "2 h 20")),
+    ...p.passages.map((x, i) => r(x.date !== p.j3 && i % 3 === 0 ? `<b>Jour 3</b><br>${d(x.date)}` : "", `${hm(x.debut)} à ${hm(x.fin)}`, `Candidat ${i + 1} : <b>${esc(gotrmCandidatNomComplet(x.candidat))}</b><br>Reprise des travaux (20 min), entretien technique (1 h), questionnement (30 min), entretien final (30 min)`, "2 h 20")),
     r("", `${hm(p.deliberation.debut)} à ${hm(p.deliberation.fin)}`, "Délibération du jury", hm(p.deliberation.fin - p.deliberation.debut)),
   ];
   const body = `<p>Lieu : ${esc(lieuDe(s))}${s.salle ? `, salle ${esc(s.salle)}` : ""}${p.jury.length ? `<br>Jury : ${p.jury.map(esc).join(" et ")}` : ""}${p.surveillants.length ? `<br>Surveillant : ${p.surveillants.map(esc).join(", ")}` : ""}</p>
@@ -265,8 +271,8 @@ export function buildRapportCirconstancie(s: GotrmSession): string {
   ${page(`<h1>RAPPORT CIRCONSTANCIÉ (SUITE)</h1><h2>6. Mise en situation professionnelle (10 h sur deux jours)</h2><p>Jour 1 (${d(p.j1)}), partie 1 : accueil à ${hm(p.accueil)}, contrôle des identités, émargement et dépôt des téléphones. Les fichiers du dossier « GOTRM_AC1_01v01 » ont été copiés sur les postes juste avant le début, puis l'annexe 1 a été distribuée. Épreuve de ${hm(p.msp.debut)} à ${hm(p.msp.fin)}. Les candidats ont remis leurs travaux imprimés, brouillons et sujets au surveillant ; les fichiers ont été supprimés des postes.</p>
   <p>Jour 2 (${d(p.j2)}), partie 2 : même déroulé avec le dossier « GOTRM_AC2_01v01 » et l'annexe 2, de ${hm(p.msp.debut)} à ${hm(p.msp.fin)}. L'annexe 2 a été conservée en lieu sécurisé jusqu'à ce moment.</p>
   <h2>7. Correction</h2><p>Le jury a corrigé les travaux le ${d(p.correction.date)}, de ${hm(p.correction.debut)} à ${hm(p.correction.fin)}, sans annoter les copies, en renseignant le guide d'observation de l'étude de cas et la partie « mise en situation » de la grille GJ1.</p>
-  <h2>8. Entretiens</h2><p>Le ${d(p.j3)}, chaque candidat a repris connaissance de ses travaux pendant 20 minutes en présence du surveillant, puis a passé l'entretien technique (1 h), le questionnement à partir de sa production (30 min) et l'entretien final (30 min), conformément au planning (pièce 03), de ${hm(p.passages[0]?.debut ?? H(9))} à ${hm(p.passages.at(-1)?.fin ?? H(9))}. Le jury disposait des dossiers professionnels et des résultats des évaluations en cours de formation.</p>
-  <h2>9. Délibération et clôture</h2><p>Le jury a délibéré le ${d(p.j3)} à ${hm(p.deliberation.debut)} et a signé les grilles GJ1 et GJ2. Les sujets ont été restitués par les candidats et les dossiers restants détruits le ${d(p.destruction)}.</p>
+  <h2>8. Entretiens</h2><p>${p.jFin !== p.j3 ? `Du ${d(p.j3)} au ${d(p.jFin)}` : `Le ${d(p.j3)}`}, chaque candidat a repris connaissance de ses travaux pendant 20 minutes en présence du surveillant, puis a passé l'entretien technique (1 h), le questionnement à partir de sa production (30 min) et l'entretien final (30 min), conformément au planning (pièce 03), de ${hm(p.passages[0]?.debut ?? H(9))} à ${hm(p.passages.at(-1)?.fin ?? H(9))}. Le jury disposait des dossiers professionnels et des résultats des évaluations en cours de formation.</p>
+  <h2>9. Délibération et clôture</h2><p>Le jury a délibéré le ${d(p.jFin)} à ${hm(p.deliberation.debut)} et a signé les grilles GJ1 et GJ2. Les sujets ont été restitués par les candidats et les dossiers restants détruits le ${d(p.destruction)}.</p>
   <h2>10. Incidents</h2><p>Aucun incident n'a été constaté au cours de la session.</p>
   <h2>11. Observations</h2><p>${p.inscrits > p.presents ? `${p.inscrits - p.presents} candidat(s) inscrit(s) n'ont pas composé (dossier incomplet).` : "Néant."}</p>
   ${fait(s, p.j3)}`)}`;
