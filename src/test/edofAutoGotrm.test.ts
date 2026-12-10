@@ -101,6 +101,12 @@ describe("GOTRM modèles Word", () => {
     if (process.env.GOTRM_SIG) { const g = await genererSessionGotrm("X", s, ctxS, charger); mkdirSync("/tmp/gw", { recursive: true }); for (const x of g) writeFileSync(join("/tmp/gw", "P_" + x.chemin.replace(/\//g, "_")), x.donnees); }
     expect(f.every((x) => x.chemin.endsWith(".docx") || /(05_Grille_1_jury|08_Grille_entretien_final)\.pdf$/.test(x.chemin))).toBe(true);
     expect(f.filter((x) => x.chemin.includes("02_Convocation_jury"))).toHaveLength(2);
+    const emargements = f.filter((x) => x.chemin.includes("04_Surveillants_emargement"));
+    expect(emargements.map((x) => x.chemin.split("/").pop())).toEqual(["04_Surveillants_emargement.docx"]);
+    const emargXml = await (await JSZip.loadAsync(emargements[0].donnees)).file("word/document.xml")!.async("string");
+    const emargTexte = emargXml.replace(/<[^>]+>/g, "");
+    expect(emargTexte.match(/FEUILLE D'ÉMARGEMENT - ENTRETIENS DU/g)).toHaveLength(2);
+    for (const c of s.candidats) expect(emargTexte).toContain(`${c.prenom} ${c.nom}`);
     const txt = async (n: string) => (await (await JSZip.loadAsync(f.find((x) => x.chemin.includes(n))!.donnees)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
     const c = await txt("01_Convocation_candidat");
     expect(c).toContain("Test A");

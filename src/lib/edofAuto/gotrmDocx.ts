@@ -247,6 +247,54 @@ function enfantsCorps(xml: string): { d: number; f: number; x: string }[] {
 
 /** Bloc du modèle (mise en page de conversion PDF) remplacé par une version Word propre. */
 export interface BlocDocx { de: string; a: string; xml: string; inclus?: boolean }
+
+/** Same-template surveillance pack: keep the introduction once, append each dated sheet. */
+export async function regrouperEmargementsDocx(docs: Uint8Array[]): Promise<Uint8Array> {
+  if (docs.length === 1) return docs[0];
+  if (!docs.length) throw new Error("Aucun émargement à regrouper");
+  const zip = await JSZip.loadAsync(docs[0]);
+  let xml = await zip.file("word/document.xml")!.async("string");
+  let rels = await zip.file("word/_rels/document.xml.rels")!.async("string");
+  let types = await zip.file("[Content_Types].xml")!.async("string");
+  for (let i = 1; i < docs.length; i++) {
+    const source = await JSZip.loadAsync(docs[i]);
+    const document = await source.file("word/document.xml")!.async("string");
+    const enfants = enfantsCorps(document);
+    const debut = enfants.findIndex((e) => texteDe(e.x).includes("FEUILLE D'ÉMARGEMENT"));
+    if (debut < 0) throw new Error("Feuille d'émargement introuvable");
+    let feuille = enfants.slice(debut).map((e) => e.x).join("");
+    // The explicit page break below replaces the template's heading break.
+    feuille = feuille.replace(/<w:pageBreakBefore\b[^>]*\/>/g, "");
+    const relations = await source.file("word/_rels/document.xml.rels")!.async("string");
+    const correspondances = new Map<string, string>();
+    for (const match of relations.matchAll(/<Relationship\b[^>]*\/>/g)) {
+      const relation = match[0];
+      const id = relation.match(/\bId="([^"]+)"/)?.[1];
+      const target = relation.match(/\bTarget="([^"]+)"/)?.[1];
+      if (!id || !target || !/\/image"/.test(relation) || !feuille.includes(`r:embed="${id}"`)) continue;
+      const nouveauId = `rIdEmarg${i}_${correspondances.size}`;
+      const nouveauTarget = `media/emarg${i}_${target.split("/").pop()}`;
+      zip.file(`word/${nouveauTarget}`, await source.file(`word/${target}`)!.async("uint8array"));
+      correspondances.set(id, nouveauId);
+      rels = rels.replace("</Relationships>", relation.replace(`Id="${id}"`, `Id="${nouveauId}"`).replace(`Target="${target}"`, `Target="${nouveauTarget}"`) + "</Relationships>");
+    }
+    feuille = feuille.replace(/r:embed="([^"]+)"/g, (all, id) => correspondances.has(id) ? `r:embed="${correspondances.get(id)}"` : all);
+    const sourceTypes = await source.file("[Content_Types].xml")!.async("string");
+    for (const match of sourceTypes.matchAll(/<Default\b[^>]*\/>/g)) {
+      const extension = match[0].match(/Extension="([^"]+)"/)?.[1];
+      if (extension && !types.includes(`Extension="${extension}"`)) types = types.replace("</Types>", match[0] + "</Types>");
+    }
+    const fin = xml.lastIndexOf("<w:sectPr");
+    const position = fin >= 0 ? fin : xml.indexOf("</w:body>");
+    xml = xml.slice(0, position) + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + feuille + xml.slice(position);
+  }
+  let imageId = 10000;
+  xml = xml.replace(/(<wp:docPr\b[^>]*\bid=")\d+("[^>]*>)/g, (_all, avant, apres) => `${avant}${++imageId}${apres}`);
+  zip.file("word/document.xml", xml);
+  zip.file("word/_rels/document.xml.rels", rels);
+  zip.file("[Content_Types].xml", types);
+  return zip.generateAsync({ type: "uint8array" });
+}
 function remplacerBlocs(xml: string, b: BlocDocx): string {
   const e = enfantsCorps(xml);
   const i = e.findIndex((x) => texteDe(x.x).includes(b.de));

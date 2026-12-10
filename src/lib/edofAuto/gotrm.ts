@@ -12,7 +12,7 @@ import { ECRITURE_PV, ecriture, policeImprimee, type Ecriture } from "./manuscri
 import { slug, type ChargeurModele, type ContexteRS7650, type FichierPack, type Jure } from "./rs7650Pdf";
 import { cleCandidat, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
-import { listeCases, remplirDocx, tableauLibelles, type BlocDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
+import { listeCases, remplirDocx, regrouperEmargementsDocx, tableauLibelles, type BlocDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
 import type { Champ } from "./gotrmLayout";
 import { planningGotrmDocx, rapportGotrmDocx } from "./gotrmCorrige";
 import { FICHIER_GRILLE_GOTRM, remplirGrilleGotrm } from "./gotrmGrille";
@@ -385,7 +385,8 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
       };
     })()));
   }
-  await pousser(`${com}/04_Surveillants_emargement.pdf`, emarg);
+  if (word) fichiers.push({ chemin: `${com}/04_Surveillants_emargement.docx`, donnees: await regrouperEmargementsDocx(emarg) });
+  else await pousser(`${com}/04_Surveillants_emargement.pdf`, emarg);
   // 06 — fiche des sujets
   fichiers.push({ chemin: ext(`${com}/06_Sujet_epreuve.pdf`), donnees: await remplir(charger, "06_Sujet_epreuve.pdf", ctx, L.SUJETS, [[
     dm(p.j1), dmy(p.jFin), dmy(p.pliRecu), dmy(p.j1), dmy(p.j2), dmy(p.j1), dmy(p.j1), ...faitA(ctx, p.j1)]]) });
