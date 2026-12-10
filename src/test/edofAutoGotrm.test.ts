@@ -62,7 +62,7 @@ describe("GOTRM modèles Word", () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
     const sig = process.env.GOTRM_SIG ? new Uint8Array(readFileSync(process.env.GOTRM_SIG)) : new Uint8Array();
     const ctxS = process.env.GOTRM_SIG ? { ...ctx, signatures: { signatureCentre: sig, tamponCentre: sig, jurys: [sig, sig, sig], candidats: Object.fromEntries(s.candidats.map((c) => [c.numeroDossier, sig])) } } : ctx;
-    const f = await genererSessionGotrm("X", s, ctxS, charger, undefined, "docx");
+    const f = await genererSessionGotrm("X", s, ctxS, charger, undefined, "docx"); if (process.env.GOTRM_W) { mkdirSync("/tmp/go", { recursive: true }); for (const x of f) writeFileSync(join("/tmp/go", x.chemin.replace(/\//g, "_")), x.donnees); }
     if (process.env.GOTRM_SIG) { const g = await genererSessionGotrm("X", s, ctxS, charger); mkdirSync("/tmp/gw", { recursive: true }); for (const x of g) writeFileSync(join("/tmp/gw", "P_" + x.chemin.replace(/\//g, "_")), x.donnees); }
     expect(f.every((x) => x.chemin.endsWith(".docx") || /(05_Grille_1_jury|08_Grille_entretien_final)\.pdf$/.test(x.chemin))).toBe(true);
     expect(f.filter((x) => x.chemin.includes("02_Convocation_jury"))).toHaveLength(2);

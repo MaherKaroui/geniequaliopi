@@ -263,7 +263,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   if (convJury.length) await pousser(`${com}/02_Convocation_jury.pdf`, convJury, jury.map((j) => j.nom));
   // 03 — planning (3 candidats par page, page reprise au-delà)
   // Word : modèle de planning corrigé fourni par le centre (10/12/2026), un seul fichier pour toute la session
-  if (word) fichiers.push({ chemin: `${com}/03_Planning_session.docx`, donnees: await planningGotrmDocx(await charger("03_Planning_session.docx"), { p, s, ctx }) });
+  if (word) fichiers.push({ chemin: `${com}/03_Planning_session.docx`, donnees: await planningGotrmDocx(await charger("03_Planning_session.docx"), { p, s, ctx }, fichiers.find((f) => f.chemin.endsWith(".docx"))?.donnees as Uint8Array | undefined) });
   else {
   const plannings = [];
   for (let k = 0; k < Math.max(1, p.passages.length); k += 3) {
@@ -317,7 +317,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     dm(p.j1), dmy(p.jFin), dmy(p.pliRecu), dmy(p.j1), dmy(p.j2), dmy(p.j1), dmy(p.j1), ...faitA(ctx, p.j1)]]) });
   // 07 — rapport circonstancié
   const juryTxt = jury.map((j) => `${j.civilite} ${j.nom}`.trim()).join(" et ");
-  if (word) fichiers.push({ chemin: `${com}/07_Rapport_circonstancie.docx`, donnees: await rapportGotrmDocx(await charger("07_Rapport_circonstancie.docx"), { p, s, ctx }) });
+  if (word) fichiers.push({ chemin: `${com}/07_Rapport_circonstancie.docx`, donnees: await rapportGotrmDocx(await charger("07_Rapport_circonstancie.docx"), { p, s, ctx }, fichiers.find((f) => f.chemin.endsWith(".docx"))?.donnees as Uint8Array | undefined) });
   else   fichiers.push({ chemin: ext(`${com}/07_Rapport_circonstancie.pdf`), donnees: await remplir(charger, "07_Rapport_circonstancie.pdf", ctx, L.RAPPORT, [
     [dmy(p.j1), dmy(p.jFin), villeEpreuve(ctx), String(p.inscrits), String(p.presents), dmy(p.pliRecu),
       dmy(p.j1), hm(p.ouvertureScellee), nomJure(surv), "une armoire fermée à clé du centre.", dmy(p.convocCandidats),

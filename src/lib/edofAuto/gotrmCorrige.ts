@@ -35,10 +35,12 @@ const Maj = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const nomFamille = (n: string) => n.toUpperCase();
 const personne = (j?: Jure, civ = false) => (j?.nom ? `${civ && j.civilite ? `${j.civilite} ` : ""}${j.nom}`.trim() : "");
 
-const run = (t: string, o: { b?: boolean; sz?: number } = {}) => `<w:r>${o.b || o.sz ? `<w:rPr>${o.b ? "<w:b/>" : ""}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ""}</w:rPr>` : ""}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+// même écriture que les autres pièces Word : Calibri noir, corps 10,5 pt
+const RPR = (b?: boolean, sz = 21) => `<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${b ? "<w:b/>" : '<w:b w:val="0"/>'}<w:color w:val="000000"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>`;
+const run = (t: string, o: { b?: boolean; sz?: number } = {}) => `<w:r>${RPR(o.b, o.sz)}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
 const br = "<w:r><w:br/></w:r>";
 const para = (contenu: string, ppr = "") => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${contenu}</w:p>`;
-const titre2 = (t: string) => para(run(t), '<w:pStyle w:val="Heading2"/>');
+const titre2 = (t: string) => para(run(t, { b: true, sz: 22 }), '<w:keepNext/><w:spacing w:before="200" w:after="80"/>');
 const lignes = (ls: string[], o: { b?: boolean; sz?: number } = {}) => ls.filter(Boolean).map((l, i) => (i ? br : "") + run(l, o)).join("");
 
 async function ouvrir(modele: ArrayBuffer | Uint8Array) {
@@ -60,23 +62,21 @@ const adresseVille = (a = "", v = "") => (a && v && a.toLowerCase().includes(v.t
 const joursOraux = (p: PlanSession) => [...new Set(p.passages.map((x) => x.date))];
 
 /** Planning de session (modèle corrigé) : écrits, corrections, un tableau de passages par jour d'oraux, bilan. */
-export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donnees): Promise<Uint8Array> {
+export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donnees, ref?: Uint8Array): Promise<Uint8Array> {
   const { p, s, ctx } = d; const I = infos(d);
   const { zip, debut, fin } = await ouvrir(modele);
   const n = p.passages.length;
   const corr2 = ajoutOuvres(p.j2, 1);
   const jours = joursOraux(p);
   const g = ctx.gotrm || {};
-  const cell = (t: string, w: number, entete = false) => `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/>${entete ? '<w:shd w:fill="E4EAF2"/>' : ""}</w:tcPr><w:p><w:pPr><w:spacing w:after="60" w:before="60"/></w:pPr><w:r><w:rPr>${entete ? "<w:b/>" : '<w:b w:val="0"/>'}<w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p></w:tc>`;
-  const W = [2551, 1814, 1814, 1814];
+  const cell = (t: string, w: number, entete = false) => `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/></w:tcPr><w:p><w:pPr><w:spacing w:after="60" w:before="60"/></w:pPr><w:r>${RPR(entete, 20)}<w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p></w:tc>`;
+  const W = [2700, 2320, 2320, 2320];
   const tr = (cs: string[], e = false) => `<w:tr>${cs.map((c, i) => cell(c, W[i], e)).join("")}</w:tr>`;
   const tableau = (date: string) => `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:type="auto" w:w="0"/><w:tblLayout w:type="fixed"/><w:tblLook w:firstColumn="1" w:firstRow="1" w:lastColumn="0" w:lastRow="0" w:noHBand="0" w:noVBand="1" w:val="04A0"/></w:tblPr><w:tblGrid>${W.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${tr(["Candidat", "Entretien technique", "Questionnement", "Entretien final"], true)}${p.passages.filter((x) => x.date === date).map((x) => tr([`${nomFamille(x.candidat.nom)} ${x.candidat.prenom}`.trim(), `${h2(x.debut)}–${h2(x.debut + 60)}`, `${h2(x.debut + 60)}–${h2(x.debut + 90)}`, `${h2(x.debut + 90)}–${h2(x.debut + 120)}`])).join("")}</w:tbl>`;
   const reprises = [...new Set(p.passages.filter((x) => x.date === jours[0]).map((x) => x.debut))].map((m) => `${h2(m - 20)}–${h2(m)}`);
   const listeR = reprises.length > 1 ? `${reprises.slice(0, -1).join(", ")} et ${reprises.at(-1)}` : reprises[0] || "";
   const corps = [
-    para(run(`${ctx.centre.nom || ""} • Organisme de formation`, { b: true })),
-    para(run([adresseVille(ctx.centre.adresse, ctx.centre.ville), g.email].filter(Boolean).join(" • "))),
-    para(run("PLANNING DE SESSION D’EXAMEN", { b: true, sz: 34 }), '<w:jc w:val="center"/>'),
+    para(run("PLANNING DE SESSION D’EXAMEN", { b: true, sz: 28 }), '<w:jc w:val="center"/>'),
     para(run(["GOTRM – TP-01329 (référentiel d’évaluation millésime 03)", I.session ? `Session n° ${I.session}` : "", `${n} candidat${n > 1 ? "s" : ""}`].filter(Boolean).join(" • "), { b: true })),
     para(run([`Écrits : ${intervalle(p.j1, p.j2, "et")}`, jours.length ? `Oraux : ${intervalle(jours[0], jours.at(-1)!)}` : "", I.lieu ? `Site : ${I.lieu}` : ""].filter(Boolean).join(" | "))),
     para(run("Planning des passages devant le jury.")),
@@ -88,20 +88,21 @@ export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Don
     ...jours.flatMap((j) => [titre2(`${dmy(j)} – Passages devant le jury`), tableau(j)]),
     para(lignes([[
       I.jury.length ? `Jury : ${I.jury.map((j) => personne(j)).join(" et ")}` : "", I.resp ? `Responsable : ${I.resp}` : "", I.surv ? `Surveillant : ${personne(I.surv)}` : "",
-    ].filter(Boolean).join(" • ")], { sz: 18 }), '<w:spacing w:after="40"/>'),
-    para(run(`Bilan : 10 h de mise en situation par candidat (sous surveillance, hors présence du jury). Mobilisation du jury : 13 h de correction ; ${2 * n} h d’oraux ; 1 h de délibération, soit ${14 + 2 * n} h hors préparation. Délibération et clôture le ${dmy(p.jFin)} de ${h2(p.deliberation.debut)} à ${h2(p.deliberation.fin)}.`, { sz: 18 }), '<w:spacing w:after="40"/>'),
+    ].filter(Boolean).join(" • ")], { sz: 20 }), '<w:spacing w:after="40"/>'),
+    para(run(`Bilan : 10 h de mise en situation par candidat (sous surveillance, hors présence du jury). Mobilisation du jury : 13 h de correction ; ${2 * n} h d’oraux ; 1 h de délibération, soit ${14 + 2 * n} h hors préparation. Délibération et clôture le ${dmy(p.jFin)} de ${h2(p.deliberation.debut)} à ${h2(p.deliberation.fin)}.`, { sz: 20 }), '<w:spacing w:after="40"/>'),
     para(lignes([
       `Pause déjeuner du jury : 12h00–13h00. Convocations initiales inchangées. Durée de passage devant le jury : 2 h par candidat (entretien technique 1 h, questionnement à partir de production(s) 30 min, entretien final 30 min ; durée totale de l’épreuve : 12 h par candidat). Le référentiel d’évaluation prévoit 20 minutes de reprise des travaux en salle dédiée, sous surveillance avant chaque entretien technique, en dehors du temps de passage devant le jury.`,
       listeR ? `Reprise des travaux chaque jour : ${listeR}${I.salle || I.surv ? ` (${[I.salle ? `salle ${I.salle}` : "", I.surv ? `surveillant : ${personne(I.surv)}` : ""].filter(Boolean).join(", ")})` : ""}.` : "",
     ])),
   ];
-  void s;
+  void s; void g;
   zip.file("word/document.xml", debut + corps.join("") + fin);
+  await habiller(zip, ref);
   return zip.generateAsync({ type: "uint8array" });
 }
 
 /** Rapport circonstancié (modèle corrigé). */
-export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donnees): Promise<Uint8Array> {
+export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donnees, ref?: Uint8Array): Promise<Uint8Array> {
   const { p, ctx } = d; const I = infos(d);
   const { zip, debut, fin } = await ouvrir(modele);
   const g = ctx.gotrm || {};
@@ -111,7 +112,7 @@ export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donn
   const corr2 = ajoutOuvres(p.j2, 1);
   const salle = I.salle ? `La salle ${I.salle}` : "La salle d’examen";
   const corps = [
-    para(run("Rapport circonstancié de la session"), '<w:pStyle w:val="Title"/>'),
+    para(run("RAPPORT CIRCONSTANCIÉ DE LA SESSION", { b: true, sz: 28 }), '<w:jc w:val="center"/><w:spacing w:after="200"/>'),
     titre2("1. Objet"),
     para(run(`Session du titre professionnel Gestionnaire des opérations de transport routier de marchandises, organisée par ${ctx.centre.nom}${I.ville ? ` à ${I.ville}` : ""} du ${intervalle(p.j1, p.jFin)}. ${Maj(nl)} candidat${pl ? "s inscrits et présents" : " inscrit et présent"} ; ${lettres(nj)} membre${nj > 1 ? "s" : ""} du jury.`)),
     titre2("2. Pli d’examen et confidentialité"),
@@ -151,5 +152,36 @@ export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donn
     const x = await zip.file(f)!.async("string");
     zip.file(f, x.replace(/<w:t([^>]*)>SPACE CONSEILS – SIRET[^<]*<\/w:t>/, `<w:t xml:space="preserve">${esc([ctx.centre.nom, ctx.siret ? `SIRET ${ctx.siret}` : "", g.nda ? `NDA ${g.nda}` : ""].filter(Boolean).join(" – "))}</w:t>`));
   }
+  await habiller(zip, ref);
   return zip.generateAsync({ type: "uint8array" });
+}
+
+/** Même habillage que les autres pièces Word : en-tête, pied, format et marges repris d'une pièce déjà générée. */
+async function habiller(zip: JSZip, ref?: Uint8Array) {
+  if (!ref) return;
+  const r = await JSZip.loadAsync(ref);
+  const hdr = await r.file("word/header1.xml")?.async("string"), ftr = await r.file("word/footer1.xml")?.async("string");
+  const rdoc = await r.file("word/document.xml")!.async("string");
+  const rs = rdoc.slice(rdoc.lastIndexOf("<w:sectPr"));
+  if (!hdr || !ftr) return;
+  zip.file("word/header1.xml", hdr); zip.file("word/footer1.xml", ftr);
+  const rp = "word/_rels/document.xml.rels";
+  let rels = await zip.file(rp)!.async("string");
+  const id = (type: string) => rels.match(new RegExp(`Id="([^"]+)"[^>]*relationships/${type}"[^>]*Target="${type}1\\.xml"`))?.[1];
+  let ih = id("header"), iF = id("footer");
+  if (!ih) { ih = "rIdGotrmHdr"; rels = rels.replace("</Relationships>", `<Relationship Id="${ih}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>`); }
+  if (!iF) { iF = "rIdGotrmFtr"; rels = rels.replace("</Relationships>", `<Relationship Id="${iF}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`); }
+  zip.file(rp, rels);
+  const ctp = "[Content_Types].xml"; let ct = await zip.file(ctp)!.async("string");
+  if (!ct.includes("/word/header1.xml")) ct = ct.replace("</Types>", '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');
+  if (!ct.includes("/word/footer1.xml")) ct = ct.replace("</Types>", '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
+  zip.file(ctp, ct);
+  let doc = await zip.file("word/document.xml")!.async("string");
+  const s = doc.lastIndexOf("<w:sectPr");
+  const pg = (t: string) => rs.match(new RegExp(`<w:${t} [^>]*/>`))?.[0] || "";
+  const sect = doc.slice(s).replace(/<w:(header|footer)Reference[^>]*\/>/g, "").replace(/^<w:sectPr[^>]*>/, (o) => `${o}<w:headerReference w:type="default" r:id="${ih}"/><w:footerReference w:type="default" r:id="${iF}"/>`)
+    .replace(/<w:pgSz [^>]*\/>/, pg("pgSz")).replace(/<w:pgMar [^>]*\/>/, pg("pgMar"));
+  doc = doc.slice(0, s) + sect;
+  if (!/xmlns:r=/.test(doc.slice(0, 2000))) doc = doc.replace("<w:document ", '<w:document xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+  zip.file("word/document.xml", doc);
 }
