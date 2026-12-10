@@ -13,6 +13,8 @@ import { genererSessionGotrm, planGotrm } from "@/lib/edofAuto/gotrm";
 import { mailsConvocationsGotrm } from "@/lib/edofAuto/gotrmMails";
 import { CRITERES_GRILLE_GOTRM, type ReponsesGrille } from "@/lib/edofAuto/gotrmGrille";
 import type { ContexteRS7650, Jure } from "@/lib/edofAuto/rs7650Pdf";
+/** Les épreuves GOTRM se tiennent toujours à Nanterre (demande du 10/12/2026). */
+const ADRESSE_NANTERRE = "183 avenue Georges Clemenceau, 92000 Nanterre";
 
 type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" | "adresse" | "codePostal" | "ville" | "email" | "telephone" | "numeroDossier"> & { signature?: string; grille?: ReponsesGrille };
 interface Form {
@@ -30,7 +32,7 @@ const aNom = (c: Cand) => !!(c.nom.trim() || c.prenom.trim());
 const candVide = (): Cand => ({ civilite: "", prenom: "", nom: "", dateNaissance: "", adresse: "", codePostal: "", ville: "", email: "", telephone: "", numeroDossier: "" });
 const vide: Form = {
   centre: { nom: "", adresse: "", ville: "", siret: "", telephone: "", email: "", nda: "" }, habilitation: "", dateHabilitation: "",
-  dateDebut: "", dateFin: "", lieu: "", numeroSession: "", adresseEpreuve: "", formateur: "", dateOraux: "", dateEcrits: "",
+  dateDebut: "", dateFin: "", lieu: "", numeroSession: "", adresseEpreuve: ADRESSE_NANTERRE, formateur: "", dateOraux: "", dateEcrits: "",
   jury: [0, 1, 2].map((i) => ({ civilite: "", nom: "", statut: "", qualite: i < 2 ? "Membre du jury" : "Surveillant", email: "" })),
   candidats: [candVide()],
 };
@@ -80,7 +82,7 @@ export default function ExamenGOTRM() {
           jurys: await Promise.all((f.signaturesJury || []).map(async (x) => (x ? dataUrlEnOctets(await encreBleue(x)) : undefined))),
           candidats: Object.fromEntries(await Promise.all(candidats.flatMap((c, k) => { const sg = saisis[k]?.signature; return sg ? [(async () => [cleCandidat(c), dataUrlEnOctets(await encreBleue(sg))] as const)()] : []; }))),
         },
-        jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve, reference: f.numeroSession },
+        jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve.trim() || ADRESSE_NANTERRE, reference: f.numeroSession },
       };
       const dossier = `Examen_GOTRM_${f.dateFin}`;
       const fichiers = await genererSessionGotrm(dossier, { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats }, ctx, undefined, undefined, "docx");
@@ -142,7 +144,7 @@ export default function ExamenGOTRM() {
             {champ("Formateur", f.formateur, (v) => maj({ ...f, formateur: v }))}
             {champ("Salle / lieu de l'épreuve", f.lieu, (v) => maj({ ...f, lieu: v }))}
             {champ("N° de session", f.numeroSession || "", (v) => maj({ ...f, numeroSession: v }))}
-            {champ("Adresse de l'épreuve (si différente du centre)", f.adresseEpreuve, (v) => maj({ ...f, adresseEpreuve: v }))}
+            {champ("Adresse de l'épreuve (Nanterre par défaut)", f.adresseEpreuve, (v) => maj({ ...f, adresseEpreuve: v }))}
           </div>
         </section>
 

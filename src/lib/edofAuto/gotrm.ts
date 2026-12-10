@@ -345,7 +345,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
         // reprises des travaux sur toute la fenêtre d'oraux : 20 min avant le 1er passage jusqu'au début du dernier
         p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480) - 20), hm(Math.max(...p.passages.map((x) => x.debut), 480)), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
-      [...lignes, nomJure(ctx.jury[0]), hm(p.accueil), nomJure(ctx.jury[1]), hm(p.accueil), nomJure(surv), hm(p.accueil)],
+      [...lignes, nomJure(ctx.jury[0]), hm(p.accueil), nomJure(ctx.jury[1]), hm(p.accueil), nomJure(surv), hm(460)],
     ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES, true, (() => {
       const sg = ctx.signatures;
       // lignes : 3 candidats, juré 1, juré 2, surveillant
