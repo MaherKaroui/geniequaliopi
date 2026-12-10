@@ -112,7 +112,7 @@ function dims(b: Uint8Array): [number, number, "png" | "jpeg"] | null {
   return null;
 }
 
-class Medias {
+export class Medias {
   n = 0; rels: string[] = [];
   constructor(private zip: JSZip) {}
   /** Run Word contenant l'image, dans un cadre largeur × hauteur (pt), proportions conservées. */

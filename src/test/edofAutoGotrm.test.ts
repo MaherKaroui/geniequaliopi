@@ -26,24 +26,23 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     expect(estGotrm("CPF200", "TP Gestionnaire des opérations de transport routier de marchandises")).toBe(true);
     expect(estGotrm("RS7121", "Barbe")).toBe(false);
   });
-  it("examen sur les 3 derniers jours ouvrés de la formation", () => {
-    const s = grouperSessions([cand("A", 1)])[0];
-    const p = planGotrm(s, ctx);
-    expect([p.j1, p.j2, p.j3]).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
+  it("planning corrigé : écrits J1/J2, corrections J2 et J2+1, oraux ensuite, dernier jour = fin de formation", () => {
+    const p = planGotrm(grouperSessions([cand("A", 1)])[0], ctx);
+    expect([p.j1, p.j2, p.j3, p.jFin]).toEqual(["2026-12-11", "2026-12-14", "2026-12-16", "2026-12-16"]);
   });
-  it("3 candidats par jour d'entretiens, le dernier jour = fin de formation", () => {
-    const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
-    const p = planGotrm(s, ctx);
-    expect([p.j1, p.j2, p.j3, p.jFin]).toEqual(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]);
-    expect(p.passages.map((x) => x.date)).toEqual(["2026-12-15", "2026-12-15", "2026-12-15", "2026-12-16"]);
-    expect(p.deliberation.fin).toBeLessThanOrEqual(11 * 60 + 50);
+  it("4 candidats par jour d'oraux à 8h, 10h, 13h et 15h, délibération 17h–18h", () => {
+    const p = planGotrm(grouperSessions(["A", "B", "C", "D", "E"].map(cand))[0], ctx);
+    expect(p.passages.map((x) => x.date)).toEqual(["2026-12-15", "2026-12-15", "2026-12-15", "2026-12-15", "2026-12-16"]);
+    expect(p.passages.map((x) => x.debut)).toEqual([480, 600, 780, 900, 480]);
+    expect([p.j1, p.j2]).toEqual(["2026-12-10", "2026-12-11"]);
+    expect([p.deliberation.debut, p.deliberation.fin]).toEqual([1020, 1080]);
   });
   it("heure d'arrivée 8h00 sur les trois jours de la convocation", () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
     const p = planGotrm(s, ctx);
     expect(p.accueil).toBe(8 * 60);
     const v = valeursConvocationCandidat(p, ctx, s.candidats[0])[0];
-    expect([v[7], v[9], v[11]]).toEqual(["8h00", "8h00", "8h00"]);
+    expect([v[7], v[9], v[11]]).toEqual(["8h00", "8h00", "7h40"]);
   });
   it("remplit les modèles en gardant leurs pages, une convocation par candidat", async () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];

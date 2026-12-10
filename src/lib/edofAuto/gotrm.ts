@@ -14,6 +14,7 @@ import { cleCandidat, poserImage } from "./signatures";
 import * as L from "./gotrmLayout";
 import { listeCases, remplirDocx, tableauLibelles, type BlocDocx, type CelluleDocx, type ImageDocx } from "./gotrmDocx";
 import type { Champ } from "./gotrmLayout";
+import { planningGotrmDocx, rapportGotrmDocx } from "./gotrmCorrige";
 import { FICHIER_GRILLE_GOTRM, remplirGrilleGotrm } from "./gotrmGrille";
 import { FICHIER_GRILLE1_GOTRM, remplirGrille1Gotrm } from "./gotrmGrille1";
 import { ajoutOuvres, hm, jourOuvre, planSessionExamen, type PlanSession } from "@/lib/gotrm/sessionExamen";
@@ -38,18 +39,38 @@ const nomCand = (c: EdofCandidat) => `${c.civilite} ${c.prenom} ${c.nom}`.replac
 
 /** Session au format du planning GOTRM : jour 3 = dernier jour de formation. */
 export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
-  // Dernier jour d'entretiens = dernier jour de formation ; 3 candidats par jour, les jours 1 et 2 juste avant.
+  // Planning corrigé SPACE CONSEILS (10/12/2026) : écrits J1/J2 8h–13h, corrections J2 14h–18h et J2+1 8h–12h/13h–18h,
+  // oraux à partir de J2+2, 4 candidats par jour (8h, 10h, 13h, 15h ; 1 h + 30 min + 30 min), dernier jour d'oraux = dernier jour de formation.
   const fin = jourOuvre(s.dateExamen, -1);
-  const j3 = ajoutOuvres(fin, -(Math.max(1, Math.ceil(s.candidats.length / 3)) - 1));
+  const nJours = Math.max(1, Math.ceil(s.candidats.length / PAR_JOUR_GOTRM));
+  const j3 = ajoutOuvres(fin, -(nJours - 1));
+  const j2 = ajoutOuvres(j3, -2), j1 = ajoutOuvres(j2, -1);
   const gs: GotrmSession = {
-    intitule: "", dateDebut: ajoutOuvres(j3, -2), dateFin: fin, lieu: ctx.epreuve?.adresse || ctx.centre.adresse,
+    intitule: "", dateDebut: j1, dateFin: fin, lieu: ctx.epreuve?.adresse || ctx.centre.adresse,
     jury: ctx.jury.slice(0, 2).map((j) => ({ nom: nomJure(j), qualite: j.qualite })),
     surveillants: ctx.jury[2] ? [nomJure(ctx.jury[2])] : [],
     organisme: { nom: ctx.centre.nom, ville: ctx.centre.ville } as never,
     candidats: s.candidats.map((c, i) => ({ id: cleCandidat(c), civilite: c.civilite, nom: c.nom, prenom: c.prenom, dateNaissance: c.dateNaissance, identifiant: c.numeroDossier, dossierComplet: true, motifIncomplet: "", parcours: "Formation continue", ccpVises: [], ordrePassage: i + 1, msp1Date: "", msp1Horaire: "", msp2Date: "", msp2Horaire: "", ccpObtenus: [] })),
   };
-  return planSessionExamen(gs);
+  const b = planSessionExamen(gs);
+  const passages = b.passages.map((x, i) => ({ ...x, debut: CRENEAUX_GOTRM[i % PAR_JOUR_GOTRM], fin: CRENEAUX_GOTRM[i % PAR_JOUR_GOTRM] + 120, date: ajoutOuvres(j3, Math.floor(i / PAR_JOUR_GOTRM)) }));
+  return {
+    ...b, j1, j2, j3, jFin: fin, msp: { debut: 480, fin: 780 },
+    correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
+    accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: 1020, fin: 1080 },
+    ouvertureScellee: 480,
+    // dates du rapport corrigé : candidats J1 − 30 j, jury J1 − 16 j, surveillant et pli reçu J1 − 9 j
+    convocCandidats: jourOuvre(moinsJours(j1, 30), -1), convocJury: jourOuvre(moinsJours(j1, 16), -1),
+    convocSurveillant: jourOuvre(moinsJours(j1, 9), -1), pliRecu: jourOuvre(moinsJours(j1, 9), -1),
+  };
 }
+const moinsJours = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+export const PAR_JOUR_GOTRM = 4;
+export const CRENEAUX_GOTRM = [480, 600, 780, 900];
+/** Corrections par les deux jurés : J2 14h–18h, puis le jour ouvré suivant 8h–12h et 13h–18h (13 h). */
+export const correctionsGotrm = (p: PlanSession) => [
+  { date: p.j2, debut: 840, fin: 1080 }, { date: ajoutOuvres(p.j2, 1), debut: 480, fin: 720 }, { date: ajoutOuvres(p.j2, 1), debut: 780, fin: 1080 },
+];
 
 class Remplisseur {
   constructor(private page: PDFPage, private e: Ecriture, private f?: PDFFont) {}
@@ -148,7 +169,7 @@ export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, 
   return [
     [nomCand(c), c.adresse, [c.codePostal, c.ville].filter(Boolean).join(" "), c.email,
       `${ctx.epreuve?.adresse || ctx.centre.ville},`, `${ctx.epreuve?.lieu || "d'examen"},`,
-      dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(p.accueil),
+      dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(pass ? pass.debut - 20 : p.accueil),
       dmy(p.remiseProduction), ctx.gotrm?.telephone || "", ...faitA(ctx, p.convocCandidats)],
     [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), ctx.centre.ville, dmy(p.convocCandidats)],
   ];
@@ -236,6 +257,9 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   }
   if (convJury.length) await pousser(`${com}/02_Convocation_jury.pdf`, convJury, jury.map((j) => j.nom));
   // 03 — planning (3 candidats par page, page reprise au-delà)
+  // Word : modèle de planning corrigé fourni par le centre (10/12/2026), un seul fichier pour toute la session
+  if (word) fichiers.push({ chemin: `${com}/03_Planning_session.docx`, donnees: await planningGotrmDocx(await charger("03_Planning_session.docx"), { p, s, ctx }) });
+  else {
   const plannings = [];
   for (let k = 0; k < Math.max(1, p.passages.length); k += 3) {
     const grp = p.passages.slice(k, k + 3);
@@ -253,6 +277,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     }));
   }
   await pousser(`${com}/03_Planning_session.pdf`, plannings);
+  }
   // 04 — surveillant, liste, émargement (3 candidats par feuille)
   const emarg = [];
   for (let k = 0; k < Math.max(1, s.candidats.length); k += 3) {
@@ -287,7 +312,8 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     dm(p.j1), dmy(p.jFin), dmy(p.pliRecu), dmy(p.j1), dmy(p.j2), dmy(p.j1), dmy(p.j1), ...faitA(ctx, p.j1)]]) });
   // 07 — rapport circonstancié
   const juryTxt = jury.map((j) => `${j.civilite} ${j.nom}`.trim()).join(" et ");
-  fichiers.push({ chemin: ext(`${com}/07_Rapport_circonstancie.pdf`), donnees: await remplir(charger, "07_Rapport_circonstancie.pdf", ctx, L.RAPPORT, [
+  if (word) fichiers.push({ chemin: `${com}/07_Rapport_circonstancie.docx`, donnees: await rapportGotrmDocx(await charger("07_Rapport_circonstancie.docx"), { p, s, ctx }) });
+  else   fichiers.push({ chemin: ext(`${com}/07_Rapport_circonstancie.pdf`), donnees: await remplir(charger, "07_Rapport_circonstancie.pdf", ctx, L.RAPPORT, [
     [dmy(p.j1), dmy(p.jFin), ctx.centre.ville, String(p.inscrits), String(p.presents), dmy(p.pliRecu),
       dmy(p.j1), hm(p.ouvertureScellee), nomJure(surv), "une armoire fermée à clé du centre.", dmy(p.convocCandidats),
       "courriel avec récépissé,", dmy(p.convocJury), `${dmy(p.convocSurveillant)},`, "courriel", `${juryTxt},`, `${nomJure(surv)},`, ctx.epreuve?.lieu || "d'examen"],

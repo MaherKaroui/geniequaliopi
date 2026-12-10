@@ -18,7 +18,7 @@ type Cand = Pick<EdofCandidat, "civilite" | "prenom" | "nom" | "dateNaissance" |
 interface Form {
   centre: { nom: string; adresse: string; ville: string; siret: string; telephone: string; email: string; nda: string; responsable?: string };
   habilitation: string; dateHabilitation: string;
-  dateDebut: string; dateFin: string; lieu: string; adresseEpreuve: string; formateur: string;
+  dateDebut: string; dateFin: string; lieu: string; numeroSession?: string; adresseEpreuve: string; formateur: string;
   jury: Jure[]; candidats: Cand[];
   tampon?: string; signatureResponsable?: string; signaturesJury?: (string | undefined)[];
 }
@@ -27,7 +27,7 @@ const aNom = (c: Cand) => !!(c.nom.trim() || c.prenom.trim());
 const candVide = (): Cand => ({ civilite: "", prenom: "", nom: "", dateNaissance: "", adresse: "", codePostal: "", ville: "", email: "", telephone: "", numeroDossier: "" });
 const vide: Form = {
   centre: { nom: "", adresse: "", ville: "", siret: "", telephone: "", email: "", nda: "" }, habilitation: "", dateHabilitation: "",
-  dateDebut: "", dateFin: "", lieu: "", adresseEpreuve: "", formateur: "",
+  dateDebut: "", dateFin: "", lieu: "", numeroSession: "", adresseEpreuve: "", formateur: "",
   jury: [0, 1, 2].map((i) => ({ civilite: "", nom: "", statut: "", qualite: i < 2 ? "Membre du jury" : "Surveillant", email: "" })),
   candidats: [candVide()],
 };
@@ -69,7 +69,7 @@ export default function ExamenGOTRM() {
       }));
       const ctx: ContexteRS7650 = {
         centre: { nom: f.centre.nom, adresse: f.centre.adresse, ville: f.centre.ville }, siret: f.centre.siret,
-        gotrm: { responsable: f.centre.responsable, telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation,
+        gotrm: { responsable: f.centre.responsable, salle: f.lieu, telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation,
           grilles: Object.fromEntries(candidats.flatMap((c, k) => (saisis[k]?.grille ? [[cleCandidat(c), saisis[k].grille!]] : []))) },
         signatures: {
           tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
@@ -77,7 +77,7 @@ export default function ExamenGOTRM() {
           jurys: (f.signaturesJury || []).map((x) => (x ? dataUrlEnOctets(x) : undefined)),
           candidats: Object.fromEntries(candidats.flatMap((c, k) => { const sg = saisis[k]?.signature; return sg ? [[cleCandidat(c), dataUrlEnOctets(sg)]] : []; })),
         },
-        jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve },
+        jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve, reference: f.numeroSession },
       };
       const dossier = `Examen_GOTRM_${f.dateFin}`;
       const fichiers = await genererSessionGotrm(dossier, { cle: dossier, codeCertif: "RNCP40990", dateExamen: f.dateFin, candidats }, ctx, undefined, undefined, "docx");
@@ -136,6 +136,7 @@ export default function ExamenGOTRM() {
             {champ("Dernier jour de formation (dernier jour d'examen)", f.dateFin, (v) => maj({ ...f, dateFin: v }), "date")}
             {champ("Formateur", f.formateur, (v) => maj({ ...f, formateur: v }))}
             {champ("Salle / lieu de l'épreuve", f.lieu, (v) => maj({ ...f, lieu: v }))}
+            {champ("N° de session", f.numeroSession || "", (v) => maj({ ...f, numeroSession: v }))}
             {champ("Adresse de l'épreuve (si différente du centre)", f.adresseEpreuve, (v) => maj({ ...f, adresseEpreuve: v }))}
           </div>
         </section>

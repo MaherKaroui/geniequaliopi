@@ -1,0 +1,154 @@
+/**
+ * GOTRM — planning et rapport circonstancié en Word, sur les modèles corrigés fournis par SPACE CONSEILS
+ * (public/edof-auto/gotrm/03_Planning_session.docx, 07_Rapport_circonstancie.docx, 10/12/2026).
+ * Les styles du modèle sont gardés ; le texte est réécrit depuis la session (dates, candidats, jury, salle).
+ * Rien n'est inventé : un champ vide (salle, n° de session, responsable) retire la mention correspondante.
+ */
+import JSZip from "jszip";
+import type { SessionExamen } from "./candidats";
+import type { ContexteRS7650, Jure } from "./rs7650Pdf";
+import { Medias } from "./gotrmDocx";
+import { ajoutOuvres, type PlanSession } from "@/lib/gotrm/sessionExamen";
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const parts = (iso: string) => ({ j: Number(iso.slice(8, 10)), m: Number(iso.slice(5, 7)), a: Number(iso.slice(0, 4)) });
+export const longue = (iso: string) => { if (!iso) return ""; const { j, m, a } = parts(iso); return `${j === 1 ? "1er" : j} ${MOIS[m - 1]} ${a}`; };
+const sansAn = (iso: string) => longue(iso).replace(/ \d{4}$/, "");
+const jjmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const dmy = (iso: string) => `${jjmm(iso)}/${iso.slice(0, 4)}`;
+/** « 28 et 29 octobre 2026 », « 30 octobre au 2 novembre 2026 » */
+function intervalle(a: string, b: string, lien = "au") {
+  if (a === b) return longue(a);
+  const A = parts(a), B = parts(b);
+  if (A.a === B.a && A.m === B.m) return `${A.j === 1 ? "1er" : A.j} ${lien} ${longue(b)}`;
+  if (A.a === B.a) return `${sansAn(a)} ${lien} ${longue(b)}`;
+  return `${longue(a)} ${lien} ${longue(b)}`;
+}
+const h2 = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
+const hc = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
+const hs = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
+const NB = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
+const lettres = (n: number) => NB[n] ?? String(n);
+const Maj = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const nomFamille = (n: string) => n.toUpperCase();
+const personne = (j?: Jure, civ = false) => (j?.nom ? `${civ && j.civilite ? `${j.civilite} ` : ""}${j.nom}`.trim() : "");
+
+const run = (t: string, o: { b?: boolean; sz?: number } = {}) => `<w:r>${o.b || o.sz ? `<w:rPr>${o.b ? "<w:b/>" : ""}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ""}</w:rPr>` : ""}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+const br = "<w:r><w:br/></w:r>";
+const para = (contenu: string, ppr = "") => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${contenu}</w:p>`;
+const titre2 = (t: string) => para(run(t), '<w:pStyle w:val="Heading2"/>');
+const lignes = (ls: string[], o: { b?: boolean; sz?: number } = {}) => ls.filter(Boolean).map((l, i) => (i ? br : "") + run(l, o)).join("");
+
+async function ouvrir(modele: ArrayBuffer | Uint8Array) {
+  const zip = await JSZip.loadAsync(modele);
+  const xml = await zip.file("word/document.xml")!.async("string");
+  const i = xml.indexOf("<w:body>") + 8, s = xml.lastIndexOf("<w:sectPr");
+  return { zip, debut: xml.slice(0, i), fin: xml.slice(s) };
+}
+
+interface Donnees { p: PlanSession; s: SessionExamen; ctx: ContexteRS7650 }
+const infos = ({ ctx }: Donnees) => {
+  const jury = ctx.jury.slice(0, 2).filter((j) => j.nom);
+  return { jury, surv: ctx.jury[2]?.nom ? ctx.jury[2] : undefined, salle: ctx.gotrm?.salle?.trim() || "", session: ctx.epreuve?.reference?.trim() || "",
+    lieu: ctx.epreuve?.adresse || adresseVille(ctx.centre.adresse, ctx.centre.ville),
+    // ville de l'épreuve : celle de l'adresse d'examen quand elle est saisie, sinon celle du centre
+    ville: ctx.epreuve?.adresse?.match(/\b\d{5}\s+([^,]+)$/)?.[1]?.trim() || ctx.centre.ville || "", resp: ctx.gotrm?.responsable?.trim() || "" };
+};
+const adresseVille = (a = "", v = "") => (a && v && a.toLowerCase().includes(v.toLowerCase()) ? a : [a, v].filter(Boolean).join(", "));
+const joursOraux = (p: PlanSession) => [...new Set(p.passages.map((x) => x.date))];
+
+/** Planning de session (modèle corrigé) : écrits, corrections, un tableau de passages par jour d'oraux, bilan. */
+export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donnees): Promise<Uint8Array> {
+  const { p, s, ctx } = d; const I = infos(d);
+  const { zip, debut, fin } = await ouvrir(modele);
+  const n = p.passages.length;
+  const corr2 = ajoutOuvres(p.j2, 1);
+  const jours = joursOraux(p);
+  const g = ctx.gotrm || {};
+  const cell = (t: string, w: number, entete = false) => `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/>${entete ? '<w:shd w:fill="E4EAF2"/>' : ""}</w:tcPr><w:p><w:pPr><w:spacing w:after="60" w:before="60"/></w:pPr><w:r><w:rPr>${entete ? "<w:b/>" : '<w:b w:val="0"/>'}<w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p></w:tc>`;
+  const W = [2551, 1814, 1814, 1814];
+  const tr = (cs: string[], e = false) => `<w:tr>${cs.map((c, i) => cell(c, W[i], e)).join("")}</w:tr>`;
+  const tableau = (date: string) => `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:type="auto" w:w="0"/><w:tblLayout w:type="fixed"/><w:tblLook w:firstColumn="1" w:firstRow="1" w:lastColumn="0" w:lastRow="0" w:noHBand="0" w:noVBand="1" w:val="04A0"/></w:tblPr><w:tblGrid>${W.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${tr(["Candidat", "Entretien technique", "Questionnement", "Entretien final"], true)}${p.passages.filter((x) => x.date === date).map((x) => tr([`${nomFamille(x.candidat.nom)} ${x.candidat.prenom}`.trim(), `${h2(x.debut)}–${h2(x.debut + 60)}`, `${h2(x.debut + 60)}–${h2(x.debut + 90)}`, `${h2(x.debut + 90)}–${h2(x.debut + 120)}`])).join("")}</w:tbl>`;
+  const reprises = [...new Set(p.passages.filter((x) => x.date === jours[0]).map((x) => x.debut))].map((m) => `${h2(m - 20)}–${h2(m)}`);
+  const listeR = reprises.length > 1 ? `${reprises.slice(0, -1).join(", ")} et ${reprises.at(-1)}` : reprises[0] || "";
+  const corps = [
+    para(run(`${ctx.centre.nom || ""} • Organisme de formation`, { b: true })),
+    para(run([adresseVille(ctx.centre.adresse, ctx.centre.ville), g.email].filter(Boolean).join(" • "))),
+    para(run("PLANNING DE SESSION D’EXAMEN", { b: true, sz: 34 }), '<w:jc w:val="center"/>'),
+    para(run(["GOTRM – TP-01329 (référentiel d’évaluation millésime 03)", I.session ? `Session n° ${I.session}` : "", `${n} candidat${n > 1 ? "s" : ""}`].filter(Boolean).join(" • "), { b: true })),
+    para(run([`Écrits : ${intervalle(p.j1, p.j2, "et")}`, jours.length ? `Oraux : ${intervalle(jours[0], jours.at(-1)!)}` : "", I.lieu ? `Site : ${I.lieu}` : ""].filter(Boolean).join(" | "))),
+    para(run("Planning des passages devant le jury.")),
+    titre2("Écrit et correction"),
+    para(lignes([
+      `${jjmm(p.j1)} : ${hc(p.msp.debut)}–${hc(p.msp.fin)}, étude de cas partie 1 (5 h). ${jjmm(p.j2)} : ${hc(p.msp.debut)}–${hc(p.msp.fin)}, partie 2 (5 h). Total écrit : 10 h. Deux parties indépendantes sur deux jours distincts, hors présence du jury, sous surveillance.`,
+      `Corrections par les deux jurés : ${jjmm(p.j2)} de 14h à 18h (4 h) ; ${jjmm(corr2)} de 8h à 12h (4 h) et de 13h à 18h (5 h). Total : 13 h.`,
+    ])),
+    ...jours.flatMap((j) => [titre2(`${dmy(j)} – Passages devant le jury`), tableau(j)]),
+    para(lignes([[
+      I.jury.length ? `Jury : ${I.jury.map((j) => personne(j)).join(" et ")}` : "", I.resp ? `Responsable : ${I.resp}` : "", I.surv ? `Surveillant : ${personne(I.surv)}` : "",
+    ].filter(Boolean).join(" • ")], { sz: 18 }), '<w:spacing w:after="40"/>'),
+    para(run(`Bilan : 10 h de mise en situation par candidat (sous surveillance, hors présence du jury). Mobilisation du jury : 13 h de correction ; ${2 * n} h d’oraux ; 1 h de délibération, soit ${14 + 2 * n} h hors préparation. Délibération et clôture le ${dmy(p.jFin)} de ${h2(p.deliberation.debut)} à ${h2(p.deliberation.fin)}.`, { sz: 18 }), '<w:spacing w:after="40"/>'),
+    para(lignes([
+      `Pause déjeuner du jury : 12h00–13h00. Convocations initiales inchangées. Durée de passage devant le jury : 2 h par candidat (entretien technique 1 h, questionnement à partir de production(s) 30 min, entretien final 30 min ; durée totale de l’épreuve : 12 h par candidat). Le référentiel d’évaluation prévoit 20 minutes de reprise des travaux en salle dédiée, sous surveillance avant chaque entretien technique, en dehors du temps de passage devant le jury.`,
+      listeR ? `Reprise des travaux chaque jour : ${listeR}${I.salle || I.surv ? ` (${[I.salle ? `salle ${I.salle}` : "", I.surv ? `surveillant : ${personne(I.surv)}` : ""].filter(Boolean).join(", ")})` : ""}.` : "",
+    ])),
+  ];
+  void s;
+  zip.file("word/document.xml", debut + corps.join("") + fin);
+  return zip.generateAsync({ type: "uint8array" });
+}
+
+/** Rapport circonstancié (modèle corrigé). */
+export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donnees): Promise<Uint8Array> {
+  const { p, ctx } = d; const I = infos(d);
+  const { zip, debut, fin } = await ouvrir(modele);
+  const g = ctx.gotrm || {};
+  const n = p.passages.length, nl = lettres(n), pl = n > 1;
+  const nj = I.jury.length;
+  const jours = joursOraux(p);
+  const corr2 = ajoutOuvres(p.j2, 1);
+  const salle = I.salle ? `La salle ${I.salle}` : "La salle d’examen";
+  const corps = [
+    para(run("Rapport circonstancié de la session"), '<w:pStyle w:val="Title"/>'),
+    titre2("1. Objet"),
+    para(run(`Session du titre professionnel Gestionnaire des opérations de transport routier de marchandises, organisée par ${ctx.centre.nom}${I.ville ? ` à ${I.ville}` : ""} du ${intervalle(p.j1, p.jFin)}. ${Maj(nl)} candidat${pl ? "s inscrits et présents" : " inscrit et présent"} ; ${lettres(nj)} membre${nj > 1 ? "s" : ""} du jury.`)),
+    titre2("2. Pli d’examen et confidentialité"),
+    para(run(`Le DTE GOTRM_DTE_TP-01329m03_01v01 a été reçu le ${longue(p.pliRecu)} (référentiel d’évaluation GOTRM TP-01329, millésime 03, applicable depuis le 24 août 2025). Le pli a été ouvert le ${sansAn(p.j1)} à ${hs(p.ouvertureScellee)}, après vérification par le responsable de session et un candidat inscrit que les enveloppes étaient restées scellées. Les documents ont été conservés sous clé et mis à disposition aux différentes étapes.`)),
+    titre2("3. Convocations"),
+    para(run(`${pl ? `Les ${nl} candidats ont été convoqués` : "Le candidat a été convoqué"} par courrier électronique avec accusé de réception le ${longue(p.convocCandidats)}, soit au moins un mois avant le début de la session, comme l’exige le règlement général des sessions d’examen, ${nj > 1 ? "les membres du jury" : "le membre du jury"} le ${longue(p.convocJury)}${I.surv ? ` et le surveillant le ${longue(p.convocSurveillant)}` : ""}. Les convocations originales sont conservées sans modification.`)),
+    titre2("4. Jury et surveillance"),
+    para(lignes([
+      nj ? `Jury : ${I.jury.map((j) => personne(j, true)).join(" et ")}, soit ${nj > 1 ? `${lettres(nj)} membres habilités, minimum réglementaire` : "un membre habilité"}.` : "",
+      I.resp ? `Responsable : ${I.resp}, responsable du centre.` : "",
+      I.surv ? `Surveillant : ${personne(I.surv)}, présent pendant les deux parties de la mise en situation professionnelle et lors de la reprise des travaux avant chaque entretien technique.` : "",
+    ])),
+    titre2("5. Locaux et matériel"),
+    para(run(`${salle} disposait de ${n} poste${pl ? "s" : ""} informatique${pl ? "s" : ""} (un poste par candidat) équipé${pl ? "s" : ""} de Microsoft Office (Word et Excel), avec accès Internet limité aux textes réglementaires, d’une imprimante réseau, de feuilles de brouillon, de ${lettres(Math.ceil(n / 8))} exemplaire${n > 8 ? "s" : ""} papier du Code des transports (un exemplaire pour 8 candidats au maximum), de ${n} carte${pl ? "s" : ""} routière${pl ? "s" : ""} de France et de ${n} carte${pl ? "s" : ""} routière${pl ? "s" : ""} d’Europe au 1/1 000 000 (une de chaque par candidat), de ${lettres(Math.ceil(n / 4))} agrafeuse${n > 4 ? "s" : ""} (une pour 4 candidats au maximum) et de chemises et sous-chemises nominatives. Les téléphones portables et objets connectés ont été remis en début d’épreuve.`)),
+    titre2("6. Mise en situation professionnelle"),
+    para(run(`Le ${longue(p.j1)} de ${hs(p.msp.debut)} à ${hs(p.msp.fin)} : première partie. Le ${sansAn(p.j2)} de ${hs(p.msp.debut)} à ${hs(p.msp.fin)} : deuxième partie. ${pl ? `Les ${n} candidats ont composé simultanément` : "Le candidat a composé"}, soit 10 heures par candidat. Les deux parties, indépendantes, se sont déroulées sur deux jours distincts, hors présence du jury et sous surveillance. À la fin de chaque partie, chaque candidat a remis au surveillant ses travaux, les sujets et ses brouillons.`)),
+    titre2("7. Correction"),
+    para(run(`Les corrections ont débuté le ${sansAn(p.j2)} de 14 h à 18 h et se sont poursuivies le ${sansAn(corr2)} de 8 h à 12 h puis de 13 h à 18 h, par ${nj > 1 ? "les membres" : "le membre"} du jury (13 heures).`)),
+    titre2("8. Entretiens et reprise des travaux"),
+    para(run(`Les entretiens se sont déroulés ${jours.length > 1 ? `du ${intervalle(jours[0], jours.at(-1)!)}` : `le ${longue(jours[0] || p.jFin)}`}, à raison de ${lettres(Math.min(4, n))} candidat${n > 1 ? "s" : ""} par jour${jours.length > 1 && n % 4 ? " au plus" : ""}. ${pl ? `Les ${nl} candidats se sont présentés` : "Le candidat s’est présenté"} 20 minutes avant le début de ${pl ? "leur" : "son"} entretien technique et ${pl ? "ont repris connaissance de leurs" : "a repris connaissance de ses"} productions écrites pendant 20 minutes, seul${pl ? "s" : ""}, dans une salle dédiée${I.salle ? ` (salle ${I.salle})` : ""}, en présence du surveillant, conformément au référentiel d’évaluation ; ce temps n’est pas décompté de la durée de l’entretien technique. Chaque passage devant le jury a comporté un entretien technique d’une heure, puis un questionnement à partir de production(s) de 30 minutes, puis un entretien final de 30 minutes, soit 2 h de présence du jury par candidat et une durée totale d’épreuve de 12 h par candidat (10 h de mise en situation + 2 h). Les documents de production rédigés par ${pl ? "les candidats" : "le candidat"} (8 à 12 pages) ont été remis au jury le ${longue(p.j1)}, qui en a pris connaissance avant le questionnement. L’entretien final a inclus l’échange sur le dossier professionnel. La pause déjeuner ${nj > 1 ? "des membres" : "du membre"} du jury était fixée de 12 h à 13 h.`)),
+    titre2("9. Délibération et clôture"),
+    para(run(`La délibération et la clôture ont eu lieu le ${longue(p.jFin)} de ${hs(p.deliberation.debut)} à ${hs(p.deliberation.fin)}, en présence ${nj > 1 ? `des ${lettres(nj)} membres` : "du membre"} du jury et hors de la présence de toute autre personne. Les résultats et signatures figurent dans les pièces de session, notamment le procès-verbal de la session${I.session ? ` n° ${I.session}` : ""}.`)),
+    titre2("10. Incidents"),
+    para(run("Aucun incident signalé.")),
+  ];
+  const m = new Medias(zip);
+  const tampon = m.run(ctx.signatures?.tamponCentre, 110, 55);
+  corps.push(para(lignes([`Date effective de signature : ${longue(p.jFin)}`, I.resp ? `${I.resp} – Responsable du centre` : "Le responsable du centre"]) + (tampon ? br + tampon : "")));
+  zip.file("word/document.xml", debut + corps.join("") + fin);
+  await m.finir();
+  // en-tête et pied du modèle repris avec les coordonnées saisies
+  for (const f of Object.keys(zip.files).filter((k) => /^word\/header\d*\.xml$/.test(k))) {
+    const x = await zip.file(f)!.async("string");
+    zip.file(f, x.replace(/(<w:p[ >][\s\S]*?<w:r>(?:<w:rPr>[\s\S]*?<\/w:rPr>)?)[\s\S]*?(<\/w:r><\/w:p>)/, `$1${[`<w:t xml:space="preserve">${esc(`${ctx.centre.nom} | Organisme de formation`)}</w:t>`, adresseVille(ctx.centre.adresse, ctx.centre.ville) && `<w:t xml:space="preserve">${esc(adresseVille(ctx.centre.adresse, ctx.centre.ville))}</w:t>`, [g.telephone, g.email].filter(Boolean).length ? `<w:t xml:space="preserve">${esc([g.telephone, g.email].filter(Boolean).join(" – "))}</w:t>` : ""].filter(Boolean).join("<w:br/>")}$2`));
+  }
+  for (const f of Object.keys(zip.files).filter((k) => /^word\/footer\d*\.xml$/.test(k))) {
+    const x = await zip.file(f)!.async("string");
+    zip.file(f, x.replace(/<w:t([^>]*)>SPACE CONSEILS – SIRET[^<]*<\/w:t>/, `<w:t xml:space="preserve">${esc([ctx.centre.nom, ctx.siret ? `SIRET ${ctx.siret}` : "", g.nda ? `NDA ${g.nda}` : ""].filter(Boolean).join(" – "))}</w:t>`));
+  }
+  return zip.generateAsync({ type: "uint8array" });
+}
