@@ -60,9 +60,9 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     expect(p.passages.map((x) => [x.debut - 20, x.debut, x.fin])).toEqual([[520, 540, 660], [640, 660, 780], [820, 840, 960]]);
     expect([p.deliberation.debut, p.deliberation.fin]).toEqual([960, 1020]);
   });
-  it("surveillant : accueil des oraux à 8h40, écrits à 8h00", () => {
+  it("surveillant : accueil des oraux à 7h40, écrits à 8h00", () => {
     const p = planGotrm(grouperSessions(["A", "B", "C"].map(cand))[0], ctx);
-    expect([p.accueilJ3.debut, p.accueilJ3.fin]).toEqual([520, 540]);
+    expect([p.accueilJ3.debut, p.accueilJ3.fin]).toEqual([460, 540]);
     expect(p.msp.debut).toBe(480);
   });
   it("heure d'arrivée 8h00 sur les trois jours de la convocation", () => {
@@ -107,6 +107,11 @@ describe("GOTRM modèles Word", () => {
     const emargTexte = emargXml.replace(/<[^>]+>/g, "");
     expect(emargTexte.match(/FEUILLE D'ÉMARGEMENT - ENTRETIENS DU/g)).toHaveLength(2);
     for (const c of s.candidats) expect(emargTexte).toContain(`${c.prenom} ${c.nom}`);
+    expect(emargTexte).toContain("7h40");
+    const { mailsConvocationsGotrm } = await import("@/lib/edofAuto/gotrmMails");
+    const mailSurveillant = mailsConvocationsGotrm(planGotrm(s, ctx), ctx, s.candidats).find((x) => x.mail.key === "gotrm_surveillant")!;
+    expect(mailSurveillant.mail.messages[0].body).toContain("avec une arrivée à 7h40");
+    expect(mailSurveillant.mail.messages[0].body).toContain("avec une arrivée à 8h00");
     const txt = async (n: string) => (await (await JSZip.loadAsync(f.find((x) => x.chemin.includes(n))!.donnees)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
     const c = await txt("01_Convocation_candidat");
     expect(c).toContain("Test A");
