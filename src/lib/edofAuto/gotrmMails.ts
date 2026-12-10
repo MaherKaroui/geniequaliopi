@@ -7,7 +7,7 @@ import { ajoutOuvres } from "@/lib/gotrm/sessionExamen";
 import type { MailAuto } from "@/lib/mails/mailsAutomatiques";
 import type { EdofCandidat } from "./candidats";
 import type { ContexteRS7650, Jure } from "./rs7650Pdf";
-import { lieuEpreuve } from "./gotrm";
+import { lieuEpreuve, nomSalle } from "./gotrm";
 import type { PlanSession } from "@/lib/gotrm/sessionExamen";
 
 const TITRE = "Titre Professionnel Gestionnaire des opérations de transport routier de marchandises (TP-01329)";
@@ -20,7 +20,7 @@ function heure(iso: string, cle: string) {
   const d = new Date(`${iso}T09:05:00`); d.setMinutes(d.getMinutes() + (h % 170)); return d;
 }
 const signature = (ctx: ContexteRS7650) =>
-  `<p>Cordialement,</p><p>Le responsable du centre<br>${esc(ctx.centre.nom)}${ctx.centre.adresse ? `<br>${esc(ctx.centre.adresse)}${ctx.centre.ville ? `, ${esc(ctx.centre.ville)}` : ""}` : ""}${ctx.gotrm?.telephone ? `<br>${esc(ctx.gotrm.telephone)}` : ""}</p>`;
+  `<p>Cordialement,</p><p>Le responsable du centre<br>${esc(ctx.centre.nom)}${ctx.centre.adresse ? `<br>${esc(ctx.centre.adresse)}${ctx.centre.ville && !ctx.centre.adresse.toLowerCase().includes(ctx.centre.ville.toLowerCase()) ? `, ${esc(ctx.centre.ville)}` : ""}` : ""}${ctx.gotrm?.telephone ? `<br>${esc(ctx.gotrm.telephone)}` : ""}</p>`;
 const lieu = lieuEpreuve;
 const hm = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
 
@@ -34,7 +34,7 @@ export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, cand
     const subject = `Convocation à la session d'examen – TP GOTRM – ${c.prenom} ${c.nom}`;
     out.push({ dossier: `${c.nom}_${c.prenom}`, mail: { key: "gotrm_convocation", titre: "Convocation session examen", subject, date, messages: [{
       ...de, toName: `${c.prenom} ${c.nom}`, toEmail: c.email, date, atts: [{ name: "01_Convocation_candidat.docx", size: "212 Ko" }],
-      body: `<p>${appel(c.civilite)} ${esc(c.nom)},</p><p>Veuillez trouver ci-joint votre convocation à la session d'examen du ${TITRE}, qui se tiendra à ${esc(lieu(ctx))}${ctx.epreuve?.lieu ? `, salle ${esc(ctx.epreuve.lieu)}` : ""} :</p><ul><li>Jour 1 – ${fr(p.j1)} : étude de cas, partie 1 (5 h), avec une arrivée à ${hm(p.accueil)}</li><li>Jour 2 – ${fr(p.j2)} : étude de cas, partie 2 (5 h), avec une arrivée à ${hm(p.accueil)}</li><li>${fr(pa?.date || p.j3)} : entretiens (2 h 20 : 20 min de reprise puis 2 h avec le jury), ${pa ? `avec une arrivée à ${hm(pa.debut - 20)} pour 20 minutes de reprise de vos travaux, puis un passage devant le jury de ${hm(pa.debut)} à ${hm(pa.fin)}` : `avec une arrivée à ${hm(p.accueil)}`}</li></ul><p>Merci de nous retourner le récépissé joint à la convocation, complété et signé, et de nous transmettre votre production écrite au plus tard le ${fr(p.remiseProduction)}. Pensez à vous munir d'une pièce d'identité en cours de validité, de votre Dossier Professionnel et de votre livret ECF.</p>${signature(ctx)}`,
+      body: `<p>${appel(c.civilite)} ${esc(c.nom)},</p><p>Veuillez trouver ci-joint votre convocation à la session d'examen du ${TITRE}, qui se tiendra à ${esc(lieu(ctx))}${nomSalle(ctx.epreuve?.lieu) ? `, salle ${esc(nomSalle(ctx.epreuve?.lieu))}` : ""} :</p><ul><li>Jour 1 – ${fr(p.j1)} : étude de cas, partie 1 (5 h), avec une arrivée à ${hm(p.accueil)}</li><li>Jour 2 – ${fr(p.j2)} : étude de cas, partie 2 (5 h), avec une arrivée à ${hm(p.accueil)}</li><li>Jour 3 – ${fr(pa?.date || p.j3)} : entretiens (2 h 20 : 20 min de reprise puis 2 h avec le jury), ${pa ? `avec une arrivée à ${hm(pa.debut - 20)} pour 20 minutes de reprise de vos travaux, puis un passage devant le jury de ${hm(pa.debut)} à ${hm(pa.fin)}` : `avec une arrivée à ${hm(p.accueil)}`}</li></ul><p>Merci de nous retourner le récépissé joint à la convocation, complété et signé, et de nous transmettre votre production écrite au plus tard le ${fr(p.remiseProduction)}. Pensez à vous munir d'une pièce d'identité en cours de validité, de votre Dossier Professionnel et de votre livret ECF.</p>${signature(ctx)}`,
     }] } });
   }
   const juresMail = (j: Jure | undefined, role: "jury" | "surveillant", d: string) => {

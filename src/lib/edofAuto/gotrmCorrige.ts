@@ -8,7 +8,7 @@ import JSZip from "jszip";
 import type { SessionExamen } from "./candidats";
 import type { ContexteRS7650, Jure } from "./rs7650Pdf";
 import { Medias } from "./gotrmDocx";
-import { lieuEpreuve, villeEpreuve } from "./gotrm";
+import { lieuEpreuve, nomSalle, villeEpreuve } from "./gotrm";
 import { ajoutOuvres, type PlanSession } from "@/lib/gotrm/sessionExamen";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -35,6 +35,9 @@ const NB = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "hu
 const lettres = (n: number) => NB[n] ?? String(n);
 const Maj = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const nomFamille = (n: string) => n.toUpperCase();
+const femme = (j?: Jure) => /^(mme|madame|mlle)/i.test(j?.civilite || "");
+/** « de deux », mais « d’un » / « d’une » */
+const deN = (k: number, fem = false) => (k === 1 ? (fem ? "d’une" : "d’un") : `de ${lettres(k)}`);
 const personne = (j?: Jure, civ = false) => (j?.nom ? `${civ && j.civilite ? `${j.civilite} ` : ""}${j.nom}`.trim() : "");
 
 // même écriture que les autres pièces Word : Calibri noir, corps 10,5 pt
@@ -55,7 +58,7 @@ async function ouvrir(modele: ArrayBuffer | Uint8Array) {
 interface Donnees { p: PlanSession; s: SessionExamen; ctx: ContexteRS7650 }
 const infos = ({ ctx }: Donnees) => {
   const jury = ctx.jury.slice(0, 2).filter((j) => j.nom);
-  return { jury, surv: ctx.jury[2]?.nom ? ctx.jury[2] : undefined, salle: ctx.gotrm?.salle?.trim() || "", session: ctx.epreuve?.reference?.trim() || "",
+  return { jury, surv: ctx.jury[2]?.nom ? ctx.jury[2] : undefined, salle: nomSalle(ctx.gotrm?.salle), session: ctx.epreuve?.reference?.trim() || "",
     lieu: lieuEpreuve(ctx),
     // ville de l'épreuve : celle de l'adresse d'examen quand elle est saisie, sinon celle du centre
     ville: villeEpreuve(ctx), resp: ctx.gotrm?.responsable?.trim() || "" };
@@ -136,15 +139,15 @@ export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donn
     titre2("2. Pli d’examen et confidentialité"),
     para(run(`Le DTE GOTRM_DTE_TP-01329m03_01v01 a été reçu le ${longue(p.pliRecu)} (référentiel d’évaluation GOTRM TP-01329, millésime 03, applicable depuis le 24 août 2025). Le pli a été ouvert le ${sansAn(p.j1)} à ${hs(p.ouvertureScellee)}, après vérification par le responsable de session et un candidat inscrit que les enveloppes étaient restées scellées. Les documents ont été conservés sous clé et mis à disposition aux différentes étapes.`)),
     titre2("3. Convocations"),
-    para(run(`${pl ? `Les ${nl} candidats ont été convoqués` : "Le candidat a été convoqué"} par courrier électronique avec accusé de réception le ${longue(p.convocCandidats)}, soit au moins un mois avant le début de la session, comme l’exige le règlement général des sessions d’examen, ${nj > 1 ? "les membres du jury" : "le membre du jury"} le ${longue(p.convocJury)}${I.surv ? ` et le surveillant le ${longue(p.convocSurveillant)}` : ""}. Les convocations originales sont conservées sans modification.`)),
+    para(run(`${pl ? `Les ${nl} candidats ont été convoqués` : "Le candidat a été convoqué"} par courriel, avec récépissé de remise de convocation, le ${longue(p.convocCandidats)}, soit au moins un mois avant le début de la session, comme l’exige le règlement général des sessions d’examen, ${nj > 1 ? "les membres du jury" : "le membre du jury"} le ${longue(p.convocJury)}${I.surv ? ` et ${femme(I.surv) ? "la surveillante" : "le surveillant"} le ${longue(p.convocSurveillant)}` : ""}. Les convocations originales sont conservées sans modification.`)),
     titre2("4. Jury et surveillance"),
     para(lignes([
       nj ? `Jury : ${I.jury.map((j) => personne(j, true)).join(" et ")}, soit ${nj > 1 ? `${lettres(nj)} membres habilités, minimum réglementaire` : "un membre habilité"}.` : "",
       I.resp ? `Responsable : ${I.resp}, responsable du centre.` : "",
-      I.surv ? `Surveillant : ${personne(I.surv)}, présent pendant les deux parties de la mise en situation professionnelle et lors de la reprise des travaux avant chaque entretien technique.` : "",
+      I.surv ? `${femme(I.surv) ? "Surveillante" : "Surveillant"} : ${personne(I.surv, true)}, ${femme(I.surv) ? "présente" : "présent"} pendant les deux parties de la mise en situation professionnelle et lors de la reprise des travaux avant chaque entretien technique.` : "",
     ])),
     titre2("5. Locaux et matériel"),
-    para(run(`${salle} disposait de ${n} poste${pl ? "s" : ""} informatique${pl ? "s" : ""} (un poste par candidat) équipé${pl ? "s" : ""} de Microsoft Office (Word et Excel), avec accès Internet limité aux textes réglementaires, d’une imprimante réseau, de feuilles de brouillon, de ${lettres(Math.ceil(n / 8))} exemplaire${n > 8 ? "s" : ""} papier du Code des transports (un exemplaire pour 8 candidats au maximum), de ${n} carte${pl ? "s" : ""} routière${pl ? "s" : ""} de France et de ${n} carte${pl ? "s" : ""} routière${pl ? "s" : ""} d’Europe au 1/1 000 000 (une de chaque par candidat), de ${lettres(Math.ceil(n / 4))} agrafeuse${n > 4 ? "s" : ""} (une pour 4 candidats au maximum) et de chemises et sous-chemises nominatives. Les téléphones portables et objets connectés ont été remis en début d’épreuve.`)),
+    para(run(`${salle} disposait de ${n} poste${pl ? "s" : ""} informatique${pl ? "s" : ""} (un poste par candidat) équipé${pl ? "s" : ""} de Microsoft Office (Word et Excel), avec accès Internet limité aux textes réglementaires, d’une imprimante réseau, de feuilles de brouillon, ${deN(Math.ceil(n / 8))} exemplaire${n > 8 ? "s" : ""} papier du Code des transports (un exemplaire pour 8 candidats au maximum), de ${n} carte${pl ? "s" : ""} routière${pl ? "s" : ""} de France et de ${n} carte${pl ? "s" : ""} routière${pl ? "s" : ""} d’Europe au 1/1 000 000 (une de chaque par candidat), ${deN(Math.ceil(n / 4), true)} agrafeuse${n > 4 ? "s" : ""} (une pour 4 candidats au maximum) et de chemises et sous-chemises nominatives. Les téléphones portables et objets connectés ont été remis en début d’épreuve.`)),
     titre2("6. Mise en situation professionnelle"),
     para(run(`Le ${longue(p.j1)} de ${hs(p.msp.debut)} à ${hs(p.msp.fin)} : première partie. Le ${sansAn(p.j2)} de ${hs(p.msp.debut)} à ${hs(p.msp.fin)} : deuxième partie. ${pl ? `Les ${n} candidats ont composé simultanément` : "Le candidat a composé"}, soit 10 heures par candidat. Les deux parties, indépendantes, se sont déroulées sur deux jours distincts, hors présence du jury et sous surveillance. À la fin de chaque partie, chaque candidat a remis au surveillant ses travaux, les sujets et ses brouillons.`)),
     titre2("7. Correction"),
@@ -152,7 +155,7 @@ export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donn
     titre2("8. Entretiens et reprise des travaux"),
     para(run(`Les entretiens se sont déroulés ${jours.length > 1 ? `du ${intervalle(jours[0], jours.at(-1)!)}` : `le ${longue(jours[0] || p.jFin)}`}, à raison de ${lettres(parJour)} candidat${n > 1 ? "s" : ""} par jour${inegal ? " au plus" : ""}. ${pl ? `Les ${nl} candidats se sont présentés` : "Le candidat s’est présenté"} 20 minutes avant le début de ${pl ? "leur" : "son"} entretien technique et ${pl ? "ont repris connaissance de leurs" : "a repris connaissance de ses"} productions écrites pendant 20 minutes, seul${pl ? "s" : ""}, dans une salle dédiée${I.salle ? ` (salle ${I.salle})` : ""}, en présence du surveillant, conformément au référentiel d’évaluation ; ce temps n’est pas décompté de la durée de l’entretien technique.`)),
     para(run(`Chaque passage devant le jury a comporté un entretien technique d’une heure, puis un questionnement à partir de production(s) de 30 minutes, puis un entretien final de 30 minutes, soit 2 h de présence du jury par candidat et une durée totale d’épreuve de 12 h par candidat (10 h de mise en situation + 2 h).`)),
-    para(run(`Les documents de production rédigés par ${pl ? "les candidats" : "le candidat"} (8 à 12 pages) ont été remis au jury le ${longue(p.j1)}, qui en a pris connaissance avant le questionnement. L’entretien final a inclus l’échange sur le dossier professionnel. La pause déjeuner ${nj > 1 ? "des membres" : "du membre"} du jury était fixée de 12h00 à 13h00.`)),
+    para(run(`Les documents de production rédigés par ${pl ? "les candidats" : "le candidat"} (8 à 12 pages) ont été remis au jury le ${longue(p.correction.date)}, qui en a pris connaissance avant le questionnement. L’entretien final a inclus l’échange sur le dossier professionnel. La pause déjeuner ${nj > 1 ? "des membres" : "du membre"} du jury était fixée de 12h00 à 13h00.`)),
     titre2("9. Délibération et clôture"),
     para(run(`La délibération et la clôture ont eu lieu le ${longue(p.jFin)} de ${hs(p.deliberation.debut)} à ${hs(p.deliberation.fin)}, en présence ${nj > 1 ? `des ${lettres(nj)} membres` : "du membre"} du jury et hors de la présence de toute autre personne. Les résultats et signatures figurent dans les pièces de session, notamment le procès-verbal de la session${I.session ? ` n° ${I.session}` : ""}.`)),
     titre2("10. Incidents"),

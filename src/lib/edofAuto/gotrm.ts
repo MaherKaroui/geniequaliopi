@@ -75,8 +75,11 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
     const j = jourDe(i), k = i - debutJour[j];
     return { ...x, debut: creneauGotrm(k), fin: creneauGotrm(k) + 120, date: ajoutOuvres(j3, j) };
   });
-  const delibDebut = Math.max(1020, passages.length ? Math.max(...passages.map((x) => x.fin)) : 1020);
   const dernierJour = ajoutOuvres(j3, nJours - 1);
+  // délibération juste après le dernier passage du dernier jour (après la pause déjeuner si ce passage finit à 12h00)
+  const finsDernier = passages.filter((x) => x.date === dernierJour).map((x) => x.fin);
+  const finDernier = finsDernier.length ? Math.max(...finsDernier) : 1020;
+  const delibDebut = finDernier === 720 ? 780 : finDernier;
   return {
     ...b, j1, j2, j3, jFin: dernierJour > fin ? dernierJour : fin, msp: { debut: 480, fin: 780 },
     correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
@@ -172,7 +175,7 @@ const LIBRES = new Map<Champ[][], number[][]>([
   [L.SURVEILLANCE, L.SURVEILLANCE_LIBRE], [L.SUJETS, L.SUJETS_LIBRE], [L.RAPPORT, L.RAPPORT_LIBRE],
 ]);
 
-async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true, opt: { stagiaire?: string; pagesStagiaire?: number[]; images?: [number, Uint8Array | undefined, number, number, number, number][]; word?: { cases?: number[]; images?: ImageDocx[]; blocs?: BlocDocx[]; supprimerLignes?: RegExp } } = {}) {
+async function remplirPdf(charger: ChargeurModele, fichier: string, ctx: ContexteRS7650, champs: Champ[][], valeurs: string[][], cases: number[][] = [], casesLayout: [number, number, number][][] = [], signer = true, opt: { stagiaire?: string; pagesStagiaire?: number[]; images?: [number, Uint8Array | undefined, number, number, number, number][]; word?: { cases?: number[]; images?: ImageDocx[]; blocs?: BlocDocx[]; supprimerLignes?: RegExp; remplacer?: [string, string][] } } = {}) {
   const libres = LIBRES.get(champs) || [];
   const pdf = await PDFDocument.load(await charger(fichier));
   const e = await ecriture(pdf, ECRITURE_PV);
@@ -221,11 +224,14 @@ export const lieuEpreuve = (ctx: ContexteRS7650) => ctx.epreuve?.adresse?.trim()
 export const villeEpreuve = (ctx: ContexteRS7650) => (ctx.epreuve?.adresse?.match(/\b\d{5}\s*[-–]?\s*([^,\d]+)/)?.[1] || ctx.centre.ville || "").replace(/^[\s\-–]+/, "").trim();
 const lieuComplet = lieuEpreuve;
 
+/** « Salle 2 » saisi → « 2 », pour ne pas écrire « salle Salle 2 » après le mot « salle » des modèles. */
+export const nomSalle = (x?: string) => (x || "").trim().replace(/^salle\s+/i, "");
+
 export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, c: EdofCandidat): string[][] {
   const pass = p.passages.find((x) => x.candidat.id === cleCandidat(c));
   return [
     [nomCand(c), c.adresse, [c.codePostal, c.ville].filter(Boolean).join(" "), c.email,
-      `${lieuEpreuve(ctx)},`, `${ctx.epreuve?.lieu || "d'examen"},`,
+      `${lieuEpreuve(ctx)},`, `${nomSalle(ctx.epreuve?.lieu) || "d'examen"},`,
       dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(pass ? pass.debut - 20 : p.accueil),
       dmy(p.remiseProduction), ctx.gotrm?.telephone || "", ...faitA(ctx, p.convocCandidats)],
     [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), villeEpreuve(ctx), dmy(p.convocCandidats)],
@@ -248,6 +254,9 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
         ...(s.candidats.length === 1 ? [["1 candidats étaient inscrits", "1 candidat était inscrit"], ["1 étaient présents", "1 était présent"], ["1 candidats, liste jointe", "1 candidat, liste jointe"]] as [string, string][] : []),
         ...(!cx.gotrm?.habilitation ? [["N°  délivrée le", "Habilitation délivrée le"]] as [string, string][] : []),
         ...(cx.jury.slice(0, 2).filter((j) => j.nom).length === 1 ? [[", habilités pour ce titre", ", habilité(e) pour ce titre"]] as [string, string][] : []),
+        // espaces avalées par la conversion PDF → Word du modèle des sujets
+        ["mettre enœuvre", "mettre en œuvre"], ["l'activitéde", "l'activité de"],
+        ...(opt.word?.remplacer || []),
       ],
       images: [
         { apres: "Le responsable du centre", octets: cx.signatures?.tamponCentre, largeur: 110, hauteur: 55 },
@@ -305,7 +314,9 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     convJury.push(await remplir(charger, "02_Convocation_jury.pdf", ctx, L.CONVOC_JURY, [
       [`${j.civilite} ${j.nom}`.trim(), j.qualite || j.statut, j.email || "", lieuEpreuve(ctx),
         // corrections sur deux jours (planning corrigé) ; le jury arrive au 1er entretien, pas à la reprise des travaux
-        `${dm(p.correction.date)} et ${dmy(ajoutOuvres(p.correction.date, 1))}`, `${hm(p.correction.debut)}–${hm(p.correction.fin)} puis ${hm(480)}`, hm(1080), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480)), hm(p.deliberation.fin),
+        `${dm(p.correction.date)} et ${dmy(ajoutOuvres(p.correction.date, 1))}`, `${hm(p.correction.debut)} à ${hm(p.correction.fin)}, puis ${hm(480)}`, hm(1080), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480)),
+        // fin de journée du jury : dernier passage de la fenêtre ou délibération
+        hm(Math.max(p.deliberation.fin, ...p.passages.map((x) => x.fin))),
         String(p.presents), ctx.gotrm?.habilitation || "", dmy(ctx.gotrm?.dateHabilitation || ""), ...faitA(ctx, p.convocJury)],
       [`${j.civilite} ${j.nom},`.trim(), `${j.qualite || j.statut},`, dm(p.j1), `${dmy(p.jFin)},`, `${ctx.centre.ville},`, dmy(p.convocJury)],
     ], [[], [0, 1, 2]], L.CONVOC_JURY_CASES, true, {
@@ -338,12 +349,19 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   }
   // 04 — surveillant, liste, émargement (3 candidats par feuille)
   const emarg = [];
-  for (let k = 0; k < Math.max(1, s.candidats.length); k += 3) {
-    const grp = p.passages.slice(k, k + 3);
-    const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(p.accueil)] : ["", ""]);
+  // une feuille par jour d'oraux (3 candidats par feuille au plus), datée ; arrivée du candidat = début de sa reprise des travaux
+  const feuilles: { date: string; grp: typeof p.passages }[] = [];
+  for (const d of [...new Set(p.passages.map((x) => x.date))]) {
+    const duJour = p.passages.filter((x) => x.date === d);
+    for (let k = 0; k < duJour.length; k += 3) feuilles.push({ date: d, grp: duJour.slice(k, k + 3) });
+  }
+  if (!feuilles.length) feuilles.push({ date: p.j3, grp: [] });
+  for (const { date: jourFeuille, grp } of feuilles) {
+    const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(grp[n].debut - 20)] : ["", ""]);
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${villeEpreuve(ctx)}.` : lieuComplet(ctx),
-        dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
+        // le surveillant arrive à 7h40, avant les candidats, aussi les jours d'écrits
+        dmy(p.j1), hm(460), hm(p.msp.fin), dmy(p.j2), hm(460), hm(p.msp.fin),
         // reprises des travaux sur toute la fenêtre d'oraux : 20 min avant le 1er passage jusqu'au début du dernier
         p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480) - 20), hm(Math.max(...p.passages.map((x) => x.debut), 480)), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
@@ -361,7 +379,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
           ...parLigne.map((octets) => ({ apres: "", octets, largeur: 0, hauteur: 0 })),
           { apres: "Le surveillant", octets: sg?.jurys?.[2], largeur: 110, hauteur: 40 },
           { apres: "Le président du jury", octets: sg?.jurys?.[0], largeur: 110, hauteur: 40 },
-        ] },
+        ], remplacer: [["FEUILLE D'ÉMARGEMENT - JOUR DE L'EXAMEN", `FEUILLE D'ÉMARGEMENT - ENTRETIENS DU ${dmy(jourFeuille)}`]] },
       };
     })()));
   }
