@@ -162,16 +162,21 @@ async function fusionner(docs: Uint8Array[]) {
 }
 
 const faitA = (ctx: ContexteRS7650, date: string, resp = ctx.gotrm?.responsable || "") => [`${ctx.centre.ville},`, dmy(date), resp];
-const lieuComplet = (ctx: ContexteRS7650) => { const a = ctx.epreuve?.adresse || ctx.centre.adresse; return a && ctx.centre.ville && a.toLowerCase().includes(ctx.centre.ville.toLowerCase()) ? a : [a, ctx.centre.ville].filter(Boolean).join(", "); };
+const avecVille = (a = "", v = "") => (a && v && a.toLowerCase().includes(v.toLowerCase()) ? a : [a, v].filter(Boolean).join(", "));
+/** Lieu de l'épreuve : l'adresse d'examen saisie telle quelle (jamais complétée par la ville du centre), sinon l'adresse du centre. */
+export const lieuEpreuve = (ctx: ContexteRS7650) => ctx.epreuve?.adresse?.trim() || avecVille(ctx.centre.adresse, ctx.centre.ville);
+/** Ville de l'épreuve : celle de l'adresse d'examen (code postal + ville), sinon celle du centre. */
+export const villeEpreuve = (ctx: ContexteRS7650) => ctx.epreuve?.adresse?.match(/\b\d{5}\s+([^,\d]+)/)?.[1]?.trim() || ctx.centre.ville || "";
+const lieuComplet = lieuEpreuve;
 
 export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, c: EdofCandidat): string[][] {
   const pass = p.passages.find((x) => x.candidat.id === cleCandidat(c));
   return [
     [nomCand(c), c.adresse, [c.codePostal, c.ville].filter(Boolean).join(" "), c.email,
-      `${ctx.epreuve?.adresse || ctx.centre.ville},`, `${ctx.epreuve?.lieu || "d'examen"},`,
+      `${lieuEpreuve(ctx)},`, `${ctx.epreuve?.lieu || "d'examen"},`,
       dmy(p.j1), hm(p.accueil), dmy(p.j2), hm(p.accueil), dmy(pass?.date || p.j3), hm(pass ? pass.debut - 20 : p.accueil),
       dmy(p.remiseProduction), ctx.gotrm?.telephone || "", ...faitA(ctx, p.convocCandidats)],
-    [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), ctx.centre.ville, dmy(p.convocCandidats)],
+    [`${nomCand(c)},`, `${dm(p.j1)},`, dm(p.j2), dmy(pass?.date || p.j3), villeEpreuve(ctx), dmy(p.convocCandidats)],
   ];
 }
 
@@ -246,7 +251,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const convJury = [];
   for (const j of jury) {
     convJury.push(await remplir(charger, "02_Convocation_jury.pdf", ctx, L.CONVOC_JURY, [
-      [`${j.civilite} ${j.nom}`.trim(), j.qualite || j.statut, j.email || "", ctx.epreuve?.adresse || ctx.centre.ville,
+      [`${j.civilite} ${j.nom}`.trim(), j.qualite || j.statut, j.email || "", lieuEpreuve(ctx),
         dmy(p.correction.date), hm(p.correction.debut), hm(p.correction.fin), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(p.accueilJ3.debut), hm(p.deliberation.fin),
         String(p.presents), ctx.gotrm?.habilitation || "", dmy(ctx.gotrm?.dateHabilitation || ""), ...faitA(ctx, p.convocJury)],
       [`${j.civilite} ${j.nom},`.trim(), `${j.qualite || j.statut},`, dm(p.j1), `${dmy(p.jFin)},`, `${ctx.centre.ville},`, dmy(p.convocJury)],
@@ -284,7 +289,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     const grp = p.passages.slice(k, k + 3);
     const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(p.accueil)] : ["", ""]);
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
-      [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${ctx.centre.ville}.` : lieuComplet(ctx),
+      [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${villeEpreuve(ctx)}.` : lieuComplet(ctx),
         dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
         dmy(p.j3), hm(p.passages[0]?.debut ?? 540), hm((p.passages.at(-1)?.debut ?? 540) + 20), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
@@ -314,7 +319,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const juryTxt = jury.map((j) => `${j.civilite} ${j.nom}`.trim()).join(" et ");
   if (word) fichiers.push({ chemin: `${com}/07_Rapport_circonstancie.docx`, donnees: await rapportGotrmDocx(await charger("07_Rapport_circonstancie.docx"), { p, s, ctx }) });
   else   fichiers.push({ chemin: ext(`${com}/07_Rapport_circonstancie.pdf`), donnees: await remplir(charger, "07_Rapport_circonstancie.pdf", ctx, L.RAPPORT, [
-    [dmy(p.j1), dmy(p.jFin), ctx.centre.ville, String(p.inscrits), String(p.presents), dmy(p.pliRecu),
+    [dmy(p.j1), dmy(p.jFin), villeEpreuve(ctx), String(p.inscrits), String(p.presents), dmy(p.pliRecu),
       dmy(p.j1), hm(p.ouvertureScellee), nomJure(surv), "une armoire fermée à clé du centre.", dmy(p.convocCandidats),
       "courriel avec récépissé,", dmy(p.convocJury), `${dmy(p.convocSurveillant)},`, "courriel", `${juryTxt},`, `${nomJure(surv)},`, ctx.epreuve?.lieu || "d'examen"],
     [`(${dmy(p.j1)}),`, `${hm(p.accueil)},`, hm(p.msp.debut), hm(p.msp.fin), `(${dmy(p.j2)}),`, hm(p.msp.debut), hm(p.msp.fin),

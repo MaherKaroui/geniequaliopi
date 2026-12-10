@@ -8,6 +8,7 @@ import JSZip from "jszip";
 import type { SessionExamen } from "./candidats";
 import type { ContexteRS7650, Jure } from "./rs7650Pdf";
 import { Medias } from "./gotrmDocx";
+import { lieuEpreuve, villeEpreuve } from "./gotrm";
 import { ajoutOuvres, type PlanSession } from "@/lib/gotrm/sessionExamen";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -51,9 +52,9 @@ interface Donnees { p: PlanSession; s: SessionExamen; ctx: ContexteRS7650 }
 const infos = ({ ctx }: Donnees) => {
   const jury = ctx.jury.slice(0, 2).filter((j) => j.nom);
   return { jury, surv: ctx.jury[2]?.nom ? ctx.jury[2] : undefined, salle: ctx.gotrm?.salle?.trim() || "", session: ctx.epreuve?.reference?.trim() || "",
-    lieu: ctx.epreuve?.adresse || adresseVille(ctx.centre.adresse, ctx.centre.ville),
+    lieu: lieuEpreuve(ctx),
     // ville de l'épreuve : celle de l'adresse d'examen quand elle est saisie, sinon celle du centre
-    ville: ctx.epreuve?.adresse?.match(/\b\d{5}\s+([^,]+)$/)?.[1]?.trim() || ctx.centre.ville || "", resp: ctx.gotrm?.responsable?.trim() || "" };
+    ville: villeEpreuve(ctx), resp: ctx.gotrm?.responsable?.trim() || "" };
 };
 const adresseVille = (a = "", v = "") => (a && v && a.toLowerCase().includes(v.toLowerCase()) ? a : [a, v].filter(Boolean).join(", "));
 const joursOraux = (p: PlanSession) => [...new Set(p.passages.map((x) => x.date))];

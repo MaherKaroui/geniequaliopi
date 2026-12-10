@@ -6,6 +6,7 @@
 import type { MailAuto } from "@/lib/mails/mailsAutomatiques";
 import type { EdofCandidat } from "./candidats";
 import type { ContexteRS7650, Jure } from "./rs7650Pdf";
+import { lieuEpreuve } from "./gotrm";
 import type { PlanSession } from "@/lib/gotrm/sessionExamen";
 
 const TITRE = "Titre Professionnel Gestionnaire des opérations de transport routier de marchandises (TP-01329)";
@@ -19,7 +20,7 @@ function heure(iso: string, cle: string) {
 }
 const signature = (ctx: ContexteRS7650) =>
   `<p>Cordialement,</p><p>Le responsable du centre<br>${esc(ctx.centre.nom)}${ctx.centre.adresse ? `<br>${esc(ctx.centre.adresse)}${ctx.centre.ville ? `, ${esc(ctx.centre.ville)}` : ""}` : ""}${ctx.gotrm?.telephone ? `<br>${esc(ctx.gotrm.telephone)}` : ""}</p>`;
-const lieu = (ctx: ContexteRS7650) => [ctx.epreuve?.adresse || ctx.centre.adresse, ctx.centre.ville].filter(Boolean).join(", ");
+const lieu = lieuEpreuve;
 const hm = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
 
 export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, candidats: EdofCandidat[]): { dossier: string; mail: MailAuto }[] {
@@ -44,7 +45,7 @@ export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, cand
       atts: surv ? [{ name: "04_Surveillants_emargement.docx", size: "186 Ko" }] : [{ name: "02_Convocation_jury.docx", size: "198 Ko" }],
       body: surv
         ? `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'assurer la surveillance des épreuves de la session d'examen du ${TITRE} à ${esc(lieu(ctx))} les ${fr(p.j1)} et ${fr(p.j2)} (étude de cas), ainsi que le ${fr(p.j3)}. Vous trouverez ci-joint votre convocation, la liste des surveillants et la feuille d'émargement.</p>${signature(ctx)}`
-        : `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'avoir accepté de siéger en qualité de membre du jury pour la session d'examen du ${TITRE}. Vous êtes attendu(e) à ${esc(lieu(ctx))} le ${fr(p.correction.date)} à ${hm(p.correction.debut)} pour la correction des études de cas, puis ${p.jFin !== p.j3 ? `du ${fr(p.j3)} au ${fr(p.jFin)}` : `le ${fr(p.j3)}`} pour les entretiens et la délibération.</p><p>Vous trouverez ci-joint votre convocation et l'attestation d'indépendance à nous retourner signée.</p>${signature(ctx)}`,
+        : `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'avoir accepté de siéger en qualité de membre du jury pour la session d'examen du ${TITRE}. Vous êtes ${/^(mme|madame|mlle)/i.test(j.civilite || "") ? "attendue" : "attendu"} à ${esc(lieu(ctx))} le ${fr(p.correction.date)} à ${hm(p.correction.debut)} pour la correction des études de cas, puis ${p.jFin !== p.j3 ? `du ${fr(p.j3)} au ${fr(p.jFin)}` : `le ${fr(p.j3)}`} pour les entretiens et la délibération.</p><p>Vous trouverez ci-joint votre convocation et l'attestation d'indépendance à nous retourner signée.</p>${signature(ctx)}`,
     }] } });
   };
   juresMail(ctx.jury[0], "jury", p.convocJury);
