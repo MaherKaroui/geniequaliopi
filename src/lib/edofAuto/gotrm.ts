@@ -76,10 +76,10 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
     return { ...x, debut: creneauGotrm(k), fin: creneauGotrm(k) + 120, date: ajoutOuvres(j3, j) };
   });
   const dernierJour = ajoutOuvres(j3, nJours - 1);
-  // délibération juste après le dernier passage du dernier jour (après la pause déjeuner si ce passage finit à 12h00)
+  // délibération juste après le dernier passage du dernier jour (après la pause déjeuner 13h–14h si ce passage finit à 13h00)
   const finsDernier = passages.filter((x) => x.date === dernierJour).map((x) => x.fin);
   const finDernier = finsDernier.length ? Math.max(...finsDernier) : 1020;
-  const delibDebut = finDernier === 720 ? 780 : finDernier;
+  const delibDebut = finDernier === 780 ? 840 : finDernier;
   return {
     ...b, j1, j2, j3, jFin: dernierJour > fin ? dernierJour : fin, msp: { debut: 480, fin: 780 },
     correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
@@ -94,9 +94,9 @@ const moinsJours = (iso: string, n: number) => { const d = new Date(`${iso}T12:0
 export const PAR_JOUR_GOTRM = 4;
 /** Au-delà de 6 candidats dans une même journée, on ajoute un jour d'oraux plutôt que de saturer la journée. */
 export const MAX_PAR_JOUR_GOTRM = 6;
-export const CRENEAUX_GOTRM = [480, 600, 780, 900];
-/** Créneau du k-e passage d'une journée : 8h, 10h, 13h, 15h, puis 17h et 19h quand la journée dépasse 4 candidats. */
-export const creneauGotrm = (k: number) => CRENEAUX_GOTRM[k] ?? 1020 + 120 * (k - 4);
+export const CRENEAUX_GOTRM = [540, 660, 840, 960];
+/** Créneau du k-e passage d'une journée : 9h, 11h, 14h, 16h (reprise 20 min avant), puis 18h et 20h au-delà de 4 candidats. */
+export const creneauGotrm = (k: number) => CRENEAUX_GOTRM[k] ?? 1080 + 120 * (k - 4);
 /** Jours ouvrés du 1er (inclus) au dernier (inclus) ; 0 si le dernier précède le 1er. */
 export function joursOuvresOraux(debut: string, fin: string): number {
   if (!debut || !fin) return 0;
@@ -314,7 +314,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     convJury.push(await remplir(charger, "02_Convocation_jury.pdf", ctx, L.CONVOC_JURY, [
       [`${j.civilite} ${j.nom}`.trim(), j.qualite || j.statut, j.email || "", lieuEpreuve(ctx),
         // corrections sur deux jours (planning corrigé) ; le jury arrive au 1er entretien, pas à la reprise des travaux
-        `${dm(p.correction.date)} et ${dmy(ajoutOuvres(p.correction.date, 1))}`, `${hm(p.correction.debut)} à ${hm(p.correction.fin)}, puis ${hm(480)}`, hm(1080), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480)),
+        `${dm(p.correction.date)} et ${dmy(ajoutOuvres(p.correction.date, 1))}`, `${hm(p.correction.debut)} à ${hm(p.correction.fin)}, puis ${hm(480)}`, hm(1080), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut))),
         // fin de journée du jury : dernier passage de la fenêtre ou délibération
         hm(Math.max(p.deliberation.fin, ...p.passages.map((x) => x.fin))),
         String(p.presents), ctx.gotrm?.habilitation || "", dmy(ctx.gotrm?.dateHabilitation || ""), ...faitA(ctx, p.convocJury)],
@@ -360,12 +360,12 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(grp[n].debut - 20)] : ["", ""]);
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${villeEpreuve(ctx)}.` : lieuComplet(ctx),
-        // le surveillant arrive à 7h40, avant les candidats, aussi les jours d'écrits
-        dmy(p.j1), hm(460), hm(p.msp.fin), dmy(p.j2), hm(460), hm(p.msp.fin),
+        // écrits : surveillant à 8h00 ; oraux : 7h40
+        dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
         // reprises des travaux sur toute la fenêtre d'oraux : 20 min avant le 1er passage jusqu'au début du dernier
-        p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480) - 20), hm(Math.max(...p.passages.map((x) => x.debut), 480)), ...faitA(ctx, p.convocSurveillant)],
+        p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(460), hm(Math.max(...p.passages.map((x) => x.debut), 480)), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
-      [...lignes, nomJure(ctx.jury[0]), hm(p.accueil), nomJure(ctx.jury[1]), hm(p.accueil), nomJure(surv), hm(460)],
+      [...lignes, nomJure(ctx.jury[0]), hm(grp[0]?.debut ?? p.accueil), nomJure(ctx.jury[1]), hm(grp[0]?.debut ?? p.accueil), nomJure(surv), hm(460)],
     ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES, true, (() => {
       const sg = ctx.signatures;
       // lignes : 3 candidats, juré 1, juré 2, surveillant
