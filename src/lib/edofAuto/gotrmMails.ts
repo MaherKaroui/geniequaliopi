@@ -3,6 +3,7 @@
  * Chaque mail part à la date de convocation calculée (planGotrm) avec la pièce réellement produite en PJ ;
  * aucune réponse ni accusé de réception n'est inventé.
  */
+import { ajoutOuvres } from "@/lib/gotrm/sessionExamen";
 import type { MailAuto } from "@/lib/mails/mailsAutomatiques";
 import type { EdofCandidat } from "./candidats";
 import type { ContexteRS7650, Jure } from "./rs7650Pdf";
@@ -44,8 +45,8 @@ export function mailsConvocationsGotrm(p: PlanSession, ctx: ContexteRS7650, cand
       ...de, toName: `${j.civilite} ${j.nom}`.trim(), toEmail: j.email, date,
       atts: surv ? [{ name: "04_Surveillants_emargement.docx", size: "186 Ko" }] : [{ name: "02_Convocation_jury.docx", size: "198 Ko" }],
       body: surv
-        ? `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'assurer la surveillance des épreuves de la session d'examen du ${TITRE} à ${esc(lieu(ctx))} les ${fr(p.j1)} et ${fr(p.j2)} (étude de cas), ainsi que le ${fr(p.j3)}. Vous trouverez ci-joint votre convocation, la liste des surveillants et la feuille d'émargement.</p>${signature(ctx)}`
-        : `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'avoir accepté de siéger en qualité de membre du jury pour la session d'examen du ${TITRE}. Vous êtes ${/^(mme|madame|mlle)/i.test(j.civilite || "") ? "attendue" : "attendu"} à ${esc(lieu(ctx))} le ${fr(p.correction.date)} à ${hm(p.correction.debut)} pour la correction des études de cas, puis ${p.jFin !== p.j3 ? `du ${fr(p.j3)} au ${fr(p.jFin)}` : `le ${fr(p.j3)}`} pour les entretiens et la délibération.</p><p>Vous trouverez ci-joint votre convocation et l'attestation d'indépendance à nous retourner signée.</p>${signature(ctx)}`,
+        ? `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'assurer la surveillance des épreuves de la session d'examen du ${TITRE} à ${esc(lieu(ctx))} les ${fr(p.j1)} et ${fr(p.j2)} (étude de cas), ainsi que ${p.jFin !== p.j3 ? `du ${fr(p.j3)} au ${fr(p.jFin)}` : `le ${fr(p.j3)}`} pour la reprise des travaux avant chaque entretien. Vous trouverez ci-joint votre convocation, la liste des surveillants et la feuille d'émargement.</p>${signature(ctx)}`
+        : `<p>${appel(j.civilite)} ${esc(j.nom)},</p><p>Nous vous remercions d'avoir accepté de siéger en qualité de membre du jury pour la session d'examen du ${TITRE}. Vous êtes ${/^(mme|madame|mlle)/i.test(j.civilite || "") ? "attendue" : "attendu"} à ${esc(lieu(ctx))} le ${fr(p.correction.date)} à ${hm(p.correction.debut)} et le ${fr(ajoutOuvres(p.correction.date, 1))} à ${hm(480)} pour la correction des études de cas, puis ${p.jFin !== p.j3 ? `du ${fr(p.j3)} au ${fr(p.jFin)}` : `le ${fr(p.j3)}`} pour les entretiens et la délibération.</p><p>Vous trouverez ci-joint votre convocation et l'attestation d'indépendance à nous retourner signée.</p>${signature(ctx)}`,
     }] } });
   };
   juresMail(ctx.jury[0], "jury", p.convocJury);

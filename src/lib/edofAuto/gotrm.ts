@@ -302,7 +302,8 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   for (const j of jury) {
     convJury.push(await remplir(charger, "02_Convocation_jury.pdf", ctx, L.CONVOC_JURY, [
       [`${j.civilite} ${j.nom}`.trim(), j.qualite || j.statut, j.email || "", lieuEpreuve(ctx),
-        dmy(p.correction.date), hm(p.correction.debut), hm(p.correction.fin), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(p.accueilJ3.debut), hm(p.deliberation.fin),
+        // corrections sur deux jours (planning corrigé) ; le jury arrive au 1er entretien, pas à la reprise des travaux
+        `${dm(p.correction.date)} et ${dmy(ajoutOuvres(p.correction.date, 1))}`, `${hm(p.correction.debut)}–${hm(p.correction.fin)} puis ${hm(480)}`, hm(1080), p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480)), hm(p.deliberation.fin),
         String(p.presents), ctx.gotrm?.habilitation || "", dmy(ctx.gotrm?.dateHabilitation || ""), ...faitA(ctx, p.convocJury)],
       [`${j.civilite} ${j.nom},`.trim(), `${j.qualite || j.statut},`, dm(p.j1), `${dmy(p.jFin)},`, `${ctx.centre.ville},`, dmy(p.convocJury)],
     ], [[], [0, 1, 2]], L.CONVOC_JURY_CASES, true, {
@@ -341,7 +342,8 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${villeEpreuve(ctx)}.` : lieuComplet(ctx),
         dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
-        dmy(p.j3), hm(p.passages[0]?.debut ?? 540), hm((p.passages.at(-1)?.debut ?? 540) + 20), ...faitA(ctx, p.convocSurveillant)],
+        // reprises des travaux sur toute la fenêtre d'oraux : 20 min avant le 1er passage jusqu'au début du dernier
+        p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(Math.min(...p.passages.map((x) => x.debut), 480) - 20), hm(Math.max(...p.passages.map((x) => x.debut), 480)), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
       [...lignes, nomJure(ctx.jury[0]), hm(p.accueil), nomJure(ctx.jury[1]), hm(p.accueil), nomJure(surv), hm(p.accueil)],
     ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES, true, (() => {
