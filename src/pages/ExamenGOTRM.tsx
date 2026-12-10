@@ -140,6 +140,9 @@ export default function ExamenGOTRM() {
             {champ("Début de formation", f.dateDebut, (v) => maj({ ...f, dateDebut: v }), "date")}
             {champ("Dernier jour de formation (dernier jour d'examen)", f.dateFin, (v) => maj({ ...f, dateFin: v }), "date")}
             {champ("1er jour des écrits (partie 1)", f.dateEcrits || "", (v) => maj({ ...f, dateEcrits: v }), "date")}
+            {f.dateEcrits && f.dateOraux && f.dateEcrits >= f.dateOraux && (
+              <p className="text-sm text-destructive sm:col-span-2">Les écrits ({new Date(`${f.dateEcrits}T12:00:00`).toLocaleDateString("fr-FR")}) tombent après les oraux : vérifiez le mois. Cette date est ignorée, les écrits sont placés 3 jours ouvrés avant les oraux.</p>
+            )}
             {champ("1er jour des oraux (entretiens)", f.dateOraux || "", (v) => maj({ ...f, dateOraux: v }), "date")}
             {champ("Formateur", f.formateur, (v) => maj({ ...f, formateur: v }))}
             {champ("Salle / lieu de l'épreuve", f.lieu, (v) => maj({ ...f, lieu: v }))}

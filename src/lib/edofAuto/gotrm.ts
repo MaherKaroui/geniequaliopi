@@ -51,7 +51,9 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
     ? Math.max(fenetre, Math.ceil(n / MAX_PAR_JOUR_GOTRM))
     : Math.max(1, Math.ceil(n / PAR_JOUR_GOTRM));
   // 1er jour des écrits saisi (gotrm.dateEcrits) : J1 = ce jour, J2 = jour ouvré suivant ; il prime sur le recul depuis les oraux
-  const ecrits = ctx.gotrm?.dateEcrits ? jourOuvre(ctx.gotrm.dateEcrits) : "";
+  // une date d'écrits postérieure aux oraux (faute de saisie, ex. 30/11 au lieu de 28/10) est ignorée : les écrits précèdent toujours les oraux
+  const ecritsSaisi = ctx.gotrm?.dateEcrits ? jourOuvre(ctx.gotrm.dateEcrits) : "";
+  const ecrits = ecritsSaisi && (!saisi || ajoutOuvres(ecritsSaisi, 1) < saisi) ? ecritsSaisi : "";
   const j3 = saisi || (ecrits ? ajoutOuvres(ecrits, 3) : ajoutOuvres(fin, -(nJours - 1)));
   const j1 = ecrits || ajoutOuvres(j3, -3), j2 = ajoutOuvres(j1, 1);
   const gs: GotrmSession = {
@@ -216,7 +218,7 @@ const avecVille = (a = "", v = "") => (a && v && a.toLowerCase().includes(v.toLo
 /** Lieu de l'épreuve : l'adresse d'examen saisie telle quelle (jamais complétée par la ville du centre), sinon l'adresse du centre. */
 export const lieuEpreuve = (ctx: ContexteRS7650) => ctx.epreuve?.adresse?.trim() || avecVille(ctx.centre.adresse, ctx.centre.ville);
 /** Ville de l'épreuve : celle de l'adresse d'examen (code postal + ville), sinon celle du centre. */
-export const villeEpreuve = (ctx: ContexteRS7650) => ctx.epreuve?.adresse?.match(/\b\d{5}\s+([^,\d]+)/)?.[1]?.trim() || ctx.centre.ville || "";
+export const villeEpreuve = (ctx: ContexteRS7650) => (ctx.epreuve?.adresse?.match(/\b\d{5}\s*[-–]?\s*([^,\d]+)/)?.[1] || ctx.centre.ville || "").replace(/^[\s\-–]+/, "").trim();
 const lieuComplet = lieuEpreuve;
 
 export function valeursConvocationCandidat(p: PlanSession, ctx: ContexteRS7650, c: EdofCandidat): string[][] {
