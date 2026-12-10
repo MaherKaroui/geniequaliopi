@@ -244,7 +244,7 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
   const word = format === "docx";
   const ext = (c: string) => (word ? c.replace(/\.pdf$/, ".docx") : c);
   const remplir: typeof remplirPdf = word
-    ? async (ch, fichier, cx, _champs, valeurs, _c, _cl, _s, opt = {}) => (await verifierDocx(fichier, await remplirDocx(await ch(ext(fichier)), (fichier.startsWith("04_") ? valeurs.slice(0, 2) : valeurs).flat(), { adresse: cx.centre.adresse, telephone: cx.gotrm?.telephone, email: cx.gotrm?.email, siret: cx.siret, nda: cx.gotrm?.nda }, fichier.startsWith("04_") ? emargementWord(valeurs[2] || [], opt.word?.images?.filter((x) => !x.apres).map((x) => x.octets)) : undefined, {
+    ? async (ch, fichier, cx, _champs, valeurs, _c, _cl, _s, opt = {}) => (await verifierDocx(fichier, await remplirDocx(await ch(ext(fichier)), (fichier.startsWith("04_") ? valeurs.slice(0, 2) : valeurs).flat(), { adresse: cx.centre.adresse, telephone: cx.gotrm?.telephone, email: cx.gotrm?.email, siret: cx.siret, nda: cx.gotrm?.nda }, fichier.startsWith("04_") ? emargementWord(valeurs[2] || [], opt.word?.images?.filter((x) => !x.apres).map((x) => x.octets), /^(mme|madame|mlle)/i.test(cx.jury[2]?.civilite || "") ? "Surveillante" : "Surveillant") : undefined, {
       cases: opt.word?.cases,
       blocs: opt.word?.blocs, supprimerLignes: opt.word?.supprimerLignes,
       // nom du responsable imprimé dans le modèle du rapport remplacé par celui saisi (sinon sa fonction seule),
@@ -408,8 +408,8 @@ async function verifierDocx(fichier: string, r: Promise<{ donnees: Uint8Array; r
 }
 
 /** Feuille d'émargement Word : le modèle n'a pas de tableau, il est ajouté (candidats, jurés, surveillant). */
-function emargementWord(v: string[], sig: (Uint8Array | undefined)[] = []) {
-  const qual = ["Candidat", "Candidat", "Candidat", "Jury", "Jury", "Surveillant"];
+function emargementWord(v: string[], sig: (Uint8Array | undefined)[] = [], surveillant = "Surveillant") {
+  const qual = ["Candidat", "Candidat", "Candidat", "Jury", "Jury", surveillant];
   const lignes: CelluleDocx[][] = [];
   for (let i = 0; i < v.length; i += 2) if (v[i]) lignes.push([v[i], qual[i / 2] || "", i < 6 ? "X" : "", v[i + 1] || "", { image: sig[i / 2] }]);
   return { apres: "FEUILLE D'ÉMARGEMENT", entetes: ["Nom Prénom", "Qualité", "Identité vérifiée", "Arrivée", "Signature"], lignes };
