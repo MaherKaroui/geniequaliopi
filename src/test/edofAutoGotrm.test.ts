@@ -60,6 +60,11 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     expect(p.passages.map((x) => [x.debut - 20, x.debut, x.fin])).toEqual([[520, 540, 660], [640, 660, 780], [820, 840, 960]]);
     expect([p.deliberation.debut, p.deliberation.fin]).toEqual([960, 1020]);
   });
+  it("surveillant : accueil des oraux à 8h40, écrits à 8h00", () => {
+    const p = planGotrm(grouperSessions(["A", "B", "C"].map(cand))[0], ctx);
+    expect([p.accueilJ3.debut, p.accueilJ3.fin]).toEqual([520, 540]);
+    expect(p.msp.debut).toBe(480);
+  });
   it("heure d'arrivée 8h00 sur les trois jours de la convocation", () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
     const p = planGotrm(s, ctx);

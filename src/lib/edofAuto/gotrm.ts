@@ -83,7 +83,7 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
   return {
     ...b, j1, j2, j3, jFin: dernierJour > fin ? dernierJour : fin, msp: { debut: 480, fin: 780 },
     correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
-    accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
+    accueilJ3: { debut: 520, fin: 540 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
     ouvertureScellee: 480,
     // dates du rapport corrigé : convocations toujours plus d'un mois avant J1 (un mois et une semaine), pli reçu J1 − 9 j
     convocCandidats: avantUnMois(j1), convocJury: avantUnMois(j1),
@@ -362,12 +362,12 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(grp[n].debut - 20)] : ["", ""]);
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${villeEpreuve(ctx)}.` : lieuComplet(ctx),
-        // écrits : surveillant à 8h00 ; oraux : 7h40
+        // écrits : surveillant à 8h00 ; oraux : 8h40
         dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
         // reprises des travaux sur toute la fenêtre d'oraux : 20 min avant le 1er passage jusqu'au début du dernier
-        p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(460), hm(Math.max(...p.passages.map((x) => x.debut), 480)), ...faitA(ctx, p.convocSurveillant)],
+        p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(520), hm(Math.max(...p.passages.map((x) => x.debut), 540)), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
-      [...lignes, nomJure(ctx.jury[0]), hm(grp[0]?.debut ?? p.accueil), nomJure(ctx.jury[1]), hm(grp[0]?.debut ?? p.accueil), nomJure(surv), hm(460)],
+      [...lignes, nomJure(ctx.jury[0]), hm(grp[0]?.debut ?? p.accueil), nomJure(ctx.jury[1]), hm(grp[0]?.debut ?? p.accueil), nomJure(surv), hm(520)],
     ], [[], [], grp.map((_, n) => n)], L.SURVEILLANCE_CASES, true, (() => {
       const sg = ctx.signatures;
       // lignes : 3 candidats, juré 1, juré 2, surveillant
