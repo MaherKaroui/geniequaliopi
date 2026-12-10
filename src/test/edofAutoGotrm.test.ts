@@ -45,6 +45,12 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     expect(p.passages.map((x) => x.debut).slice(0, 5)).toEqual([480, 600, 780, 900, 1020]);
     expect(p.jFin).toBe("2026-12-16");
   });
+  it("écrits 28–29/10 et oraux du 02/11 au 04/11 saisis : chaque jour de la fenêtre reçoit des candidats", () => {
+    const s = grouperSessions(["A", "B", "C", "D", "E", "F", "G"].map((x, i) => ({ ...cand(x, i), dateFin: "2026-11-04" })))[0];
+    const p = planGotrm(s, { ...ctx, gotrm: { ...ctx.gotrm!, dateEcrits: "2026-10-28", dateOraux: "2026-11-02" } });
+    expect([p.j1, p.j2, p.j3, p.jFin]).toEqual(["2026-10-28", "2026-10-29", "2026-11-02", "2026-11-04"]);
+    expect(["2026-11-02", "2026-11-03", "2026-11-04"].map((d) => p.passages.filter((x) => x.date === d).length)).toEqual([3, 2, 2]);
+  });
   it("sans 1er jour des oraux saisi, la fenêtre se calcule à 4 candidats par jour", () => {
     const p = planGotrm(grouperSessions(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"].map(cand))[0], ctx);
     expect([...new Set(p.passages.map((x) => x.date))]).toEqual(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]);

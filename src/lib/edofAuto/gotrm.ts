@@ -50,8 +50,10 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
   const nJours = fenetre >= 1
     ? Math.max(fenetre, Math.ceil(n / MAX_PAR_JOUR_GOTRM))
     : Math.max(1, Math.ceil(n / PAR_JOUR_GOTRM));
-  const j3 = saisi || ajoutOuvres(fin, -(nJours - 1));
-  const j2 = ajoutOuvres(j3, -2), j1 = ajoutOuvres(j2, -1);
+  // 1er jour des écrits saisi (gotrm.dateEcrits) : J1 = ce jour, J2 = jour ouvré suivant ; il prime sur le recul depuis les oraux
+  const ecrits = ctx.gotrm?.dateEcrits ? jourOuvre(ctx.gotrm.dateEcrits) : "";
+  const j3 = saisi || (ecrits ? ajoutOuvres(ecrits, 3) : ajoutOuvres(fin, -(nJours - 1)));
+  const j1 = ecrits || ajoutOuvres(j3, -3), j2 = ajoutOuvres(j1, 1);
   const gs: GotrmSession = {
     intitule: "", dateDebut: j1, dateFin: fin, lieu: ctx.epreuve?.adresse || ctx.centre.adresse,
     jury: ctx.jury.slice(0, 2).map((j) => ({ nom: nomJure(j), qualite: j.qualite })),
@@ -61,7 +63,8 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
   };
   const b = planSessionExamen(gs);
   // répartition sur les jours de la fenêtre : 4 par jour au plus, sauf si la fenêtre est plus courte que le besoin
-  const repart = repartitionGotrm(n, nJours);
+  // fenêtre saisie : chaque jour de la fenêtre reçoit des candidats (7 sur 3 jours → 3, 2, 2), sinon 4 par jour les plus tôt d'abord
+  const repart = repartitionGotrm(n, nJours, fenetre >= 1);
   const debutJour: number[] = [];
   let vus = 0;
   for (const c of repart) { debutJour.push(vus); vus += c; }
@@ -98,9 +101,11 @@ export function joursOuvresOraux(debut: string, fin: string): number {
   return k;
 }
 /** Répartition des candidats sur les jours d'oraux : 4 par jour au plus, les jours les plus tôt d'abord ;
+ *  etaler (fenêtre saisie) : équilibrée sur tous les jours, les premiers jours prenant le reste ;
  *  si la fenêtre est plus courte que le besoin, on équilibre (13 candidats sur 3 jours → 5, 4, 4). */
-export function repartitionGotrm(n: number, nJours: number): number[] {
+export function repartitionGotrm(n: number, nJours: number, etaler = false): number[] {
   if (n <= 0 || nJours <= 0) return [];
+  if (etaler) return [...Array(nJours)].map((_, k) => Math.floor(n / nJours) + (k < n % nJours ? 1 : 0));
   const parJour = Math.max(PAR_JOUR_GOTRM, Math.ceil(n / nJours));
   const socle = Math.floor(n / nJours);
   const r: number[] = [];

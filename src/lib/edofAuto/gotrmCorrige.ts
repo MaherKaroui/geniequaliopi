@@ -26,9 +26,11 @@ function intervalle(a: string, b: string, lien = "au") {
   if (A.a === B.a) return `${sansAn(a)} ${lien} ${longue(b)}`;
   return `${longue(a)} ${lien} ${longue(b)}`;
 }
-const h2 = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
-const hc = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
-const hs = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
+const hm2 = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const jourSemaine = (iso: string) => JOURS[new Date(`${iso}T12:00:00`).getDay()];
+// même écriture des heures que le planning et les convocations : 8h00
+const hs = (m: number) => hm2(m);
 const NB = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
 const lettres = (n: number) => NB[n] ?? String(n);
 const Maj = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -69,30 +71,43 @@ export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Don
   const corr2 = ajoutOuvres(p.j2, 1);
   const jours = joursOraux(p);
   const g = ctx.gotrm || {};
-  const cell = (t: string, w: number, entete = false) => `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/></w:tcPr><w:p><w:pPr><w:spacing w:after="60" w:before="60"/></w:pPr><w:r>${RPR(entete, 20)}<w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p></w:tc>`;
-  const W = [2700, 2320, 2320, 2320];
-  const tr = (cs: string[], e = false) => `<w:tr>${cs.map((c, i) => cell(c, W[i], e)).join("")}</w:tr>`;
-  const tableau = (date: string) => `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:type="auto" w:w="0"/><w:tblLayout w:type="fixed"/><w:tblLook w:firstColumn="1" w:firstRow="1" w:lastColumn="0" w:lastRow="0" w:noHBand="0" w:noVBand="1" w:val="04A0"/></w:tblPr><w:tblGrid>${W.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${tr(["Candidat", "Entretien technique", "Questionnement", "Entretien final"], true)}${p.passages.filter((x) => x.date === date).map((x) => tr([`${nomFamille(x.candidat.nom)} ${x.candidat.prenom}`.trim(), `${h2(x.debut)}–${h2(x.debut + 60)}`, `${h2(x.debut + 60)}–${h2(x.debut + 90)}`, `${h2(x.debut + 90)}–${h2(x.debut + 120)}`])).join("")}</w:tbl>`;
-  const reprises = [...new Set(p.passages.filter((x) => x.date === jours[0]).map((x) => x.debut))].map((m) => `${h2(m - 20)}–${h2(m)}`);
-  const listeR = reprises.length > 1 ? `${reprises.slice(0, -1).join(", ")} et ${reprises.at(-1)}` : reprises[0] || "";
+  // lisibilité : tableaux pour les écrits et les passages, une information par ligne, espace après chaque tableau
+  const cell = (t: string, w: number, entete = false) => `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/>${entete ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ""}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="60" w:after="60" w:line="240" w:lineRule="auto"/></w:pPr>${run(t, { b: entete, sz: 20 })}</w:p></w:tc>`;
+  const tableauDe = (W: number[], tete: string[], rangs: string[][]) => `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:type="dxa" w:w="${W.reduce((x, y) => x + y, 0)}"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${W.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${[tete, ...rangs].map((cs, k) => `<w:tr>${k === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cs.map((c, i) => cell(c, W[i], k === 0)).join("")}</w:tr>`).join("")}</w:tbl>${para("", '<w:spacing w:after="120"/>')}`;
+  const plage = (a: number, b: number) => `${hm2(a)}–${hm2(b)}`;
+  const info = (libelle: string, v: string) => (v ? para(`${run(`${libelle} : `, { b: true })}${run(v)}`, '<w:spacing w:after="40"/>') : "");
+  const ecrits = tableauDe([1900, 1800, 5950], ["Date", "Horaire", "Activité"], [
+    [dmy(p.j1), plage(p.msp.debut, p.msp.fin), "Mise en situation professionnelle – étude de cas, partie 1 (5 h), sous surveillance"],
+    [dmy(p.j2), plage(p.msp.debut, p.msp.fin), "Mise en situation professionnelle – étude de cas, partie 2 (5 h), sous surveillance"],
+    [dmy(p.j2), plage(840, 1080), "Correction des copies par les deux jurés (4 h)"],
+    [dmy(corr2), `${plage(480, 720)} et ${plage(780, 1080)}`, "Correction des copies par les deux jurés (9 h)"],
+  ]);
+  const passagesDu = (date: string) => tableauDe([2150, 1750, 1850, 2000, 1900], ["Candidat", "Reprise des travaux", "Entretien technique", "Questionnement", "Entretien final"],
+    p.passages.filter((x) => x.date === date).map((x) => [`${nomFamille(x.candidat.nom)} ${x.candidat.prenom}`.trim(), plage(x.debut - 20, x.debut), plage(x.debut, x.debut + 60), plage(x.debut + 60, x.debut + 90), plage(x.debut + 90, x.debut + 120)]));
   const corps = [
-    para(run("PLANNING DE SESSION D’EXAMEN", { b: true, sz: 28 }), '<w:jc w:val="center"/>'),
-    para(run(["GOTRM – TP-01329 (référentiel d’évaluation millésime 03)", I.session ? `Session n° ${I.session}` : "", `${n} candidat${n > 1 ? "s" : ""}`].filter(Boolean).join(" • "), { b: true })),
-    para(run([`Écrits : ${intervalle(p.j1, p.j2, "et")}`, jours.length ? `Oraux : ${intervalle(jours[0], jours.at(-1)!)}` : "", I.lieu ? `Site : ${I.lieu}` : ""].filter(Boolean).join(" | "))),
-    para(run("Planning des passages devant le jury.")),
-    titre2("Écrit et correction"),
+    para(run("PLANNING DE SESSION D’EXAMEN", { b: true, sz: 28 }), '<w:spacing w:after="80"/><w:jc w:val="center"/>'),
+    para(run("Titre professionnel Gestionnaire des opérations de transport routier de marchandises (TP-01329, référentiel d’évaluation millésime 03)"), '<w:spacing w:after="200"/><w:jc w:val="center"/>'),
+    info("Session", I.session ? `n° ${I.session}` : ""),
+    info("Candidats", `${n} candidat${n > 1 ? "s" : ""}`),
+    info("Écrits", intervalle(p.j1, p.j2, "et")),
+    info("Oraux", jours.length ? (jours.length > 1 ? `du ${intervalle(jours[0], jours.at(-1)!)}` : longue(jours[0])) : ""),
+    info("Lieu", I.lieu), info("Salle", I.salle),
+    titre2("1. Épreuves écrites et correction"),
+    ecrits,
+    titre2("2. Passages devant le jury"),
+    para(run("Chaque candidat reprend ses travaux 20 minutes en salle dédiée, sous surveillance, avant son entretien technique ; ce temps n’est pas décompté du passage devant le jury (2 h : entretien technique 1 h, questionnement à partir de production(s) 30 min, entretien final 30 min).")),
+    ...jours.flatMap((j) => [para(run(Maj(`${jourSemaine(j)} ${longue(j)}`), { b: true }), '<w:keepNext/><w:spacing w:before="120" w:after="60"/>'), passagesDu(j)]),
+    titre2("3. Délibération et clôture"),
+    para(run(`${Maj(`${jourSemaine(p.jFin)} ${longue(p.jFin)}`)}, de ${hm2(p.deliberation.debut)} à ${hm2(p.deliberation.fin)}, en présence des membres du jury.`)),
+    titre2("4. Jury et encadrement"),
+    info("Jury", I.jury.map((j) => personne(j, true)).join(" et ")),
+    info("Surveillant", personne(I.surv, true)),
+    info("Responsable de session", I.resp),
+    titre2("5. Récapitulatif"),
     para(lignes([
-      `${jjmm(p.j1)} : ${hc(p.msp.debut)}–${hc(p.msp.fin)}, étude de cas partie 1 (5 h). ${jjmm(p.j2)} : ${hc(p.msp.debut)}–${hc(p.msp.fin)}, partie 2 (5 h). Total écrit : 10 h. Deux parties indépendantes sur deux jours distincts, hors présence du jury, sous surveillance.`,
-      `Corrections par les deux jurés : ${jjmm(p.j2)} de 14h à 18h (4 h) ; ${jjmm(corr2)} de 8h à 12h (4 h) et de 13h à 18h (5 h). Total : 13 h.`,
-    ])),
-    ...jours.flatMap((j) => [titre2(`${dmy(j)} – Passages devant le jury`), tableau(j)]),
-    para(lignes([[
-      I.jury.length ? `Jury : ${I.jury.map((j) => personne(j)).join(" et ")}` : "", I.resp ? `Responsable : ${I.resp}` : "", I.surv ? `Surveillant : ${personne(I.surv)}` : "",
-    ].filter(Boolean).join(" • ")], { sz: 20 }), '<w:spacing w:after="40"/>'),
-    para(run(`Bilan : 10 h de mise en situation par candidat (sous surveillance, hors présence du jury). Mobilisation du jury : 13 h de correction ; ${2 * n} h d’oraux ; 1 h de délibération, soit ${14 + 2 * n} h hors préparation. Délibération et clôture le ${dmy(p.jFin)} de ${h2(p.deliberation.debut)} à ${h2(p.deliberation.fin)}.`, { sz: 20 }), '<w:spacing w:after="40"/>'),
-    para(lignes([
-      `Pause déjeuner du jury : 12h00–13h00. Convocations initiales inchangées. Durée de passage devant le jury : 2 h par candidat (entretien technique 1 h, questionnement à partir de production(s) 30 min, entretien final 30 min ; durée totale de l’épreuve : 12 h par candidat). Le référentiel d’évaluation prévoit 20 minutes de reprise des travaux en salle dédiée, sous surveillance avant chaque entretien technique, en dehors du temps de passage devant le jury.`,
-      listeR ? `Reprise des travaux chaque jour : ${listeR}${I.salle || I.surv ? ` (${[I.salle ? `salle ${I.salle}` : "", I.surv ? `surveillant : ${personne(I.surv)}` : ""].filter(Boolean).join(", ")})` : ""}.` : "",
+      "Mise en situation professionnelle : 10 h par candidat, sous surveillance, hors présence du jury.",
+      `Mobilisation du jury : 13 h de correction, ${2 * n} h d’oraux et 1 h de délibération, soit ${14 + 2 * n} h hors préparation.`,
+      "Pause déjeuner du jury : 12h00–13h00.",
     ])),
   ];
   void s; void g;
@@ -115,7 +130,7 @@ export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donn
   const corr2 = ajoutOuvres(p.j2, 1);
   const salle = I.salle ? `La salle ${I.salle}` : "La salle d’examen";
   const corps = [
-    para(run("RAPPORT CIRCONSTANCIÉ DE LA SESSION", { b: true, sz: 28 }), '<w:jc w:val="center"/><w:spacing w:after="200"/>'),
+    para(run("RAPPORT CIRCONSTANCIÉ DE LA SESSION", { b: true, sz: 28 }), '<w:spacing w:after="200"/><w:jc w:val="center"/>'),
     titre2("1. Objet"),
     para(run(`Session du titre professionnel Gestionnaire des opérations de transport routier de marchandises, organisée par ${ctx.centre.nom}${I.ville ? ` à ${I.ville}` : ""} du ${intervalle(p.j1, p.jFin)}. ${Maj(nl)} candidat${pl ? "s inscrits et présents" : " inscrit et présent"} ; ${lettres(nj)} membre${nj > 1 ? "s" : ""} du jury.`)),
     titre2("2. Pli d’examen et confidentialité"),
@@ -133,9 +148,11 @@ export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donn
     titre2("6. Mise en situation professionnelle"),
     para(run(`Le ${longue(p.j1)} de ${hs(p.msp.debut)} à ${hs(p.msp.fin)} : première partie. Le ${sansAn(p.j2)} de ${hs(p.msp.debut)} à ${hs(p.msp.fin)} : deuxième partie. ${pl ? `Les ${n} candidats ont composé simultanément` : "Le candidat a composé"}, soit 10 heures par candidat. Les deux parties, indépendantes, se sont déroulées sur deux jours distincts, hors présence du jury et sous surveillance. À la fin de chaque partie, chaque candidat a remis au surveillant ses travaux, les sujets et ses brouillons.`)),
     titre2("7. Correction"),
-    para(run(`Les corrections ont débuté le ${sansAn(p.j2)} de 14 h à 18 h et se sont poursuivies le ${sansAn(corr2)} de 8 h à 12 h puis de 13 h à 18 h, par ${nj > 1 ? "les membres" : "le membre"} du jury (13 heures).`)),
+    para(run(`Les corrections ont débuté le ${sansAn(p.j2)} de 14h00 à 18h00 et se sont poursuivies le ${sansAn(corr2)} de 8h00 à 12h00 puis de 13h00 à 18h00, par ${nj > 1 ? "les membres" : "le membre"} du jury (13 heures).`)),
     titre2("8. Entretiens et reprise des travaux"),
-    para(run(`Les entretiens se sont déroulés ${jours.length > 1 ? `du ${intervalle(jours[0], jours.at(-1)!)}` : `le ${longue(jours[0] || p.jFin)}`}, à raison de ${lettres(parJour)} candidat${n > 1 ? "s" : ""} par jour${inegal ? " au plus" : ""}. ${pl ? `Les ${nl} candidats se sont présentés` : "Le candidat s’est présenté"} 20 minutes avant le début de ${pl ? "leur" : "son"} entretien technique et ${pl ? "ont repris connaissance de leurs" : "a repris connaissance de ses"} productions écrites pendant 20 minutes, seul${pl ? "s" : ""}, dans une salle dédiée${I.salle ? ` (salle ${I.salle})` : ""}, en présence du surveillant, conformément au référentiel d’évaluation ; ce temps n’est pas décompté de la durée de l’entretien technique. Chaque passage devant le jury a comporté un entretien technique d’une heure, puis un questionnement à partir de production(s) de 30 minutes, puis un entretien final de 30 minutes, soit 2 h de présence du jury par candidat et une durée totale d’épreuve de 12 h par candidat (10 h de mise en situation + 2 h). Les documents de production rédigés par ${pl ? "les candidats" : "le candidat"} (8 à 12 pages) ont été remis au jury le ${longue(p.j1)}, qui en a pris connaissance avant le questionnement. L’entretien final a inclus l’échange sur le dossier professionnel. La pause déjeuner ${nj > 1 ? "des membres" : "du membre"} du jury était fixée de 12 h à 13 h.`)),
+    para(run(`Les entretiens se sont déroulés ${jours.length > 1 ? `du ${intervalle(jours[0], jours.at(-1)!)}` : `le ${longue(jours[0] || p.jFin)}`}, à raison de ${lettres(parJour)} candidat${n > 1 ? "s" : ""} par jour${inegal ? " au plus" : ""}. ${pl ? `Les ${nl} candidats se sont présentés` : "Le candidat s’est présenté"} 20 minutes avant le début de ${pl ? "leur" : "son"} entretien technique et ${pl ? "ont repris connaissance de leurs" : "a repris connaissance de ses"} productions écrites pendant 20 minutes, seul${pl ? "s" : ""}, dans une salle dédiée${I.salle ? ` (salle ${I.salle})` : ""}, en présence du surveillant, conformément au référentiel d’évaluation ; ce temps n’est pas décompté de la durée de l’entretien technique.`)),
+    para(run(`Chaque passage devant le jury a comporté un entretien technique d’une heure, puis un questionnement à partir de production(s) de 30 minutes, puis un entretien final de 30 minutes, soit 2 h de présence du jury par candidat et une durée totale d’épreuve de 12 h par candidat (10 h de mise en situation + 2 h).`)),
+    para(run(`Les documents de production rédigés par ${pl ? "les candidats" : "le candidat"} (8 à 12 pages) ont été remis au jury le ${longue(p.j1)}, qui en a pris connaissance avant le questionnement. L’entretien final a inclus l’échange sur le dossier professionnel. La pause déjeuner ${nj > 1 ? "des membres" : "du membre"} du jury était fixée de 12h00 à 13h00.`)),
     titre2("9. Délibération et clôture"),
     para(run(`La délibération et la clôture ont eu lieu le ${longue(p.jFin)} de ${hs(p.deliberation.debut)} à ${hs(p.deliberation.fin)}, en présence ${nj > 1 ? `des ${lettres(nj)} membres` : "du membre"} du jury et hors de la présence de toute autre personne. Les résultats et signatures figurent dans les pièces de session, notamment le procès-verbal de la session${I.session ? ` n° ${I.session}` : ""}.`)),
     titre2("10. Incidents"),

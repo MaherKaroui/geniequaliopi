@@ -24,6 +24,8 @@ export interface ContexteRS7650 {
   gotrm?: { responsable?: string; /** salle d'examen (GOTRM) */ salle?: string; telephone?: string; email?: string; nda?: string; habilitation?: string; dateHabilitation?: string;
     /** 1er jour des oraux (entretiens) saisi dans le formulaire : la fenêtre 1er jour → dernier jour est gardée telle quelle */
     dateOraux?: string;
+    /** 1er jour des écrits (partie 1) ; la partie 2 suit le jour ouvré suivant. */
+    dateEcrits?: string;
     /** réponses de la grille d'entretien final (GJ2) par cleCandidat */
     grilles?: Record<string, import("./gotrmGrille").ReponsesGrille> };
   /** 3 jurés ; le premier est le président du jury */
