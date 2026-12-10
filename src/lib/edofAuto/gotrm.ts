@@ -78,8 +78,8 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
     accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
     ouvertureScellee: 480,
     // dates du rapport corrigé : candidats J1 − 30 j, jury J1 − 16 j, surveillant et pli reçu J1 − 9 j
-    convocCandidats: jourOuvre(moinsJours(j1, 30), -1), convocJury: jourOuvre(moinsJours(j1, 16), -1),
-    convocSurveillant: jourOuvre(moinsJours(j1, 9), -1), pliRecu: jourOuvre(moinsJours(j1, 9), -1),
+    convocCandidats: jourOuvre(moinsJours(j1, 30), -1), convocJury: jourOuvre(moinsJours(j1, 30), -1),
+    convocSurveillant: jourOuvre(moinsJours(j1, 30), -1), pliRecu: jourOuvre(moinsJours(j1, 9), -1),
   };
 }
 const moinsJours = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
