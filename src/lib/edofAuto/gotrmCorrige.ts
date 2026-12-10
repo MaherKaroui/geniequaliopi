@@ -8,7 +8,7 @@ import JSZip from "jszip";
 import type { SessionExamen } from "./candidats";
 import type { ContexteRS7650, Jure } from "./rs7650Pdf";
 import { Medias } from "./gotrmDocx";
-import { lieuEpreuve, nomSalle, villeEpreuve } from "./gotrm";
+import { creneauGotrm, joursOuvresOraux, lieuEpreuve, nomSalle, repartitionGotrm, villeEpreuve } from "./gotrm";
 import { ajoutOuvres, type PlanSession } from "@/lib/gotrm/sessionExamen";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -70,9 +70,18 @@ const joursOraux = (p: PlanSession) => [...new Set(p.passages.map((x) => x.date)
 export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donnees, ref?: Uint8Array): Promise<Uint8Array> {
   const { p, s, ctx } = d; const I = infos(d);
   const { zip, debut, fin } = await ouvrir(modele);
-  const n = p.passages.length;
+  // Les places non nominatives restent uniquement dans le planning : aucune preuve ni convocation créée.
+  const n = Math.max(p.passages.length, Math.floor(ctx.gotrm?.totalCandidats || 0));
+  const repart = repartitionGotrm(n, joursOuvresOraux(p.j3, p.jFin), !!ctx.gotrm?.dateOraux && n === p.passages.length);
+  let rang = 0;
+  const passages = repart.flatMap((nombre, jour) => Array.from({ length: nombre }, (_, k) => {
+    const candidat = p.passages[rang]?.candidat;
+    const numero = ++rang;
+    return { date: ajoutOuvres(p.j3, jour), debut: creneauGotrm(k),
+      nom: candidat ? `${nomFamille(candidat.nom)} ${candidat.prenom}`.trim() : `Candidat ${numero}` };
+  }));
   const corr2 = ajoutOuvres(p.j2, 1);
-  const jours = joursOraux(p);
+  const jours = [...new Set(passages.map((x) => x.date))];
   const g = ctx.gotrm || {};
   // lisibilité : tableaux pour les écrits et les passages, une information par ligne, espace après chaque tableau
   const cell = (t: string, w: number, entete = false) => `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/>${entete ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ""}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="60" w:after="60" w:line="240" w:lineRule="auto"/></w:pPr>${run(t, { b: entete, sz: 20 })}</w:p></w:tc>`;
@@ -86,7 +95,7 @@ export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Don
     [dmy(corr2), `${plage(480, 720)} et ${plage(780, 1080)}`, "Correction des copies par les deux jurés (9 h)"],
   ]);
   const passagesDu = (date: string) => tableauDe([2150, 1750, 1850, 2000, 1900], ["Candidat", "Reprise des travaux", "Entretien technique", "Questionnement", "Entretien final"],
-    p.passages.filter((x) => x.date === date).map((x) => [`${nomFamille(x.candidat.nom)} ${x.candidat.prenom}`.trim(), plage(x.debut - 20, x.debut), plage(x.debut, x.debut + 60), plage(x.debut + 60, x.debut + 90), plage(x.debut + 90, x.debut + 120)]));
+    passages.filter((x) => x.date === date).map((x) => [x.nom, plage(x.debut - 20, x.debut), plage(x.debut, x.debut + 60), plage(x.debut + 60, x.debut + 90), plage(x.debut + 90, x.debut + 120)]));
   const corps = [
     para(run("PLANNING DE SESSION D’EXAMEN", { b: true, sz: 28 }), '<w:spacing w:after="80"/><w:jc w:val="center"/>'),
     para(run("Titre professionnel Gestionnaire des opérations de transport routier de marchandises (TP-01329, référentiel d’évaluation millésime 03)"), '<w:spacing w:after="200"/><w:jc w:val="center"/>'),
