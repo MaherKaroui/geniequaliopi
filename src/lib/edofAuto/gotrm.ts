@@ -37,13 +37,20 @@ const dm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : ""
 const nomJure = (j?: Jure) => (j?.nom ? `${j.civilite} ${j.nom}`.trim() : "");
 const nomCand = (c: EdofCandidat) => `${c.civilite} ${c.prenom} ${c.nom}`.replace(/\s+/g, " ").trim();
 
-/** Session au format du planning GOTRM : jour 3 = dernier jour de formation. */
+/** Session au format du planning GOTRM : jour 3 = premier jour des oraux (saisi ou calculé), dernier jour = fin de formation. */
 export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
   // Planning corrigé SPACE CONSEILS (10/12/2026) : écrits J1/J2 8h–13h, corrections J2 14h–18h et J2+1 8h–12h/13h–18h,
   // oraux à partir de J2+2, 4 candidats par jour (8h, 10h, 13h, 15h ; 1 h + 30 min + 30 min), dernier jour d'oraux = dernier jour de formation.
+  // Le 1er jour des oraux saisi dans le formulaire (gotrm.dateOraux) épingle la fenêtre : les candidats se répartissent
+  // sur les jours du 1er jour au dernier jour, et la fenêtre n'est jamais allongée vers l'arrière.
   const fin = jourOuvre(s.dateExamen, -1);
-  const nJours = Math.max(1, Math.ceil(s.candidats.length / PAR_JOUR_GOTRM));
-  const j3 = ajoutOuvres(fin, -(nJours - 1));
+  const n = s.candidats.length;
+  const saisi = ctx.gotrm?.dateOraux ? jourOuvre(ctx.gotrm.dateOraux) : "";
+  const fenetre = saisi ? joursOuvresOraux(saisi, fin) : 0;
+  const nJours = fenetre >= 1
+    ? Math.max(fenetre, Math.ceil(n / MAX_PAR_JOUR_GOTRM))
+    : Math.max(1, Math.ceil(n / PAR_JOUR_GOTRM));
+  const j3 = saisi || ajoutOuvres(fin, -(nJours - 1));
   const j2 = ajoutOuvres(j3, -2), j1 = ajoutOuvres(j2, -1);
   const gs: GotrmSession = {
     intitule: "", dateDebut: j1, dateFin: fin, lieu: ctx.epreuve?.adresse || ctx.centre.adresse,
@@ -53,11 +60,22 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
     candidats: s.candidats.map((c, i) => ({ id: cleCandidat(c), civilite: c.civilite, nom: c.nom, prenom: c.prenom, dateNaissance: c.dateNaissance, identifiant: c.numeroDossier, dossierComplet: true, motifIncomplet: "", parcours: "Formation continue", ccpVises: [], ordrePassage: i + 1, msp1Date: "", msp1Horaire: "", msp2Date: "", msp2Horaire: "", ccpObtenus: [] })),
   };
   const b = planSessionExamen(gs);
-  const passages = b.passages.map((x, i) => ({ ...x, debut: CRENEAUX_GOTRM[i % PAR_JOUR_GOTRM], fin: CRENEAUX_GOTRM[i % PAR_JOUR_GOTRM] + 120, date: ajoutOuvres(j3, Math.floor(i / PAR_JOUR_GOTRM)) }));
+  // répartition sur les jours de la fenêtre : 4 par jour au plus, sauf si la fenêtre est plus courte que le besoin
+  const repart = repartitionGotrm(n, nJours);
+  const debutJour: number[] = [];
+  let vus = 0;
+  for (const c of repart) { debutJour.push(vus); vus += c; }
+  const jourDe = (i: number) => Math.max(0, debutJour.filter((d0) => i >= d0).length - 1);
+  const passages = b.passages.map((x, i) => {
+    const j = jourDe(i), k = i - debutJour[j];
+    return { ...x, debut: creneauGotrm(k), fin: creneauGotrm(k) + 120, date: ajoutOuvres(j3, j) };
+  });
+  const delibDebut = Math.max(1020, passages.length ? Math.max(...passages.map((x) => x.fin)) : 1020);
+  const dernierJour = ajoutOuvres(j3, nJours - 1);
   return {
-    ...b, j1, j2, j3, jFin: fin, msp: { debut: 480, fin: 780 },
+    ...b, j1, j2, j3, jFin: dernierJour > fin ? dernierJour : fin, msp: { debut: 480, fin: 780 },
     correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
-    accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: 1020, fin: 1080 },
+    accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
     ouvertureScellee: 480,
     // dates du rapport corrigé : candidats J1 − 30 j, jury J1 − 16 j, surveillant et pli reçu J1 − 9 j
     convocCandidats: jourOuvre(moinsJours(j1, 30), -1), convocJury: jourOuvre(moinsJours(j1, 16), -1),
@@ -66,7 +84,34 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
 }
 const moinsJours = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 export const PAR_JOUR_GOTRM = 4;
+/** Au-delà de 6 candidats dans une même journée, on ajoute un jour d'oraux plutôt que de saturer la journée. */
+export const MAX_PAR_JOUR_GOTRM = 6;
 export const CRENEAUX_GOTRM = [480, 600, 780, 900];
+/** Créneau du k-e passage d'une journée : 8h, 10h, 13h, 15h, puis 17h et 19h quand la journée dépasse 4 candidats. */
+export const creneauGotrm = (k: number) => CRENEAUX_GOTRM[k] ?? 1020 + 120 * (k - 4);
+/** Jours ouvrés du 1er (inclus) au dernier (inclus) ; 0 si le dernier précède le 1er. */
+export function joursOuvresOraux(debut: string, fin: string): number {
+  if (!debut || !fin) return 0;
+  let k = 0, d = jourOuvre(debut);
+  const f = jourOuvre(fin);
+  while (d <= f && k < 40) { k++; d = ajoutOuvres(d, 1); }
+  return k;
+}
+/** Répartition des candidats sur les jours d'oraux : 4 par jour au plus, les jours les plus tôt d'abord ;
+ *  si la fenêtre est plus courte que le besoin, on équilibre (13 candidats sur 3 jours → 5, 4, 4). */
+export function repartitionGotrm(n: number, nJours: number): number[] {
+  if (n <= 0 || nJours <= 0) return [];
+  const parJour = Math.max(PAR_JOUR_GOTRM, Math.ceil(n / nJours));
+  const socle = Math.floor(n / nJours);
+  const r: number[] = [];
+  let reste = n;
+  for (let k = 0; k < nJours; k++) {
+    const q = parJour > PAR_JOUR_GOTRM ? Math.min(parJour, reste - (nJours - 1 - k) * socle) : Math.min(parJour, reste);
+    r.push(Math.max(0, q));
+    reste -= q;
+  }
+  return r;
+}
 /** Corrections par les deux jurés : J2 14h–18h, puis le jour ouvré suivant 8h–12h et 13h–18h (13 h). */
 export const correctionsGotrm = (p: PlanSession) => [
   { date: p.j2, debut: 840, fin: 1080 }, { date: ajoutOuvres(p.j2, 1), debut: 480, fin: 720 }, { date: ajoutOuvres(p.j2, 1), debut: 780, fin: 1080 },

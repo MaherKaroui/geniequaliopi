@@ -37,6 +37,18 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     expect([p.j1, p.j2]).toEqual(["2026-12-10", "2026-12-11"]);
     expect([p.deliberation.debut, p.deliberation.fin]).toEqual([1020, 1080]);
   });
+  it("1er jour des oraux saisi : la fenêtre 1er jour → dernier jour est gardée, les candidats se répartissent dessus", () => {
+    const s = grouperSessions(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"].map(cand))[0];
+    const p = planGotrm(s, { ...ctx, gotrm: { ...ctx.gotrm!, dateOraux: "2026-12-14" } });
+    expect([...new Set(p.passages.map((x) => x.date))]).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
+    expect(["2026-12-14", "2026-12-15", "2026-12-16"].map((d) => p.passages.filter((x) => x.date === d).length)).toEqual([5, 4, 4]);
+    expect(p.passages.map((x) => x.debut).slice(0, 5)).toEqual([480, 600, 780, 900, 1020]);
+    expect(p.jFin).toBe("2026-12-16");
+  });
+  it("sans 1er jour des oraux saisi, la fenêtre se calcule à 4 candidats par jour", () => {
+    const p = planGotrm(grouperSessions(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"].map(cand))[0], ctx);
+    expect([...new Set(p.passages.map((x) => x.date))]).toEqual(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]);
+  });
   it("heure d'arrivée 8h00 sur les trois jours de la convocation", () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
     const p = planGotrm(s, ctx);
