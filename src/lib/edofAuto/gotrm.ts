@@ -45,11 +45,13 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
   // sur les jours du 1er jour au dernier jour, et la fenêtre n'est jamais allongée vers l'arrière.
   const fin = jourOuvre(s.dateExamen, -1);
   const n = s.candidats.length;
+  // total de candidats de la session (planning à 12) : les candidats saisis prennent les premiers créneaux de ce planning
+  const N = Math.max(n, Math.floor(ctx.gotrm?.totalCandidats || 0));
   const saisi = ctx.gotrm?.dateOraux ? jourOuvre(ctx.gotrm.dateOraux) : "";
   const fenetre = saisi ? joursOuvresOraux(saisi, fin) : 0;
   const nJours = fenetre >= 1
-    ? Math.max(fenetre, Math.ceil(n / MAX_PAR_JOUR_GOTRM))
-    : Math.max(1, Math.ceil(n / PAR_JOUR_GOTRM));
+    ? Math.max(fenetre, Math.ceil(N / MAX_PAR_JOUR_GOTRM))
+    : Math.max(1, Math.ceil(N / PAR_JOUR_GOTRM));
   // 1er jour des écrits saisi (gotrm.dateEcrits) : J1 = ce jour, J2 = jour ouvré suivant ; il prime sur le recul depuis les oraux
   // une date d'écrits postérieure aux oraux (faute de saisie, ex. 30/11 au lieu de 28/10) est ignorée : les écrits précèdent toujours les oraux
   const ecritsSaisi = ctx.gotrm?.dateEcrits ? jourOuvre(ctx.gotrm.dateEcrits) : "";
@@ -66,7 +68,7 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
   const b = planSessionExamen(gs);
   // répartition sur les jours de la fenêtre : 4 par jour au plus, sauf si la fenêtre est plus courte que le besoin
   // fenêtre saisie : chaque jour de la fenêtre reçoit des candidats (7 sur 3 jours → 3, 2, 2), sinon 4 par jour les plus tôt d'abord
-  const repart = repartitionGotrm(n, nJours, fenetre >= 1);
+  const repart = repartitionGotrm(N, nJours, fenetre >= 1 && N === n);
   const debutJour: number[] = [];
   let vus = 0;
   for (const c of repart) { debutJour.push(vus); vus += c; }

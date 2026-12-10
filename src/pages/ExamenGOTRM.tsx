@@ -23,6 +23,7 @@ interface Form {
   dateDebut: string; dateFin: string; lieu: string; numeroSession?: string; adresseEpreuve: string; formateur: string;
   /** 1er jour des oraux (entretiens) : quand il est saisi, la fenêtre des oraux ne bouge plus */
   dateOraux?: string;
+  totalCandidats?: string;
   dateEcrits?: string;
   jury: Jure[]; candidats: Cand[];
   tampon?: string; signatureResponsable?: string; signaturesJury?: (string | undefined)[];
@@ -32,7 +33,7 @@ const aNom = (c: Cand) => !!(c.nom.trim() || c.prenom.trim());
 const candVide = (): Cand => ({ civilite: "", prenom: "", nom: "", dateNaissance: "", adresse: "", codePostal: "", ville: "", email: "", telephone: "", numeroDossier: "" });
 const vide: Form = {
   centre: { nom: "", adresse: "", ville: "", siret: "", telephone: "", email: "", nda: "" }, habilitation: "", dateHabilitation: "",
-  dateDebut: "", dateFin: "", lieu: "", numeroSession: "", adresseEpreuve: ADRESSE_NANTERRE, formateur: "", dateOraux: "", dateEcrits: "",
+  dateDebut: "", dateFin: "", lieu: "", numeroSession: "", adresseEpreuve: ADRESSE_NANTERRE, formateur: "", dateOraux: "", dateEcrits: "", totalCandidats: "12",
   jury: [0, 1, 2].map((i) => ({ civilite: "", nom: "", statut: "", qualite: i < 2 ? "Membre du jury" : "Surveillant", email: "" })),
   candidats: [candVide()],
 };
@@ -74,7 +75,7 @@ export default function ExamenGOTRM() {
       }));
       const ctx: ContexteRS7650 = {
         centre: { nom: f.centre.nom, adresse: f.centre.adresse, ville: f.centre.ville }, siret: f.centre.siret,
-        gotrm: { responsable: f.centre.responsable, salle: f.lieu, telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation, dateOraux: f.dateOraux, dateEcrits: f.dateEcrits,
+        gotrm: { responsable: f.centre.responsable, salle: f.lieu, telephone: f.centre.telephone, email: f.centre.email, nda: f.centre.nda, habilitation: f.habilitation, dateHabilitation: f.dateHabilitation, dateOraux: f.dateOraux, dateEcrits: f.dateEcrits, totalCandidats: Number(f.totalCandidats) || undefined,
           grilles: Object.fromEntries(candidats.flatMap((c, k) => (saisis[k]?.grille ? [[cleCandidat(c), saisis[k].grille!]] : []))) },
         signatures: {
           tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
@@ -144,6 +145,7 @@ export default function ExamenGOTRM() {
               <p className="text-sm text-destructive sm:col-span-2">Les écrits ({new Date(`${f.dateEcrits}T12:00:00`).toLocaleDateString("fr-FR")}) tombent après les oraux : vérifiez le mois. Cette date est ignorée, les écrits sont placés 3 jours ouvrés avant les oraux.</p>
             )}
             {champ("1er jour des oraux (entretiens)", f.dateOraux || "", (v) => maj({ ...f, dateOraux: v }), "date")}
+            {champ("Nombre total de candidats de la session", f.totalCandidats || "", (v) => maj({ ...f, totalCandidats: v }))}
             {champ("Formateur", f.formateur, (v) => maj({ ...f, formateur: v }))}
             {champ("Salle / lieu de l'épreuve", f.lieu, (v) => maj({ ...f, lieu: v }))}
             {champ("N° de session", f.numeroSession || "", (v) => maj({ ...f, numeroSession: v }))}
