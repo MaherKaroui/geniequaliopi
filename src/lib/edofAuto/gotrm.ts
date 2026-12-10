@@ -85,12 +85,14 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
     correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
     accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
     ouvertureScellee: 480,
-    // dates du rapport corrigé : candidats J1 − 30 j, jury J1 − 16 j, surveillant et pli reçu J1 − 9 j
-    convocCandidats: jourOuvre(moinsJours(j1, 30), -1), convocJury: jourOuvre(moinsJours(j1, 30), -1),
-    convocSurveillant: jourOuvre(moinsJours(j1, 30), -1), pliRecu: jourOuvre(moinsJours(j1, 9), -1),
+    // dates du rapport corrigé : convocations toujours plus d'un mois avant J1 (un mois et une semaine), pli reçu J1 − 9 j
+    convocCandidats: avantUnMois(j1), convocJury: avantUnMois(j1),
+    convocSurveillant: avantUnMois(j1), pliRecu: jourOuvre(moinsJours(j1, 9), -1),
   };
 }
 const moinsJours = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+/** Date de convocation : toujours plus d'un mois avant le 1er jour (un mois et une semaine, ramenée au jour ouvré précédent). */
+const avantUnMois = (iso: string) => jourOuvre(moinsJours(iso, 37), -1);
 export const PAR_JOUR_GOTRM = 4;
 /** Au-delà de 6 candidats dans une même journée, on ajoute un jour d'oraux plutôt que de saturer la journée. */
 export const MAX_PAR_JOUR_GOTRM = 6;

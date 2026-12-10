@@ -67,6 +67,13 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
     const v = valeursConvocationCandidat(p, ctx, s.candidats[0])[0];
     expect([v[7], v[9], v[11]]).toEqual(["8h00", "8h00", "8h40"]);
   });
+  it("convocations toujours plus d'un mois avant le 1er jour : écrits 28/10 → convocation 21/09", () => {
+    const s = grouperSessions(["A", "B", "C", "D", "E", "F", "G"].map((x, i) => ({ ...cand(x, i), dateFin: "2026-11-04" })))[0];
+    const p = planGotrm(s, { ...ctx, gotrm: { ...ctx.gotrm!, dateEcrits: "2026-10-28", dateOraux: "2026-11-02" } });
+    expect([p.convocCandidats, p.convocJury, p.convocSurveillant]).toEqual(["2026-09-21", "2026-09-21", "2026-09-21"]);
+    const jours = (new Date(`${p.j1}T12:00:00`).getTime() - new Date(`${p.convocCandidats}T12:00:00`).getTime()) / 86400000;
+    expect(jours).toBeGreaterThan(30);
+  });
   it("remplit les modèles en gardant leurs pages, une convocation par candidat", async () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
     const f = await genererSessionGotrm("X", s, ctx, charger);
