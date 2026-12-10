@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Download, Plus, Save, Trash2, Truck } from "lucide-react";
 import SignatureChamp from "@/components/SignatureChamp";
-import { cleCandidat, dataUrlEnOctets } from "@/lib/edofAuto/signatures";
+import { cleCandidat, dataUrlEnOctets, encreBleue } from "@/lib/edofAuto/signatures";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,9 +76,9 @@ export default function ExamenGOTRM() {
           grilles: Object.fromEntries(candidats.flatMap((c, k) => (saisis[k]?.grille ? [[cleCandidat(c), saisis[k].grille!]] : []))) },
         signatures: {
           tamponCentre: f.tampon ? dataUrlEnOctets(f.tampon) : undefined,
-          signatureCentre: f.signatureResponsable ? dataUrlEnOctets(f.signatureResponsable) : undefined,
-          jurys: (f.signaturesJury || []).map((x) => (x ? dataUrlEnOctets(x) : undefined)),
-          candidats: Object.fromEntries(candidats.flatMap((c, k) => { const sg = saisis[k]?.signature; return sg ? [[cleCandidat(c), dataUrlEnOctets(sg)]] : []; })),
+          signatureCentre: f.signatureResponsable ? dataUrlEnOctets(await encreBleue(f.signatureResponsable)) : undefined,
+          jurys: await Promise.all((f.signaturesJury || []).map(async (x) => (x ? dataUrlEnOctets(await encreBleue(x)) : undefined))),
+          candidats: Object.fromEntries(await Promise.all(candidats.flatMap((c, k) => { const sg = saisis[k]?.signature; return sg ? [(async () => [cleCandidat(c), dataUrlEnOctets(await encreBleue(sg))] as const)()] : []; }))),
         },
         jury: f.jury, formateur: f.formateur, epreuve: { lieu: f.lieu, adresse: f.adresseEpreuve, reference: f.numeroSession },
       };

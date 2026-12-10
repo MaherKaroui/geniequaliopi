@@ -97,3 +97,25 @@ export async function poserImage(pdf: PDFDocument, page: PDFPage, octets: Uint8A
   const py = page.getHeight() - yHaut - hauteur + (hauteur - h) * dy;
   page.drawImage(img, { x: px, y: py, width: w, height: h, rotate: degrees(angle) });
 }
+
+/** Signature repassée à l'encre bleue de stylo bille (même bleu que l'écriture du jury) : le tracé foncé devient bleu,
+ *  le fond clair devient transparent ; l'intensité du trait est gardée. Le tampon n'est jamais recoloré. */
+export async function encreBleue(dataUrl: string): Promise<string> {
+  try {
+    const img = new Image();
+    await new Promise<void>((ok, ko) => { img.onload = () => ok(); img.onerror = () => ko(); img.src = dataUrl; });
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d");
+    if (!g || !c.width) return dataUrl;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const encre = (255 - (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11)) / 255; // 1 = noir, 0 = blanc
+      const a = Math.round(Math.min(1, encre * 1.4) * p[i + 3]);
+      p[i] = 18; p[i + 1] = 51; p[i + 2] = 173; p[i + 3] = a < 20 ? 0 : a;
+    }
+    g.putImageData(d, 0, 0);
+    return c.toDataURL("image/png");
+  } catch { return dataUrl; }
+}
