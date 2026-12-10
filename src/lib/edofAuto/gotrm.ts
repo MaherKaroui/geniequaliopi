@@ -76,14 +76,14 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
     return { ...x, debut: creneauGotrm(k), fin: creneauGotrm(k) + 120, date: ajoutOuvres(j3, j) };
   });
   const dernierJour = ajoutOuvres(j3, nJours - 1);
-  // délibération juste après le dernier passage du dernier jour (après la pause déjeuner 13h–14h si ce passage finit à 13h00)
+  // délibération juste après le dernier passage du dernier jour (après la pause déjeuner 12h–13h si ce passage finit à 12h00)
   const finsDernier = passages.filter((x) => x.date === dernierJour).map((x) => x.fin);
   const finDernier = finsDernier.length ? Math.max(...finsDernier) : 1020;
-  const delibDebut = finDernier === 780 ? 840 : finDernier;
+  const delibDebut = finDernier === 720 ? 780 : finDernier;
   return {
     ...b, j1, j2, j3, jFin: dernierJour > fin ? dernierJour : fin, msp: { debut: 480, fin: 780 },
     correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
-    accueilJ3: { debut: 460, fin: 540 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
+    accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
     ouvertureScellee: 480,
     // dates du rapport corrigé : convocations toujours plus d'un mois avant J1 (un mois et une semaine), pli reçu J1 − 9 j
     convocCandidats: avantUnMois(j1), convocJury: avantUnMois(j1),
@@ -96,9 +96,9 @@ const avantUnMois = (iso: string) => jourOuvre(moinsJours(iso, 37), -1);
 export const PAR_JOUR_GOTRM = 4;
 /** Au-delà de 6 candidats dans une même journée, on ajoute un jour d'oraux plutôt que de saturer la journée. */
 export const MAX_PAR_JOUR_GOTRM = 6;
-export const CRENEAUX_GOTRM = [540, 660, 840, 960];
-/** Créneau du k-e passage d'une journée : 9h, 11h, 14h, 16h (reprise 20 min avant), puis 18h et 20h au-delà de 4 candidats. */
-export const creneauGotrm = (k: number) => CRENEAUX_GOTRM[k] ?? 1080 + 120 * (k - 4);
+export const CRENEAUX_GOTRM = [480, 600, 780, 900];
+/** Créneau du k-e passage d'une journée : 8h, 10h, 13h, 15h (reprise 20 min avant), puis 17h et 19h au-delà de 4 candidats. */
+export const creneauGotrm = (k: number) => CRENEAUX_GOTRM[k] ?? 1020 + 120 * (k - 4);
 /** Jours ouvrés du 1er (inclus) au dernier (inclus) ; 0 si le dernier précède le 1er. */
 export function joursOuvresOraux(debut: string, fin: string): number {
   if (!debut || !fin) return 0;

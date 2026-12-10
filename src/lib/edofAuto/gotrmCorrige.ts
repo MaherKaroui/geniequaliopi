@@ -110,7 +110,7 @@ export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Don
     para(lignes([
       "Mise en situation professionnelle : 10 h par candidat, sous surveillance, hors présence du jury.",
       `Mobilisation du jury : 13 h de correction, ${2 * n} h d’oraux et 1 h de délibération, soit ${14 + 2 * n} h hors préparation.`,
-      "Pause déjeuner du jury les jours d’oraux : 13h00–14h00.",
+      "Pause déjeuner du jury les jours d’oraux : 12h00–13h00.",
     ])),
   ];
   void s; void g;
@@ -155,7 +155,7 @@ export async function rapportGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Donn
     titre2("8. Entretiens et reprise des travaux"),
     para(run(`Les entretiens se sont déroulés ${jours.length > 1 ? `du ${intervalle(jours[0], jours.at(-1)!)}` : `le ${longue(jours[0] || p.jFin)}`}, à raison de ${lettres(parJour)} candidat${n > 1 ? "s" : ""} par jour${inegal ? " au plus" : ""}. ${pl ? `Les ${nl} candidats se sont présentés` : "Le candidat s’est présenté"} 20 minutes avant le début de ${pl ? "leur" : "son"} entretien technique et ${pl ? "ont repris connaissance de leurs" : "a repris connaissance de ses"} productions écrites pendant 20 minutes, seul${pl ? "s" : ""}, dans une salle dédiée${I.salle ? ` (salle ${I.salle})` : ""}, en présence du surveillant, conformément au référentiel d’évaluation ; ce temps n’est pas décompté de la durée de l’entretien technique.`)),
     para(run(`Chaque passage devant le jury a comporté un entretien technique d’une heure, puis un questionnement à partir de production(s) de 30 minutes, puis un entretien final de 30 minutes, soit 2 h de présence du jury par candidat et une durée totale d’épreuve de 12 h par candidat (10 h de mise en situation + 2 h).`)),
-    para(run(`Les documents de production rédigés par ${pl ? "les candidats" : "le candidat"} (8 à 12 pages) ont été remis au jury le ${longue(p.correction.date)}, qui en a pris connaissance avant le questionnement. L’entretien final a inclus l’échange sur le dossier professionnel. La pause déjeuner ${nj > 1 ? "des membres" : "du membre"} du jury était fixée de 13h00 à 14h00 les jours d’entretiens.`)),
+    para(run(`Les documents de production rédigés par ${pl ? "les candidats" : "le candidat"} (8 à 12 pages) ont été remis au jury le ${longue(p.correction.date)}, qui en a pris connaissance avant le questionnement. L’entretien final a inclus l’échange sur le dossier professionnel. La pause déjeuner ${nj > 1 ? "des membres" : "du membre"} du jury était fixée de 12h00 à 13h00 les jours d’entretiens.`)),
     titre2("9. Délibération et clôture"),
     para(run(`La délibération et la clôture ont eu lieu le ${longue(p.jFin)} de ${hs(p.deliberation.debut)} à ${hs(p.deliberation.fin)}, en présence ${nj > 1 ? `des ${lettres(nj)} membres` : "du membre"} du jury et hors de la présence de toute autre personne. Les résultats et signatures figurent dans les pièces de session, notamment le procès-verbal de la session${I.session ? ` n° ${I.session}` : ""}.`)),
     titre2("10. Incidents"),
