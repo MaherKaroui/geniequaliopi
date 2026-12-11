@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getFullCatalog, generateDocumentById } from "@/lib/documentGenerator";
+import { getFullCatalog, generateDocumentById, dateExerciceCFA } from "@/lib/documentGenerator";
 import { mailsStagiaire } from "@/lib/mails/mailsAutomatiques";
 import { SAMPLE_ORGANISME } from "@/lib/sampleData";
 import type { FormationInfo, OrganismeInfo, StagiaireInfo } from "@/types/qualiopi";
@@ -46,8 +46,39 @@ describe("Abandon saisi dans le formulaire stagiaire", () => {
     for (const x of m) for (const msg of x.messages) expect(msg.date.getTime()).toBeLessThanOrEqual(limite);
   });
 
-  it("ne remplit pas un exercice prévu après la sortie", () => {
-    const ex = de(0, "exercices_cfa_stagiaire").map((d) => generateDocumentById(d.id, d.template, d.params, org, f, apprentis));
-    expect(ex.some((h) => h.includes("Exercice non réalisé"))).toBe(true);
+  it("ne produit plus aucun exercice ni émargement après la date de sortie", () => {
+    const iso = (h: string) => { const m = h.match(/Date :<\/strong> (\d\d)\/(\d\d)\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+    const ex0 = de(0, "exercices_cfa_stagiaire");
+    const ex2 = de(2, "exercices_cfa_stagiaire");
+    expect(ex0.length).toBeGreaterThan(0);
+    expect(ex0.length).toBeLessThan(ex2.length);
+    for (const d of ex0) {
+      const h = generateDocumentById(d.id, d.template, d.params, org, f, apprentis);
+      expect(iso(h) <= "2026-01-16").toBe(true);
+      expect(h).not.toContain("Exercice non réalisé");
+    }
+    // La date calculée pour le catalogue est celle imprimée sur l'exercice.
+    for (const d of ex2.slice(0, 12)) {
+      const h = generateDocumentById(d.id, d.template, d.params, org, f, apprentis);
+      expect(dateExerciceCFA(f, apprentis[2], d.params)).toBe(iso(h));
+    }
+    const em = cat.filter((d) => d.params?.stagiaireIdx === 0 && /emargement/.test(d.template));
+    for (const d of em) {
+      const h = generateDocumentById(d.id, d.template, d.params, org, f, apprentis).replace(/<[^>]+>/g, " ");
+      for (const m of h.matchAll(/(\d{2})\/(\d{2})\/(2026|2027)/g)) {
+        const dIso = `${m[3]}-${m[2]}-${m[1]}`;
+        if (/Présent|Signé/.test(h.slice(m.index!, m.index! + 200))) expect(dIso <= "2026-01-16").toBe(true);
+      }
+    }
+  });
+});
+
+describe("Durée affichée pour un apprenti", () => {
+  it("reprend la durée du contrat en alternance, pas les jours ouvrés × 7 h", () => {
+    const cat = getFullCatalog(org, f, apprentis);
+    const att = cat.find((d) => /attestation_reussite/.test(d.template) && d.params?.stagiaireIdx === 2);
+    const h = generateDocumentById(att!.id, att!.template, att!.params, org, f, apprentis);
+    expect(h).toContain("1190 heures");
+    expect(h).not.toMatch(/\d+ heures \(\d+ jours\)/);
   });
 });

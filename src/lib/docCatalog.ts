@@ -529,7 +529,7 @@ export function buildFullCatalog(
     });
     // Bilan à froid — un fichier par stagiaire
     stagiaires.forEach((s, si) => {
-      add(`af_c7i30_bilan_froid_${si}`, `CT7 - IND 30 BILAN À FROID – ${s.prenom} ${s.nom}`, 7, 30, "bilan_froid_stagiaire", { stagiaireIdx: si });
+      if (!abandonDe(s)) add(`af_c7i30_bilan_froid_${si}`, `CT7 - IND 30 BILAN À FROID – ${s.prenom} ${s.nom}`, 7, 30, "bilan_froid_stagiaire", { stagiaireIdx: si });
     });
     add("af_c7i30_compte_rendu_formateur", "CT7 - IND 30 COMPTE-RENDU DE FORMATION", 7, 30, "compte_rendu_formateur");
     // Bilan de fin de formation formateur — per formateur
@@ -1288,7 +1288,7 @@ export function buildFullCatalog(
       add(`cfa_c7i30_bilan_chaud_${si}`, `CT7 - IND 30 BILAN À CHAUD – ${s.prenom} ${s.nom}`, 7, 30, "bilan_chaud_stagiaire", { stagiaireIdx: si });
     });
     stagiaires.forEach((s, si) => {
-      add(`cfa_c7i30_bilan_froid_${si}`, `CT7 - IND 30 BILAN À FROID – ${s.prenom} ${s.nom}`, 7, 30, "bilan_froid_stagiaire", { stagiaireIdx: si });
+      if (!abandonDe(s)) add(`cfa_c7i30_bilan_froid_${si}`, `CT7 - IND 30 BILAN À FROID – ${s.prenom} ${s.nom}`, 7, 30, "bilan_froid_stagiaire", { stagiaireIdx: si });
     });
     add("cfa_c7i30_compte_rendu_formateur", "CT7 - IND 30 COMPTE-RENDU DE FORMATION", 7, 30, "compte_rendu_formateur");
     uniqueFormateursCFA.forEach((fName) => {
@@ -1567,7 +1567,7 @@ export function buildFullCatalog(
       add(`mail_envoi_contrat_convocation_ri_${si}`, `MAIL - ENVOI CONTRAT + CONVOCATION + RÈGLEMENT INTÉRIEUR – ${s.prenom} ${s.nom}`, 0, 0, "mail_envoi_contrat_convocation_ri", { stagiaireIdx: si });
       add(`mail_envoie_sc_${si}`, `MAIL - ENVOI SC ET RESSOURCES – ${s.prenom} ${s.nom}`, 0, 0, "mail_envoie_sc_ressources", { stagiaireIdx: si });
       add(`mail_fin_formation_${si}`, `MAIL - BILAN À CHAUD – ${s.prenom} ${s.nom}`, 0, 0, "mail_fin_formation", { stagiaireIdx: si });
-      add(`mail_bilan_froid_${si}`, `MAIL - BILAN À FROID (3 mois après) – ${s.prenom} ${s.nom}`, 0, 0, "mail_bilan_froid_3mois", { stagiaireIdx: si });
+      if (!abandonDe(s)) add(`mail_bilan_froid_${si}`, `MAIL - BILAN À FROID (3 mois après) – ${s.prenom} ${s.nom}`, 0, 0, "mail_bilan_froid_3mois", { stagiaireIdx: si });
     });
   }
 

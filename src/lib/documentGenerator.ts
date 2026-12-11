@@ -236,7 +236,16 @@ export function getFullCatalog(org: OrganismeInfo, userFormation: FormationInfo,
   // Guide de lecture V10 (nouvel entrant par défaut) : pièces IND 12, 23 et 32 ajoutées, PDF du guide V9 retiré.
   const v10 = entreesCatalogueReferentiel(mergeOrganisme(org)) as DocEntry[];
   const complet = retirePiecesV9(mergeOrganisme(org), [...base, ...fcEntrees, ...audit, ...v10]);
-  return [...complet, ...mails];
+  // Sortie anticipée : aucun exercice de l'apprenti après sa date de sortie.
+  const merges = mergeStagiaires(userStagiaires);
+  const apresSortie = (d: DocEntry) => {
+    if (d.template !== "exercices_cfa_stagiaire" || typeof d.params?.stagiaireIdx !== "number") return false;
+    const s = merges[d.params.stagiaireIdx];
+    const sortie = abandonDe(s)?.date;
+    const date = sortie ? dateExerciceCFA(selectedFormation, s, d.params) : null;
+    return !!sortie && (!date || date > sortie);
+  };
+  return [...complet.filter((d) => !apresSortie(d)), ...mails];
 }
 
 export function generateDocumentById(docId: string, template: string, params: Record<string, any> | undefined, org: OrganismeInfo, userFormation: FormationInfo, userStagiairesSaisis: StagiaireInfo[]): string {
@@ -5205,7 +5214,7 @@ function genSuiviEntrepriseCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: S
     { mois: "Visite intermédiaire", ms: v1Ms + (v2Ms - v1Ms) * 0.4 },
     { mois: "2ᵉ visite",    ms: v2Ms },
     { mois: "Bilan final",  ms: dStart.getTime() + totalMs * 0.95 },
-  ];
+  ].filter((v) => !abandonDe(s) || v.ms <= dEnd.getTime() + 86400000); // sortie anticipée : pas de visite après la sortie
   let firstVisitDate = "";
   const rows = visites.map((v, i) => {
     const d = new Date(v.ms);
@@ -5558,7 +5567,7 @@ function genTableauCroiseCFA(o: OrganismeInfo, f: FormationInfo) {
 function genMatriceCompetencesExcel(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]) {
   const rncp = getRNCPByCode(f.codeRNCP || '');
   const { totalHours } = parseDuree(f.duree);
-  const effectiveTotal = totalHours > 0 ? totalHours : 420;
+  const effectiveTotal = heuresEnCFA(f);
   const termine = isFormationTerminee(f, stagiaires);
   const isCFA = !!(f.rythmeAlternance && f.rythmeAlternance.trim().length > 0);
   const cfaWeekDates = isCFA ? getCFAWeekDates(f) : [];
@@ -5575,7 +5584,7 @@ function genMatriceCompetencesExcel(o: OrganismeInfo, f: FormationInfo, stagiair
   const sheets: { name: string; html: string }[] = [];
 
   if (rncp && rncp.blocsCompetences.length > 0) {
-    const accompHours = Math.round(effectiveTotal * 0.15);
+    const accompHours = accompagnementCFA(f, effectiveTotal);
     const blocHoursTotal = effectiveTotal - accompHours;
     const rncpTotalVolume = rncp.blocsCompetences.reduce((sum, bloc) =>
       sum + bloc.matieres.reduce((s, m) => s + (parseInt(m.volume) || 0), 0), 0);
@@ -5610,7 +5619,7 @@ function genMatriceCompetencesExcel(o: OrganismeInfo, f: FormationInfo, stagiair
         ]);
       });
     });
-    sheet1 += tr(["", "", "Accompagnement + Examens blancs", `${accompHours}h`, "Examens blancs + jury", "", "✓", termine ? "✅ Terminé" : "📋 À venir"]);
+    if (accompHours > 0) sheet1 += tr(["", "", "Accompagnement + Examens blancs", `${accompHours}h`, "Examens blancs + jury", "", "✓", termine ? "✅ Terminé" : "📋 À venir"]);
     sheet1 += tr(["TOTAL", "", "", `${effectiveTotal}h`, "", "", "100%", `${Math.round(heuresRealisees / effectiveTotal * 100)}% réalisé`], true);
     sheets.push({ name: "Matrice compétences", html: `<table>${sheet1}</table>` });
 
@@ -5681,7 +5690,7 @@ function genMatriceCompetencesExcel(o: OrganismeInfo, f: FormationInfo, stagiair
       const competences = ch.sections.slice(0, 4).map(s => `• ${s.title}`).join('\n');
       sheet1 += tr([`Module ${ci + 1} – ${ch.title}`, competences, `${perBloc}h`, "QCM + exercices pratiques + mise en situation", "Maîtrise opérationnelle", "✓ 100%"]);
     });
-    sheet1 += tr(["Accompagnement", "", `${Math.round(effectiveTotal * 0.15)}h`, "Examens blancs", "", "✓"]);
+    sheet1 += tr(["Accompagnement", "", `${accompagnementCFA(f, effectiveTotal)}h`, "Examens blancs", "", "✓"]);
     sheet1 += tr(["TOTAL", "", `${effectiveTotal}h`, "", "", "100%"], true);
     sheets.push({ name: "Matrice compétences", html: `<table>${sheet1}</table>` });
   }
@@ -5706,7 +5715,7 @@ ${sheets.map((s, i) => `<div id="sheet${i}" style="${i > 0 ? 'page-break-before:
 function genSuiviChiffreFormationExcel(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]) {
   const rncp = getRNCPByCode(f.codeRNCP || '');
   const { totalHours } = parseDuree(f.duree);
-  const effectiveTotal = totalHours > 0 ? totalHours : 420;
+  const effectiveTotal = heuresEnCFA(f);
   const isCFA = !!(f.rythmeAlternance && f.rythmeAlternance.trim().length > 0);
   const totalCFAWeeks = Math.max(1, Math.ceil(effectiveTotal / 35));
   const termine = isFormationTerminee(f, stagiaires);
@@ -5846,7 +5855,7 @@ function genSuiviChiffreFormationExcel(o: OrganismeInfo, f: FormationInfo, stagi
 
   // Sheet 3: Suivi par module/bloc — fill past blocs proportionally
   if (rncp && rncp.blocsCompetences.length > 0) {
-    const accompHours = Math.round(effectiveTotal * 0.15);
+    const accompHours = accompagnementCFA(f, effectiveTotal);
     const blocHoursTotal = effectiveTotal - accompHours;
     const rncpTotalVolume = rncp.blocsCompetences.reduce((sum, b) =>
       sum + b.matieres.reduce((s, m) => s + (parseInt(m.volume) || 0), 0), 0);
@@ -5895,7 +5904,7 @@ function genSuiviChiffreFormationExcel(o: OrganismeInfo, f: FormationInfo, stagi
       cumulHours += blocVol;
     });
     const accompRealise = Math.max(0, heuresRealisees - (effectiveTotal - accompHours));
-    sheet3 += tr(["Accompagnement + Examens", `${accompHours}h`, `${accompRealise}h`, `${accompHours - accompRealise}h`, `${Math.round(accompRealise / accompHours * 100)}%`, "", "", "", ""]);
+    if (accompHours > 0) sheet3 += tr(["Accompagnement + Examens", `${accompHours}h`, `${accompRealise}h`, `${accompHours - accompRealise}h`, `${Math.round(accompRealise / accompHours * 100)}%`, "", "", "", ""]);
     sheet3 += tr(["TOTAL", `${effectiveTotal}h`, `${heuresRealisees}h`, `${effectiveTotal - heuresRealisees}h`, `${Math.round(progressRatio * 100)}%`, "", "", "", ""], true);
     sheets.push({ name: "Suivi par module", html: `<table>${sheet3}</table>` });
   } else {
@@ -5921,7 +5930,7 @@ function genSuiviChiffreFormationExcel(o: OrganismeInfo, f: FormationInfo, stagi
       sheet3 += tr([`Module ${ci + 1} – ${ch.title}`, `${perBloc}h`, `${modReal}h`, `${perBloc - modReal}h`, `${modTaux}%`, modNote, modDone ? "Terminé" : modPartial ? "En cours" : ""]);
       moduleCumul += perBloc;
     });
-    const accompH = Math.round(effectiveTotal * 0.15);
+    const accompH = accompagnementCFA(f, effectiveTotal);
     const accompReal = Math.max(0, heuresRealisees - moduleCumul);
     sheet3 += tr(["Accompagnement", `${accompH}h`, `${Math.min(accompH, accompReal)}h`, `${accompH - Math.min(accompH, accompReal)}h`, "", "", ""]);
     sheet3 += tr(["TOTAL", `${effectiveTotal}h`, `${heuresRealisees}h`, `${effectiveTotal - heuresRealisees}h`, `${Math.round(progressRatio * 100)}%`, "", ""], true);
@@ -7127,7 +7136,7 @@ ${mc.isDist ? `<h4>Comportement en classe virtuelle</h4><p>Les apprenants adopte
 <li><strong>Conseil de discipline :</strong> convocation par courrier recommandé. Peut mener à l'exclusion temporaire ou définitive</li></ol>
 <p><strong>Absences injustifiées :</strong></p><ul><li>À 35 heures : convocation en entretien de situation</li><li>À 70 heures ou 20% des heures : conseil de discipline pouvant mener à l'exclusion</li></ul>` },
 
-    { heading: "Article 8 : Représentation des apprenants", content: `<h4>Délégué de classe</h4><p>Pour les formations de plus de 400 heures :</p><ul><li>Tous les apprenants sont électeurs et éligibles</li><li>Élection d'un délégué titulaire et d'un suppléant au scrutin uninominal à deux tours</li><li>Le scrutin a lieu dans les deux mois suivant le début de la formation</li><li>Les délégués représentent les apprenants dans tous les conseils de classe</li><li>Ils font toute suggestion pour améliorer les conditions de formation</li></ul>
+    { heading: "Article 8 : Représentation des apprenants", content: `<h4>Délégué de classe</h4><p>Pour les formations de plus de 500 heures (art. R.6352-9 du Code du travail) :</p><ul><li>Tous les apprenants sont électeurs et éligibles</li><li>Élection d'un délégué titulaire et d'un suppléant au scrutin uninominal à deux tours</li><li>Le scrutin a lieu dans les deux mois suivant le début de la formation</li><li>Les délégués représentent les apprenants dans tous les conseils de classe</li><li>Ils font toute suggestion pour améliorer les conditions de formation</li></ul>
 <h4>Conseil de Perfectionnement</h4><p>Le Conseil de Perfectionnement se réunit au moins une fois par an. Il est composé de représentants parmi les apprenants, le personnel administratif et l'équipe pédagogique. Il est présidé par le Directeur. Chaque réunion fait l'objet d'un procès-verbal.</p>` },
   ],
     ...((s.nom || s.prenom)
@@ -8248,7 +8257,11 @@ function genEmargementCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: Stagia
 
   let extra = '';
   if (mixte) extra += `<p><em>Modalité mixte : alternance Présentiel / Distanciel jour par jour.</em></p>`;
+  // Émargement d'un apprenti sorti : aucune journée après sa date de sortie.
+  const sortieEmarg = stagiaires.length === 1 ? abandonDe(stagiaires[0])?.date : undefined;
+  const isoJour = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   cfaWeekDates.forEach((week, wi) => {
+    if (sortieEmarg && isoJour(week.weekStart) > sortieEmarg) return;
     if (wi > 0) extra += '<div class="page-break"></div>';
     const weekStartStr = week.weekStart.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const weekEndStr = week.weekEnd.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -8259,6 +8272,7 @@ function genEmargementCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: Stagia
     for (let d = 0; d < 5; d++) {
       const dayDate = new Date(week.weekStart);
       dayDate.setDate(dayDate.getDate() + d);
+      if (sortieEmarg && isoJour(dayDate) > sortieEmarg) continue;
       const dayStr = dayDate.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
       const dayName = joursFR[dayDate.getDay()];
 
@@ -8328,7 +8342,7 @@ function genSynopsisCFA(o: OrganismeInfo, f: FormationInfo) {
     // Calculate volumes
     const rncpTotalVolume = rncp.blocsCompetences.reduce((sum, bloc) =>
       sum + bloc.matieres.reduce((s, m) => s + (parseInt(m.volume) || 0), 0), 0);
-    const accompHours = Math.round(effectiveTotal * 0.15);
+    const accompHours = accompagnementCFA(f, effectiveTotal);
     const blocHoursTotal = effectiveTotal - accompHours;
     const scale = rncpTotalVolume > 0 ? blocHoursTotal / rncpTotalVolume : 1;
 
@@ -8338,7 +8352,7 @@ function genSynopsisCFA(o: OrganismeInfo, f: FormationInfo) {
       return { titre: `Bloc ${i + 1} – ${bloc.titre}`, volume, modalitesEval: bloc.modalitesEval, bloc, index: i };
     });
     // Add accompagnement module
-    modules.push({ titre: 'Accompagnement + Examens blancs', volume: accompHours, modalitesEval: 'Examens blancs + entretien jury', bloc: null as any, index: modules.length });
+    if (accompHours > 0) modules.push({ titre: 'Accompagnement + Examens blancs', volume: accompHours, modalitesEval: 'Examens blancs + entretien jury', bloc: null as any, index: modules.length });
 
     // Distribute modules across CFA weeks
     let cfaWeekNum = 0;
@@ -8458,7 +8472,7 @@ function genSynopsisCFA(o: OrganismeInfo, f: FormationInfo) {
       </tr>`;
     });
 
-    rows.push(`<tr style="background:#f0f4f8">
+    if (accompHours > 0) rows.push(`<tr style="background:#f0f4f8">
       <td style="vertical-align:top"><strong>Accompagnement individuel + Examens blancs + Jury final</strong></td>
       <td style="vertical-align:top">- Préparation personnalisée<br>- Entraînement aux épreuves<br>- Accompagnement projet professionnel</td>
       <td style="vertical-align:top">Examens blancs + entretien ex-post avec le jury professionnel</td>
@@ -8501,7 +8515,7 @@ function genSynopsisCFA(o: OrganismeInfo, f: FormationInfo) {
   // Fallback: generic synopsis
   const chapters = getCourseChapters(f.intitule, f.modalites);
   const nbBlocs = Math.max(2, Math.min(chapters.length, 5));
-  const accompHours = Math.round(effectiveTotal * 0.15);
+  const accompHours = accompagnementCFA(f, effectiveTotal);
   const perBloc = Math.round((effectiveTotal - accompHours) / nbBlocs);
   const fallbackRows: string[] = [];
   for (let i = 0; i < nbBlocs; i++) {
@@ -12954,6 +12968,16 @@ export function heuresEnCFA(f: FormationInfo): number {
   return totalHours > 0 ? totalHours : 420;
 }
 
+/**
+ * Heures d'accompagnement et d'examens blancs retirées des blocs : aucune quand les volumes des matières
+ * de la fiche couvrent déjà les heures en CFA (ex. TP ECSR : CCP1 560 h + CCP2 350 h = 910 h), sinon 15 %.
+ */
+export function accompagnementCFA(f: FormationInfo, total: number): number {
+  const fiche = getRNCPByCode(f.codeRNCP || "");
+  const vol = fiche ? fiche.blocsCompetences.reduce((sum, b) => sum + b.matieres.reduce((s2, m) => s2 + (parseInt(m.volume) || 0), 0), 0) : 0;
+  return vol > 0 && Math.abs(vol - total) <= total * 0.02 ? 0 : Math.round(total * 0.15);
+}
+
 export function getCFAWeekDates(f: FormationInfo): { cfaWeekNum: number; weekStart: Date; weekEnd: Date }[] {
   const rythmeStr = f.rythmeAlternance || '1 semaine CFA / 3 semaines entreprise';
   const hourBased = isHourBasedRythme(rythmeStr);
@@ -13039,6 +13063,40 @@ function corrigeExerciceCFA(matiere: string, contenu: string, competences: strin
     <table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th style="border:1px solid #ccc;padding:4px 6px;text-align:left">Critère</th><th style="border:1px solid #ccc;padding:4px 6px">Barème</th><th style="border:1px solid #ccc;padding:4px 6px">Points obtenus</th></tr>${rows}<tr><td style="border:1px solid #ccc;padding:4px 6px"><strong>Total</strong></td><td style="border:1px solid #ccc;padding:4px 6px;text-align:center"><strong>5</strong></td><td style="border:1px solid #ccc;padding:4px 6px;text-align:center"><strong>${note === null ? "" : String(note).replace(".", ",")}</strong></td></tr></table>`;
 }
 
+/**
+ * Date (aaaa-mm-jj) d'un exercice CFA, calculée comme dans genExercicesCFAStagiaire :
+ * semaines CFA de l'apprenti, matière répartie au prorata de son volume sur les heures en CFA.
+ */
+export function dateExerciceCFA(f: FormationInfo, s: StagiaireInfo, params: Record<string, any> = {}): string | null {
+  const rncp = getRNCPByCode(f.codeRNCP || '');
+  const effectiveTotal = heuresEnCFA(f);
+  const semaines = getCFAWeekDates({ ...f, dateDebut: getStagiaireDateDebut(s, f) || f.dateDebut });
+  const { blocIdx, matiereIdx, exInMatiere, exerciceIdx = 0 } = params;
+  let weekNum: number; let offset: number;
+  if (rncp && rncp.blocsCompetences.length > 0 && blocIdx !== undefined && matiereIdx !== undefined && exInMatiere !== undefined) {
+    const blocHoursTotal = effectiveTotal - accompagnementCFA(f, effectiveTotal);
+    const total = rncp.blocsCompetences.reduce((sum, b) => sum + b.matieres.reduce((s2, m) => s2 + (parseInt(m.volume) || 0), 0), 0);
+    const scale = total > 0 ? blocHoursTotal / total : 1;
+    // Placement au fil des heures (semaine de 35 h) : aucune matière ne déborde des semaines en CFA.
+    let cumul = 0, debut = 0, fin = 0;
+    rncp.blocsCompetences.forEach((b, bi) => b.matieres.forEach((m, mi) => {
+      const vol = Math.round((parseInt(m.volume) || 0) * scale);
+      if (bi === blocIdx && mi === matiereIdx) { debut = Math.floor(cumul / 35); fin = Math.max(debut, Math.floor((cumul + vol - 1) / 35)); }
+      cumul += vol;
+    }));
+    const span = fin - debut + 1;
+    weekNum = debut + (span <= 1 ? 0 : Math.round((exInMatiere / 4) * (span - 1))) + 1;
+    offset = [1, 2, 3, 1, 3][exInMatiere % 5];
+  } else {
+    weekNum = Math.floor(exerciceIdx / 2) + 1;
+    offset = exerciceIdx % 2 === 0 ? 1 : 3;
+  }
+  const w = semaines[weekNum - 1];
+  if (!w) return null;
+  const d = new Date(w.weekStart); d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function genExercicesCFAStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, exerciceIdx: number, extraParams?: Record<string, any>) {
   const s = stagiaires[si] || stagiaires[0] || { nom: '', prenom: '', email: '', telephone: '', entreprise: '', poste: '' } as StagiaireInfo;
   const formationTerminee = isStagiaireFormationTerminee(s, f);
@@ -13080,7 +13138,7 @@ function genExercicesCFAStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires
     }
 
     // Calculate which CFA weeks belong to this matière (proportional to volume)
-    const accompHours = Math.round(effectiveTotal * 0.15);
+    const accompHours = accompagnementCFA(f, effectiveTotal);
     const blocHoursTotal = effectiveTotal - accompHours;
     const rncpTotalVolume = rncp.blocsCompetences.reduce((sum, b) =>
       sum + b.matieres.reduce((s2, m) => s2 + (parseInt(m.volume) || 0), 0), 0);
@@ -13093,12 +13151,12 @@ function genExercicesCFAStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires
     for (let bi = 0; bi < rncp.blocsCompetences.length; bi++) {
       for (let mi = 0; mi < rncp.blocsCompetences[bi].matieres.length; mi++) {
         const vol = Math.round((parseInt(rncp.blocsCompetences[bi].matieres[mi].volume) || 0) * scale);
-        const matWeeks = Math.max(1, Math.ceil(vol / 35));
+        // Placement au fil des heures (semaine de 35 h), comme dateExerciceCFA.
         if (bi === blocIdx && mi === matiereIdx) {
-          matStartWeek = cumulWeeks;
-          matEndWeek = cumulWeeks + matWeeks - 1;
+          matStartWeek = Math.floor(cumulWeeks / 35);
+          matEndWeek = Math.max(matStartWeek, Math.floor((cumulWeeks + vol - 1) / 35));
         }
-        cumulWeeks += matWeeks;
+        cumulWeeks += vol;
       }
     }
 
@@ -13133,7 +13191,7 @@ function genExercicesCFAStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires
     }
 
     if (rncp && rncp.blocsCompetences.length > 0) {
-      const accompHours = Math.round(effectiveTotal * 0.15);
+      const accompHours = accompagnementCFA(f, effectiveTotal);
       const blocHoursTotal = effectiveTotal - accompHours;
       const rncpTotalVolume = rncp.blocsCompetences.reduce((sum, b) =>
         sum + b.matieres.reduce((s2, m) => s2 + (parseInt(m.volume) || 0), 0), 0);
@@ -13144,9 +13202,9 @@ function genExercicesCFAStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires
         const blocMatiereWeeks: { matiere: typeof bloc.matieres[0]; startWeek: number; endWeek: number }[] = [];
         for (const mat of bloc.matieres) {
           const volume = Math.round((parseInt(mat.volume) || 0) * scale);
-          const matWeeks = Math.max(1, Math.ceil(volume / 35));
-          blocMatiereWeeks.push({ matiere: mat, startWeek: cumulWeeks + 1, endWeek: cumulWeeks + matWeeks });
-          cumulWeeks += matWeeks;
+          const debutSem = Math.floor(cumulWeeks / 35);
+          blocMatiereWeeks.push({ matiere: mat, startWeek: debutSem + 1, endWeek: Math.max(debutSem, Math.floor((cumulWeeks + volume - 1) / 35)) + 1 });
+          cumulWeeks += volume;
         }
         const found = blocMatiereWeeks.find(bm => weekNum >= bm.startWeek && weekNum <= bm.endWeek);
         if (found) {
@@ -13669,7 +13727,7 @@ function genSupportCoursCFA(o: OrganismeInfo, f: FormationInfo) {
 
   if (rncp && rncp.blocsCompetences.length > 0) {
     // ===== RNCP-based rich support de cours =====
-    const accompHours = Math.round(effectiveTotal * 0.15);
+    const accompHours = accompagnementCFA(f, effectiveTotal);
     const blocHoursTotal = effectiveTotal - accompHours;
     const rncpTotalVolume = rncp.blocsCompetences.reduce((sum, bloc) =>
       sum + bloc.matieres.reduce((s, m) => s + (parseInt(m.volume) || 0), 0), 0);
@@ -13774,7 +13832,7 @@ function genSupportCoursCFA(o: OrganismeInfo, f: FormationInfo) {
     chaptersHtml += `<div style="background:linear-gradient(135deg,${theme.primary},${theme.dark});color:white;padding:40px;border-radius:12px;margin-bottom:30px">`;
     chaptersHtml += `<h2 style="color:white;font-size:28px;margin:0">PARTIE ${rncp.blocsCompetences.length + 1}</h2>`;
     chaptersHtml += `<h3 style="color:white;font-size:20px;margin-top:10px">Accompagnement et préparation à la certification</h3>`;
-    chaptersHtml += `<p style="color:rgba(255,255,255,0.85);margin-top:10px">Durée : ${accompHours}h</p>`;
+    chaptersHtml += `<p style="color:rgba(255,255,255,0.85);margin-top:10px">${accompHours > 0 ? `Durée : ${accompHours}h` : "Heures intégrées aux blocs de compétences"}</p>`;
     chaptersHtml += `</div>`;
 
     chaptersHtml += `<div style="margin-bottom:25px">`;
@@ -13814,7 +13872,7 @@ function genSupportCoursCFA(o: OrganismeInfo, f: FormationInfo) {
       const vol = Math.round(bloc.matieres.reduce((s, m) => s + (parseInt(m.volume) || 0), 0) * scale);
       chaptersHtml += `<tr><td style="text-align:center;font-weight:bold">BC${bi + 1}</td><td>${bloc.titre}</td><td>${bloc.competences.join('<br>')}</td><td style="text-align:center">${vol}h</td><td style="font-size:11px">${bloc.modalitesEval}</td></tr>`;
     });
-    chaptersHtml += `<tr style="background:#f5f5f5;font-weight:bold"><td></td><td>Accompagnement + Certification</td><td></td><td style="text-align:center">${accompHours}h</td><td></td></tr>`;
+    if (accompHours > 0) chaptersHtml += `<tr style="background:#f5f5f5;font-weight:bold"><td></td><td>Accompagnement + Certification</td><td></td><td style="text-align:center">${accompHours}h</td><td></td></tr>`;
     chaptersHtml += `<tr style="background:${theme.primaryHex};color:#fff;font-weight:bold"><td></td><td>TOTAL</td><td></td><td style="text-align:center">${effectiveTotal}h</td><td></td></tr>`;
     chaptersHtml += `</tbody></table></div>`;
 
@@ -13910,13 +13968,13 @@ function genCalendrierAnnuelCFA(o: OrganismeInfo, f: FormationInfo) {
 
   const rncp = getRNCPByCode(f.codeRNCP || '');
   const chapters = rncp ? rncp.blocsCompetences : [];
-  const accompHours = Math.round(effectiveTotal * 0.15);
+  const accompHours = accompagnementCFA(f, effectiveTotal);
   const blocHoursTotal = effectiveTotal - accompHours;
   const scale = chapters.length > 0 ? blocHoursTotal / chapters.reduce((s, b) => s + b.matieres.reduce((ss, m) => ss + (parseInt(m.volume) || 0), 0), 0) || 1 : 1;
   const modules = chapters.length > 0
     ? chapters.map((bloc, i) => ({ titre: `Bloc ${i + 1} – ${bloc.titre}`, volume: Math.round(bloc.matieres.reduce((s, m) => s + (parseInt(m.volume) || 0), 0) * scale) }))
     : getCourseChapters(f.intitule, f.modalites).slice(0, 5).map((ch, i) => ({ titre: ch.title, volume: Math.round(blocHoursTotal / Math.min(getCourseChapters(f.intitule, f.modalites).length, 5)) }));
-  modules.push({ titre: 'Accompagnement + Examens', volume: accompHours });
+  if (accompHours > 0) modules.push({ titre: 'Accompagnement + Examens', volume: accompHours });
 
   // Build full-year calendar (52 weeks from start date)
   let calendarRows = '';
@@ -15291,7 +15349,7 @@ function genFicheSuiviActivitesEmployeur(o: OrganismeInfo, f: FormationInfo, sta
 function genDecoupageFormationCFAExcel(o: OrganismeInfo, f: FormationInfo) {
   const rncp = getRNCPByCode(f.codeRNCP || '');
   const effectiveTotal = heuresEnCFA(f);
-  const accompHours = Math.round(effectiveTotal * 0.15);
+  const accompHours = accompagnementCFA(f, effectiveTotal);
   const blocHoursTotal = effectiveTotal - accompHours;
 
   const tr = (cells: string[], isHeader = false) => {
