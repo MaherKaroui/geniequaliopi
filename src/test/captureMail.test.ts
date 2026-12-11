@@ -43,3 +43,13 @@ describe("Gmail Ctrl+E before shared captures", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 });
+import { pagerMail } from "@/lib/mails/captureMail";
+describe("compteur Gmail", () => {
+  it("diffère d'un mail à l'autre et reste stable", () => {
+    const a = { key: "a", subject: "Convocation", date: new Date(2026, 9, 1) } as any;
+    const b = { key: "b", subject: "Évaluation des besoins", date: new Date(2026, 9, 1) } as any;
+    expect(pagerMail(a)).not.toBe("6 sur 401");
+    expect(pagerMail(a)).not.toBe(pagerMail(b));
+    expect(pagerMail(a)).toBe(pagerMail(a));
+  });
+});

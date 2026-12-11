@@ -29,6 +29,19 @@ function chargerIframe(client: ClientMail): Promise<HTMLIFrameElement> {
 }
 
 
+/** Compteur Gmail « n sur total » propre au mail (graine : sujet, date, destinataire). */
+export function pagerMail(m: MailAuto): string {
+  const d = m.date instanceof Date && !isNaN(m.date.getTime()) ? m.date : new Date(0);
+  const graine = `${m.subject || ""}|${(m as any).to || ""}|${m.key || ""}`;
+  let h = 2166136261;
+  for (const ch of graine) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  // le total grandit avec le temps (≈ 1 envoi par jour ouvré depuis 2022)
+  const jours = Math.max(0, Math.floor((d.getTime() - Date.UTC(2022, 0, 1)) / 864e5));
+  const total = 180 + Math.floor(jours * 0.7) + (h % 97);
+  const n = 1 + (h >>> 8) % Math.min(48, total);
+  return `${n} sur ${total.toLocaleString("fr-FR")}`;
+}
+
 /** Rend un mail en image PNG. `precedents` alimente la liste de gauche d'Outlook. */
 export async function captureMail(m: MailAuto, client: ClientMail, precedents: MailAuto[] = [], scale = 1.5, habillage?: { envoyes?: boolean; pager?: string }): Promise<Blob> {
   const iframe = await chargerIframe(client);
@@ -38,7 +51,10 @@ export async function captureMail(m: MailAuto, client: ClientMail, precedents: M
     if (!doc) throw new Error("Modèle de mail inaccessible");
     w.__prefill(payloadCapture(m, client, precedents));
     // habillage optionnel (Gmail) : dossier « Messages envoyés » actif et compteur propre au mail
-    if (client === "gmail" && habillage) {
+    if (client === "gmail") {
+      // Toujours « Messages envoyés » et un compteur propre à chaque mail
+      // (déterministe : même mail → même compteur à chaque export).
+      habillage = { envoyes: habillage?.envoyes ?? true, pager: habillage?.pager ?? pagerMail(m) };
       if (habillage.envoyes) {
         const items = Array.from(doc.querySelectorAll(".nav li"));
         items.forEach((li) => li.classList.toggle("active", /Messages envoyés/.test(li.textContent || "")));
