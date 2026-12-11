@@ -24,3 +24,4 @@
 - GOTRM total session size: the form's « Nombre total de candidats » (ctx.gotrm.totalCandidats, default 12) sizes the oral planning (4/day); typed candidates take its first slots in order, délibération stays on the last day after 17h.
 
 - GOTRM Word planning expands the declared total into scheduled numbered places using the shared slot/repartition helpers; unnamed places remain planning-only so no convocation, signature or evidence is created for them.
+- GOTRM written days (11/12/2026): candidates and surveillant arrive 7h30 (plan.accueil = 450), shown as an « Accueil » row in the Word planning; épreuve stays 8h00–13h00. GOTRM mail captures show Gmail « Messages envoyés » with a per-mail pager (captureMail habillage option).

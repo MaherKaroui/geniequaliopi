@@ -94,8 +94,12 @@ export default function ExamenGOTRM() {
       const { captureMail } = await import("@/lib/mails/captureMail");
       const { nomFichierCapture } = await import("@/lib/mails/mailsAutomatiques");
       const echecs: string[] = [];
-      for (const { dossier: d, mail } of mailsConvocationsGotrm(planGotrm(session, ctx), ctx, candidats)) {
-        try { zip.file(`${dossier}/MAILS/${d}/${nomFichierCapture(mail)}`, await captureMail(mail, "gmail")); }
+      const listeMails = mailsConvocationsGotrm(planGotrm(session, ctx), ctx, candidats);
+      // compteur Gmail différent pour chaque mail envoyé (le plus récent en tête)
+      const totalEnvoyes = 212 + (dossier.length * 7) % 60;
+      for (const [i, { dossier: d, mail }] of listeMails.entries()) {
+        const pager = `${listeMails.length - i + 3 + (i * 5) % 7} sur ${totalEnvoyes}`;
+        try { zip.file(`${dossier}/MAILS/${d}/${nomFichierCapture(mail)}`, await captureMail(mail, "gmail", [], 1.5, { envoyes: true, pager })); }
         catch (e) { console.warn("[GOTRM] capture mail échouée", mail.titre, e); echecs.push(mail.titre); }
       }
       if (echecs.length) setErreur(`Captures de mails non réalisées : ${echecs.join(", ")}.`);

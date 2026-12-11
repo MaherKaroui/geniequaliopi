@@ -84,9 +84,9 @@ describe("GOTRM modèles SPACE CONSEILS", () => {
   it("convocation candidat : écrits à 8h00 et reprise 20 minutes avant son oral", () => {
     const s = grouperSessions(["A", "B", "C", "D"].map(cand))[0];
     const p = planGotrm(s, ctx);
-    expect(p.accueil).toBe(8 * 60);
+    expect(p.accueil).toBe(7 * 60 + 30);
     const v = valeursConvocationCandidat(p, ctx, s.candidats[0])[0];
-    expect([v[7], v[9], v[11]]).toEqual(["8h00", "8h00", "7h40"]);
+    expect([v[7], v[9], v[11]]).toEqual(["7h30", "7h30", "7h40"]);
   });
   it("convocations toujours plus d'un mois avant le 1er jour : écrits 28/10 → convocation 21/09", () => {
     const s = grouperSessions(["A", "B", "C", "D", "E", "F", "G"].map((x, i) => ({ ...cand(x, i), dateFin: "2026-11-04" })))[0];
@@ -127,11 +127,11 @@ describe("GOTRM modèles Word", () => {
     const { mailsConvocationsGotrm } = await import("@/lib/edofAuto/gotrmMails");
     const mailSurveillant = mailsConvocationsGotrm(planGotrm(s, ctx), ctx, s.candidats).find((x) => x.mail.key === "gotrm_surveillant")!;
     expect(mailSurveillant.mail.messages[0].body).toContain("avec une arrivée à 7h40");
-    expect(mailSurveillant.mail.messages[0].body).toContain("avec une arrivée à 8h00");
+    expect(mailSurveillant.mail.messages[0].body).toContain("avec une arrivée à 7h30");
     const txt = async (n: string) => (await (await JSZip.loadAsync(f.find((x) => x.chemin.includes(n))!.donnees)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
     const c = await txt("01_Convocation_candidat");
     expect(c).toContain("Test A");
-    expect(c).toContain("8h00");
+    expect(c).toContain("7h30");
     // SIRET / NDA dans le vrai pied de page Word, plus dans le corps
     const z = await JSZip.loadAsync(f.find((x) => x.chemin.includes("01_Convocation_candidat"))!.donnees);
     const pied = (await z.file("word/footer1.xml")!.async("string")).replace(/<[^>]+>/g, "");

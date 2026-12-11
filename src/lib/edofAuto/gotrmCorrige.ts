@@ -89,7 +89,9 @@ export async function planningGotrmDocx(modele: ArrayBuffer | Uint8Array, d: Don
   const plage = (a: number, b: number) => `${hm2(a)}–${hm2(b)}`;
   const info = (libelle: string, v: string) => (v ? para(`${run(`${libelle} : `, { b: true })}${run(v)}`, '<w:spacing w:after="40"/>') : "");
   const ecrits = tableauDe([1900, 1800, 5950], ["Date", "Horaire", "Activité"], [
+    [dmy(p.j1), plage(p.accueil, p.msp.debut), "Accueil des candidats et du surveillant, contrôle des identités et émargement"],
     [dmy(p.j1), plage(p.msp.debut, p.msp.fin), "Mise en situation professionnelle – étude de cas, partie 1 (5 h), sous surveillance"],
+    [dmy(p.j2), plage(p.accueil, p.msp.debut), "Accueil des candidats et du surveillant, contrôle des identités et émargement"],
     [dmy(p.j2), plage(p.msp.debut, p.msp.fin), "Mise en situation professionnelle – étude de cas, partie 2 (5 h), sous surveillance"],
     [dmy(p.j2), plage(840, 1080), "Correction des copies par les deux jurés (4 h)"],
     [dmy(corr2), `${plage(480, 720)} et ${plage(780, 1080)}`, "Correction des copies par les deux jurés (9 h)"],

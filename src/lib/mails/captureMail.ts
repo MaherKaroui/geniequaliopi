@@ -30,13 +30,24 @@ function chargerIframe(client: ClientMail): Promise<HTMLIFrameElement> {
 
 
 /** Rend un mail en image PNG. `precedents` alimente la liste de gauche d'Outlook. */
-export async function captureMail(m: MailAuto, client: ClientMail, precedents: MailAuto[] = [], scale = 1.5): Promise<Blob> {
+export async function captureMail(m: MailAuto, client: ClientMail, precedents: MailAuto[] = [], scale = 1.5, habillage?: { envoyes?: boolean; pager?: string }): Promise<Blob> {
   const iframe = await chargerIframe(client);
   try {
     const w = iframe.contentWindow as any;
     const doc = iframe.contentDocument;
     if (!doc) throw new Error("Modèle de mail inaccessible");
     w.__prefill(payloadCapture(m, client, precedents));
+    // habillage optionnel (Gmail) : dossier « Messages envoyés » actif et compteur propre au mail
+    if (client === "gmail" && habillage) {
+      if (habillage.envoyes) {
+        const items = Array.from(doc.querySelectorAll(".nav li"));
+        items.forEach((li) => li.classList.toggle("active", /Messages envoyés/.test(li.textContent || "")));
+        const chip = doc.querySelector('[data-k="chip"]');
+        if (chip) chip.textContent = "Messages envoyés";
+      }
+      const pg = doc.querySelector('[data-k="pager"]');
+      if (pg && habillage.pager) pg.textContent = habillage.pager;
+    }
     // Ctrl+E reste idempotent ; une translation CSS ne suffit pas à exclure
     // la barre d'un rendu pleine hauteur. Retirer l'éditeur de l'iframe jetable.
     if (client === "gmail") {

@@ -83,7 +83,7 @@ export function planGotrm(s: SessionExamen, ctx: ContexteRS7650): PlanSession {
   const finDernier = finsDernier.length ? Math.max(...finsDernier) : 1020;
   const delibDebut = finDernier === 720 ? 780 : finDernier;
   return {
-    ...b, j1, j2, j3, jFin: dernierJour > fin ? dernierJour : fin, msp: { debut: 480, fin: 780 },
+    ...b, accueil: 450, j1, j2, j3, jFin: dernierJour > fin ? dernierJour : fin, msp: { debut: 480, fin: 780 },
     correction: { date: j2, debut: 840, fin: 1080, duree: 240 },
     accueilJ3: { debut: 460, fin: 480 }, passages, deliberation: { debut: delibDebut, fin: delibDebut + 60 },
     ouvertureScellee: 480,
@@ -364,8 +364,8 @@ export async function genererSessionGotrm(dossier: string, s: SessionExamen, ctx
     const lignes = [0, 1, 2].flatMap((n) => grp[n] ? [`${grp[n].candidat.prenom} ${grp[n].candidat.nom}`, hm(grp[n].debut - 20)] : ["", ""]);
     emarg.push(await remplir(charger, "04_Surveillants_emargement.pdf", ctx, L.SURVEILLANCE, [
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.email || "", lieuComplet(ctx).length > 22 ? `${villeEpreuve(ctx)}.` : lieuComplet(ctx),
-        // écrits : surveillant à 8h00 ; oraux : 7h40
-        dmy(p.j1), hm(p.msp.debut), hm(p.msp.fin), dmy(p.j2), hm(p.msp.debut), hm(p.msp.fin),
+        // écrits : surveillant à 7h30 avec les candidats ; oraux : 7h40
+        dmy(p.j1), hm(p.accueil), hm(p.msp.fin), dmy(p.j2), hm(p.accueil), hm(p.msp.fin),
         // reprises des travaux sur toute la fenêtre d'oraux : 20 min avant le 1er passage jusqu'au début du dernier
         p.jFin !== p.j3 ? `${dm(p.j3)} au ${dmy(p.jFin)}` : dmy(p.j3), hm(p.accueilJ3.debut), hm(Math.max(...p.passages.map((x) => x.debut), 540)), ...faitA(ctx, p.convocSurveillant)],
       [nomJure(surv), surv?.qualite || "Surveillant", surv?.telephone || "", surv?.email || "", "MSP parties 1 et 2", "", "", "", "", "", "", "", "", "", "", ...faitA(ctx, p.convocSurveillant)],
