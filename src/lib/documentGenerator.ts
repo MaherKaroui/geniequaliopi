@@ -8292,7 +8292,8 @@ function genEmargementCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: Stagia
 function genSynopsisCFA(o: OrganismeInfo, f: FormationInfo) {
   const rncp = getRNCPByCode(f.codeRNCP || '');
   const { totalHours } = parseDuree(f.duree);
-  const effectiveTotal = totalHours > 0 ? totalHours : (rncp ? parseInt(rncp.dureeIndicative) || 420 : 420);
+  // Heures en CFA : la planification ne compte pas les heures en entreprise.
+  const effectiveTotal = totalHours > 0 || isHourBasedRythme(f.rythmeAlternance || '') ? heuresEnCFA(f) : (rncp ? parseInt(rncp.dureeIndicative) || 420 : 420);
 
   const rythme = f.rythmeAlternance || '1 semaine CFA / 3 semaines entreprise';
   const { cfaWeeks: cfaPerCycle, entrepriseWeeks } = parseRythmeAlternance(rythme);
@@ -8300,7 +8301,12 @@ function genSynopsisCFA(o: OrganismeInfo, f: FormationInfo) {
   const cycleLength = cfaPerCycle + entrepriseWeeks;
   const totalCycles = Math.ceil(totalCFAWeeks / cfaPerCycle);
 
-  const methodesSets = [
+  const methodesSets = isTPECSR(f.intitule, f.codeRNCP) ? [
+    'Séances en salle de code, études de cas sur schémas de circulation, jeux de rôle enseignant / élève, travail en sous-groupe',
+    'Mises en situation sur véhicule à double commande, conduite commentée, analyse de séances filmées',
+    'Construction et animation d\'actions de sensibilisation, ateliers tous publics, retour d\'expérience',
+    'Analyse de pratiques, auto-évaluation, veille réglementaire et pédagogique',
+  ] : [
     'Études de cas, jeux de rôle, ateliers prospection réelle, utilisation CRM, travail en sous-groupe',
     'Ateliers de co-construction d\'offres, simulations de négociation filmées, analyse de cas réels, business game',
     'Serious game management, mise en situation managériale, analyse de pratiques, retour d\'expérience',
@@ -13643,8 +13649,7 @@ function genSupportCoursCFA(o: OrganismeInfo, f: FormationInfo) {
   const theme = pickSupportTheme(`${f.intitule}|${f.codeRNCP || ''}|${o.nom}`);
   const chapters = getCourseChapters(f.intitule, f.modalites);
   const rncp = getRNCPByCode(f.codeRNCP || '');
-  const { totalHours } = parseDuree(f.duree);
-  const effectiveTotal = totalHours > 0 ? totalHours : 420;
+  const effectiveTotal = heuresEnCFA(f);
 
   let chaptersHtml = '';
   let tocHtml = `<div style="margin-bottom:30px"><h2 style="text-align:center;color:${theme.primary}">SOMMAIRE</h2>`;
@@ -15272,8 +15277,7 @@ function genFicheSuiviActivitesEmployeur(o: OrganismeInfo, f: FormationInfo, sta
 
 function genDecoupageFormationCFAExcel(o: OrganismeInfo, f: FormationInfo) {
   const rncp = getRNCPByCode(f.codeRNCP || '');
-  const { totalHours } = parseDuree(f.duree);
-  const effectiveTotal = totalHours > 0 ? totalHours : 420;
+  const effectiveTotal = heuresEnCFA(f);
   const accompHours = Math.round(effectiveTotal * 0.15);
   const blocHoursTotal = effectiveTotal - accompHours;
 
