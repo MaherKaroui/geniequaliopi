@@ -37,6 +37,8 @@ export function isCIL45Formation(intitule?: string, code?: string): boolean {
   if (/^R[N]CP\d|^R[S]\d/.test(c)) return false;
   if (/\brs ?7814\b/.test(t)) return true;
   if (/\b(rs ?\d{3,4}|r[n]cp ?\d+)\b/.test(t)) return false;
+  // « … – 30 h » : formation non certifiante distincte (cils30hHumanized.ts)
+  if (/\b30 ?h\b/.test(t)) return false;
   return /\bextensions? de cils\b/.test(t) && /\brehaussement\b/.test(t);
 }
 

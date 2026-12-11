@@ -27,6 +27,8 @@ import { isECO21Formation } from "@/lib/ecommerce21hHumanized";
 import { seedECO21AICaches } from "@/lib/ecommerce21hPreset";
 import { isREC30Formation } from "@/lib/recrutement30hHumanized";
 import { seedREC30AICaches } from "@/lib/recrutement30hPreset";
+import { isCIL30Formation } from "@/lib/cils30hHumanized";
+import { seedCIL30AICaches } from "@/lib/cils30hPreset";
 import { isCIL45Formation } from "@/lib/cils45hHumanized";
 import { seedCIL45AICaches } from "@/lib/cils45hPreset";
 import { isIAE67Formation } from "@/lib/iaEntreprise67hHumanized";
@@ -261,6 +263,9 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
       seedREC30AICaches(d.formation);
     }
     // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : même rechargement des packs du preset.
+    if (d.formation && isCIL30Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedCIL30AICaches(d.formation);
+    }
     if (d.formation && isCIL45Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedCIL45AICaches(d.formation);
     }

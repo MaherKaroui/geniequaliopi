@@ -14,6 +14,7 @@ import { isVTC48Formation } from "./vtc48hHumanized";
 import { VTC48_PLAN_SEMAINES } from "./vtc48hPreset";
 import { isECO21Formation } from "./ecommerce21hHumanized";
 import { isREC30Formation } from "./recrutement30hHumanized";
+import { isCIL30Formation } from "./cils30hHumanized";
 import { isCIL45Formation } from "./cils45hHumanized";
 import { isIAE67Formation } from "./iaEntreprise67hHumanized";
 import { isGMA70Formation } from "./projecteursGrandMA70hHumanized";
@@ -276,7 +277,7 @@ export function buildFullCatalog(
         ];
         const isIAForm = !isIAP21Formation(f.intitule, f.codeRNCP) && !isIAE67Formation(f.intitule, f.codeRNCP) && (tPaie.includes("intelligence artificielle") || tPaie.includes("ia générative"));
         // Gérer son centre de formation – 35 h et Certification Le Robert (RS7013) : jamais de modules paie / secrétariat (exercices du preset).
-        const moduleTitles = isEXC21Formation(f.intitule, f.codeRNCP) || isGSC35Formation(f.intitule, f.codeRNCP) || isLRBFormation(f.intitule, f.codeRNCP) || isCOH21Formation(f.intitule, f.codeRNCP) || isHYG14Formation(f.intitule, f.codeRNCP) || isHSP7Formation(f.intitule, f.codeRNCP) || isSST14Formation(f.intitule, f.codeRNCP) || isVTC48Formation(f.intitule, f.codeRNCP) || isECO21Formation(f.intitule, f.codeRNCP) || isREC30Formation(f.intitule, f.codeRNCP) || isCIL45Formation(f.intitule, f.codeRNCP) || isIAE67Formation(f.intitule, f.codeRNCP) || isGMA70Formation(f.intitule, f.codeRNCP) || isMSC70Formation(f.intitule, f.codeRNCP) || isDRI47Formation(f.intitule, f.codeRNCP) || isFPA45Formation(f.intitule, f.codeRNCP) ? null : isPaieForm ? PAIE_MODULE_TITLES : isSecretariatForm ? SECRETARIAT_MODULE_TITLES : null;
+        const moduleTitles = isEXC21Formation(f.intitule, f.codeRNCP) || isGSC35Formation(f.intitule, f.codeRNCP) || isLRBFormation(f.intitule, f.codeRNCP) || isCOH21Formation(f.intitule, f.codeRNCP) || isHYG14Formation(f.intitule, f.codeRNCP) || isHSP7Formation(f.intitule, f.codeRNCP) || isSST14Formation(f.intitule, f.codeRNCP) || isVTC48Formation(f.intitule, f.codeRNCP) || isECO21Formation(f.intitule, f.codeRNCP) || isREC30Formation(f.intitule, f.codeRNCP) || isCIL30Formation(f.intitule, f.codeRNCP) || isCIL45Formation(f.intitule, f.codeRNCP) || isIAE67Formation(f.intitule, f.codeRNCP) || isGMA70Formation(f.intitule, f.codeRNCP) || isMSC70Formation(f.intitule, f.codeRNCP) || isDRI47Formation(f.intitule, f.codeRNCP) || isFPA45Formation(f.intitule, f.codeRNCP) ? null : isPaieForm ? PAIE_MODULE_TITLES : isSecretariatForm ? SECRETARIAT_MODULE_TITLES : null;
 
         // Nombre d'exercices / QCM dérivé du parcours RÉEL du stagiaire :
         // ≤ 12 jours de formation → 1 par jour ; au-delà → 1 par semaine calendaire.

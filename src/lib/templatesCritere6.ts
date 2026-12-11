@@ -83,6 +83,15 @@ export function genContratSousTraitanceV2(o: OrganismeInfo, f: FormationInfo, st
       ? `Du ${formatDate(f.dateDebut)} au ${formatDate(f.dateFin)}`
       : "Sessions : Dates individuelles par stagiaire";
   const formationHours = (firstSession as any)?.horaires || (f as any).horaires || "De 9h00 à 12h30 et de 13h30 à 17h00";
+  // Modules : ceux du programme saisi (« Module N — Titre (… ) : … ») ; à défaut, la liste historique.
+  const modulesProgramme = [...new Set([...(f.programme || "").matchAll(/^Module \d+ — (.+?) \(/gm)].map(m => m[1].trim()))];
+  const modulesHtml = modulesProgramme.length
+    ? modulesProgramme.map(m => `<li>${m}</li>`).join("\n        ")
+    : `<li>Compréhension orale et écrite du français</li>
+        <li>Expression orale : communication en situation professionnelle et quotidienne</li>
+        <li>Expression écrite : rédaction de documents courants</li>
+        <li>Grammaire, conjugaison et vocabulaire en contexte</li>
+        <li>Préparation aux certifications (le cas échéant)</li>`;
   // Find the matching stagiaire for this formateur to get their specific signature
   const matchingStagiaire = stagiaires.find(s => s.formateur === formateurNom);
   const fmtSigUrl = matchingStagiaire?.formateurSignatureUrl || f.formateurSignatureUrl;
@@ -180,11 +189,7 @@ export function genContratSousTraitanceV2(o: OrganismeInfo, f: FormationInfo, st
       </table>
       <p style="margin-top:10px"><strong>Modules de formation :</strong></p>
       <ul>
-        <li>Compréhension orale et écrite du français</li>
-        <li>Expression orale : communication en situation professionnelle et quotidienne</li>
-        <li>Expression écrite : rédaction de documents courants</li>
-        <li>Grammaire, conjugaison et vocabulaire en contexte</li>
-        <li>Préparation aux certifications (le cas échéant)</li>
+        ${modulesHtml}
       </ul>
     ` },
     { heading: "ARTICLE 3 – STATUT DU SOUS-TRAITANT", content: isVictorAcademy ? `
