@@ -81,6 +81,8 @@ import { isFPA45Formation, getFPA45Besoin, getFPA45EvalBesoins, fpa45BonnesQcmDe
 import { isTOEICFormation, toeicTestPositionnementHtml, toeicNotePositionnement } from "./toeicCecrlPositionnement";
 import { isLRBFormation, getLRBBesoin, getLRBEvalBesoins, lrbBonnesQcmDebut, lrbReponsesQcmDebut } from "./robertRS7013Humanized";
 import { getARH41366ExerciceCFA } from "./arh41366Preset";
+import { getECSRExerciceCFA } from "./ecsr/ecsrCfaExercices";
+import { isTPECSR } from "./ecsr/ecsrType";
 import { getCourseChapters, getYoutubeVideos } from "./courseContent";
 import { DocEntry } from "@/types/qualiopi";
 import { genCGV_V2, genReglement_V2, genConvocation_V2, genContratFormationPro_V2, genProcedureAccueil_V2, genEmargementJour_V2, genProcedureAdaptation_V2, genTableauSuiviParcours_V2, genEvaluationFinaleStagiaire, genExercicesStagiaire, genExamenFinalStagiaire, genGrilleAcquisitionStagiaire, genAttestationReussiteStagiaire, genExercicesPratiques_V2, genQCMFinal_V2, genGrilleAcquisition_V2, genCertificatReussite_V2, genConvocationStagiaire, genContratFormationProStagiaire, genCGVStagiaire, genReglementStagiaire, genConventionFormationTripartite, genConventionFormationTripartiteGroupe } from "./generatorsV2";
@@ -12927,6 +12929,18 @@ function genTestCFAStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: Sta
  * Pattern: S1 CFA → S2-S4 Entreprise → S5 CFA → etc.
  * Returns array of { cfaWeekNum, weekStartDate } for each CFA week.
  */
+/**
+ * Heures passées en CFA : celles du rythme quand il est exprimé en heures
+ * (« 910 h en CFA / 280 h en entreprise »), sinon la durée totale de la formation.
+ */
+export function heuresEnCFA(f: FormationInfo): number {
+  const rythme = f.rythmeAlternance || "";
+  const h = isHourBasedRythme(rythme) ? rythme.match(/(\d+)\s*h\b/i) : null;
+  if (h) return parseInt(h[1]);
+  const { totalHours } = parseDuree(f.duree);
+  return totalHours > 0 ? totalHours : 420;
+}
+
 export function getCFAWeekDates(f: FormationInfo): { cfaWeekNum: number; weekStart: Date; weekEnd: Date }[] {
   const rythmeStr = f.rythmeAlternance || '1 semaine CFA / 3 semaines entreprise';
   const hourBased = isHourBasedRythme(rythmeStr);
@@ -12940,9 +12954,7 @@ export function getCFAWeekDates(f: FormationInfo): { cfaWeekNum: number; weekSta
   // For hour-based rhythms (e.g., "910h CFA / 280h entreprise"), use CFA hours from rhythm
   let totalCFAWeeks: number;
   if (hourBased) {
-    const hourMatch = rythmeStr.toLowerCase().match(/(\d+)\s*h\b/i);
-    const cfaHours = hourMatch ? parseInt(hourMatch[1]) : effectiveTotal;
-    totalCFAWeeks = Math.max(1, Math.ceil(cfaHours / 35));
+    totalCFAWeeks = Math.max(1, Math.ceil(heuresEnCFA(f) / 35));
   } else {
     totalCFAWeeks = Math.max(1, Math.ceil(effectiveTotal / hoursPerCfaWeek));
   }
@@ -13018,8 +13030,8 @@ function genExercicesCFAStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires
   const s = stagiaires[si] || stagiaires[0] || { nom: '', prenom: '', email: '', telephone: '', entreprise: '', poste: '' } as StagiaireInfo;
   const formationTerminee = isStagiaireFormationTerminee(s, f);
   const rncp = getRNCPByCode(f.codeRNCP || '');
-  const { totalHours } = parseDuree(f.duree);
-  const effectiveTotal = totalHours > 0 ? totalHours : 420;
+  // Exercices répartis sur les heures en CFA, pas sur les heures en entreprise.
+  const effectiveTotal = heuresEnCFA(f);
 
   // Semaines CFA calculées à partir de la date d'entrée de l'apprenti (entrées décalées)
   const cfaWeekDates = getCFAWeekDates({ ...f, dateDebut: getStagiaireDateDebut(s, f) || f.dateDebut });
@@ -13291,6 +13303,26 @@ const FALLBACK_STAGIAIRE: StagiaireInfo = { prenom: "Martin", nom: "Dupont", civ
     }
   }
   const termine = exerciseDatePassed;
+
+  // TP ECSR : mises en situation illustrées et QCM, copie et réponses propres à chaque apprenti.
+  const ecsrCFA = isTPECSR(f.intitule, f.codeRNCP) && exInMatiere !== undefined
+    ? getECSRExerciceCFA(matiereTitle, exInMatiere, s, termine)
+    : null;
+  if (ecsrCFA) {
+    const blocLib = blocIdx !== undefined ? `Bloc ${blocIdx + 1} – ` : '';
+    const typeLib = ecsrCFA.type === 'qcm' ? 'QCM' : 'EXERCICE PRATIQUE';
+    const lib = `${blocLib}${matiereTitle} – Ex. ${exInMatiere + 1}/5`;
+    const html = `<h2>${typeLib} – ${lib}</h2>
+      <p><strong>Formation :</strong> ${f.intitule}</p>
+      ${moduleTitle ? `<p><strong>Bloc de compétences :</strong> ${moduleTitle}</p>` : ''}
+      <p><strong>Module / Compétence :</strong> ${matiereTitle}</p>
+      ${matiereContenu ? `<p><strong>Contenu abordé :</strong> ${matiereContenu}</p>` : ''}
+      <p><strong>Nom et prénom :</strong> ${s.prenom} ${s.nom}</p>
+      ${f.formateur ? `<p><strong>Formateur :</strong> ${f.formateur}</p>` : ''}
+      <p><strong>Semaine CFA :</strong> ${periodeStr || `Semaine ${weekNum}`} — <strong>Date :</strong> ${dateStr}</p>
+      ${ecsrCFA.html}`;
+    return buildDocument({ org: o, title: `${typeLib} – ${lib}`, subtitle: `${f.intitule} – ${s.prenom} ${s.nom}`, formation: f, showFormationInfo: true, stagiaires, extraHtml: html });
+  }
 
   const studentText = termine ? (arhCFA ? arhCFA.reponse : buildStudentResponse()) : '';
 

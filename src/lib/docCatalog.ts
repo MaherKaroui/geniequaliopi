@@ -24,6 +24,7 @@ import { isFPA45Formation } from "./fpa45hHumanized";
 import { isLRBFormation } from "./robertRS7013Humanized";
 import { StagiaireInfo } from "@/types/qualiopi";
 import { FormateurInfo, getFormationDays, parseDuree } from "./sampleData";
+import { ecsrTypeExercice, isTPECSR } from "./ecsr/ecsrType";
 import { getRNCPByCode } from "./rncpData";
 import { estJourFormation, estFormationHebdo } from "./joursFeries";
 import { getUnitesExercices } from "./parcoursStagiaire";
@@ -847,6 +848,7 @@ export function buildFullCatalog(
 
         // Exercices pratiques : 5 par matière par bloc RNCP
         if (rncp && rncp.blocsCompetences.length > 0) {
+          const ecsr = isTPECSR(f.intitule, f.codeRNCP);
           let globalExIdx = 0;
           rncp.blocsCompetences.forEach((bloc, bi) => {
             bloc.matieres.forEach((mat, mi) => {
@@ -854,9 +856,11 @@ export function buildFullCatalog(
                 const blocLabel = `Bloc ${bi + 1}`;
                 const matLabel = mat.competence.length > 40 ? mat.competence.substring(0, 40) + '…' : mat.competence;
                 const label = ` (${blocLabel} – ${matLabel} – Ex. ${exNum + 1}/5)`;
+                // TP ECSR : exercices 2 et 4 de chaque matière = QCM.
+                const typeEx = ecsr && ecsrTypeExercice(exNum) === "qcm" ? "QCM" : "EXERCICE PRATIQUE";
                 add(
                   `cfa_c3i11_exercices_${fi}_${si}_b${bi}_m${mi}_ex${exNum}`,
-                  `CT3 - IND 11 EXERCICE PRATIQUE${label} – ${s.prenom} ${s.nom}`,
+                  `CT3 - IND 11 ${typeEx}${label} – ${s.prenom} ${s.nom}`,
                   3, 11, "exercices_cfa_stagiaire",
                   { fi, stagiaireIdx: si, exerciceIdx: globalExIdx, blocIdx: bi, matiereIdx: mi, exInMatiere: exNum }
                 );
