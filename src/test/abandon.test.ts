@@ -82,3 +82,12 @@ describe("Durée affichée pour un apprenti", () => {
     expect(h).not.toMatch(/\d+ heures \(\d+ jours\)/);
   });
 });
+
+describe("Pièces de fin de parcours d'un apprenti sorti", () => {
+  it("aucune attestation, certificat, satisfaction, DP ni ECF pour l'apprenti sorti", () => {
+    const cat = getFullCatalog(org, f, apprentis);
+    const fin = /^(attestation_reussite|certificat_realisation|bilan_chaud|bilan_froid|appreciations_beneficiaires|enquete_satisfaction|grille_evaluation_enseignements|grille_acquisition|dp_officiel|ecf_officiel)/;
+    expect(cat.filter((d) => d.params?.stagiaireIdx === 0 && fin.test(d.template))).toHaveLength(0);
+    expect(cat.filter((d) => d.params?.stagiaireIdx === 2 && fin.test(d.template)).length).toBeGreaterThan(0);
+  });
+});

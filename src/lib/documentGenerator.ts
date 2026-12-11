@@ -83,6 +83,7 @@ import { isLRBFormation, getLRBBesoin, getLRBEvalBesoins, lrbBonnesQcmDebut, lrb
 import { getARH41366ExerciceCFA } from "./arh41366Preset";
 import { getECSRExerciceCFA } from "./ecsr/ecsrCfaExercices";
 import { isTPECSR } from "./ecsr/ecsrType";
+import { dateMailDiffusionMission } from "./mailsDiffusionMissionsCFA";
 import { stagiairesEffectifs, TEMPLATES_DATES_CONTRAT, genFicheAbandon, genCompteRenduEntretienAbandon, genSuiteAbandon, abandonDe, libelleMotifAbandon } from "./abandon";
 import { getCourseChapters, getYoutubeVideos } from "./courseContent";
 import { DocEntry } from "@/types/qualiopi";
@@ -238,8 +239,17 @@ export function getFullCatalog(org: OrganismeInfo, userFormation: FormationInfo,
   const complet = retirePiecesV9(mergeOrganisme(org), [...base, ...fcEntrees, ...audit, ...v10]);
   // Sortie anticipée : aucun exercice de l'apprenti après sa date de sortie.
   const merges = mergeStagiaires(userStagiaires);
+  const iso10 = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // Pièces de fin de parcours jamais produites pour un apprenti sorti avant la fin.
+  const FIN_PARCOURS = /^(attestation_reussite|certificat_realisation|bilan_chaud|bilan_froid|appreciations_beneficiaires|enquete_satisfaction|grille_evaluation_enseignements|grille_acquisition|dp_officiel|ecf_officiel|examen|test_positionnement_fin)/;
   const apresSortie = (d: DocEntry) => {
-    if (d.template !== "exercices_cfa_stagiaire" || typeof d.params?.stagiaireIdx !== "number") return false;
+    if (typeof d.params?.stagiaireIdx !== "number") return false;
+    if (abandonDe(merges[d.params.stagiaireIdx]) && FIN_PARCOURS.test(d.template)) return true;
+    if (d.template === "mail_diffusion_mission_cfa") {
+      const sortieM = abandonDe(merges[d.params.stagiaireIdx])?.date;
+      return !!sortieM && iso10(dateMailDiffusionMission(selectedFormation, d.params.missionNumero, merges[d.params.stagiaireIdx])) > sortieM;
+    }
+    if (d.template !== "exercices_cfa_stagiaire") return false;
     const s = merges[d.params.stagiaireIdx];
     const sortie = abandonDe(s)?.date;
     const date = sortie ? dateExerciceCFA(selectedFormation, s, d.params) : null;

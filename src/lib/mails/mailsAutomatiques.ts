@@ -224,7 +224,7 @@ function scenarioAF(c: Ctx): MailAuto[] {
       `<p>${c.appel},</p><p>Merci pour votre participation à la formation ${formation} ${periode}.</p><p>Merci de compléter le questionnaire de satisfaction à chaud ci-joint. Vous trouverez également votre certificat de réalisation.</p>`,
       `<p>${c.appel},</p><p>La formation se termine : merci pour votre implication. Votre avis nous est précieux pour améliorer nos formations ; le questionnaire joint ne prend que 5 minutes.</p><p>Votre certificat de réalisation est également joint.</p>`,
       `<p>${c.appel},</p><p>Afin d'évaluer la qualité de la session et d'améliorer nos actions, merci de compléter votre bilan à chaud. Vous trouverez aussi votre certificat de réalisation.</p>`,
-    ]), [pj(c, "Questionnaire de satisfaction a chaud"), pj(c, "Certificat de realisation")]),
+    ]), [pj(c, "Questionnaire de satisfaction a chaud"), pj(c, "Releve des heures suivies")]),
   ]));
 
   // 7. Bilan à froid (3 mois)
@@ -286,7 +286,7 @@ function scenarioAbandon(c: Ctx, sortie: Date, cfa: boolean, motif: string, code
       deOF(c, aHeure(jo(sortie, 1), k + "2"), `<p>${c.appel},</p><p>Nous avons bien pris en compte votre sortie de la formation ${esc(f.intitule)} au ${fr(sortie)}. Je vous propose un entretien le ${fr(j2)} pour faire le point sur votre situation${reorientation ? " et sur votre projet de réorientation" : ""}${cfa && !reorientation ? ", vous présenter la possibilité de poursuivre la formation au CFA pendant six mois et l'aide à la recherche d'un nouvel employeur" : ""}.</p>`),
     ]),
     mail("abandon_documents", "Envoi des documents de sortie", `Documents de sortie de formation`, [
-      deOF(c, j3, `<p>${c.appel},</p><p>Suite à notre entretien, vous trouverez ci-joint le compte rendu, ${reorientation || !cfa ? "la fiche de réorientation avec les contacts utiles" : "la proposition de maintien en formation à nous retourner signée"}, ainsi que le certificat de réalisation des heures suivies jusqu'au ${fr(sortie)}.</p>`, [pj(c, "Compte rendu entretien de sortie"), suite, pj(c, "Certificat de realisation")]),
+      deOF(c, j3, `<p>${c.appel},</p><p>Suite à notre entretien, vous trouverez ci-joint le compte rendu, ${reorientation || !cfa ? "la fiche de réorientation avec les contacts utiles" : "la proposition de maintien en formation à nous retourner signée"}, ainsi que le relevé des heures suivies jusqu'au ${fr(sortie)}.</p>`, [pj(c, "Compte rendu entretien de sortie"), suite, pj(c, "Releve des heures suivies")]),
     ]),
   ];
 }

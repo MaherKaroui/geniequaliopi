@@ -81,7 +81,7 @@ export function genFicheAbandon(o: OrganismeInfo, f: FormationInfo, s: Stagiaire
     [formatDate(d.information), app ? "Information du maître d'apprentissage / de l'employeur par mail ; rappel de la déclaration de la rupture à l'OPCO" : "Information de l'entreprise ou du financeur par mail", o.responsablePedagogique || o.dirigeant],
     [formatDate(d.entretien), "Entretien individuel de sortie (compte rendu joint)", o.responsablePedagogique || o.dirigeant],
     [formatDate(d.courrier), estRupture(a) && app ? "Courrier de proposition de maintien en formation (art. L.6222-18-2) et d'aide à la recherche d'un nouvel employeur" : "Remise de la fiche de réorientation et des contacts utiles", o.responsablePedagogique || o.dirigeant],
-    [formatDate(d.courrier), "Remise du certificat de réalisation (heures suivies jusqu'à la date de sortie) et du relevé des évaluations réalisées", o.responsablePedagogique || o.dirigeant],
+    [formatDate(d.courrier), "Remise du relevé des heures suivies jusqu'à la date de sortie et du relevé des évaluations réalisées", o.responsablePedagogique || o.dirigeant],
   ];
   return buildDocument({
     org: o, title: "FICHE DE CONSTAT ET DE SUIVI D'ABANDON", subtitle: `Indicateur 12 — prévention et gestion des abandons — ${nomComplet(s)}`, formation: f,
@@ -105,7 +105,7 @@ export function genCompteRenduEntretienAbandon(o: OrganismeInfo, f: FormationInf
         `Projet de réorientation exprimé par ${s.prenom} ${s.nom}${a.precision ? ` : ${a.precision}` : " vers un autre domaine professionnel"}.`,
         "Présentation des appuis à la construction du nouveau projet : conseil en évolution professionnelle (CEP), mission locale ou France Travail selon la situation, ressources Onisep sur les métiers et les formations.",
         app ? "Conséquences sur le contrat d'apprentissage en cours : rupture à formaliser avec l'employeur, déclarée à l'OPCO par l'employeur." : "Conséquences sur le parcours en cours et sur son financement.",
-        "Remise du relevé des évaluations réalisées et du certificat de réalisation des heures suivies, utilisables dans le nouveau parcours.",
+        "Remise du relevé des évaluations réalisées et du relevé des heures suivies, utilisables dans le nouveau parcours.",
       ]
     : [
         `Motif de la sortie : ${libelleMotifAbandon(a.motif).toLowerCase()}${a.precision ? ` (${a.precision})` : ""}.`,
@@ -113,7 +113,7 @@ export function genCompteRenduEntretienAbandon(o: OrganismeInfo, f: FormationInf
           a.motif === "initiative_apprenti" ? "Rappel de la procédure de rupture à l'initiative de l'apprenti après les 45 premiers jours (art. L.6222-18 du Code du travail), dont la saisine préalable du médiateur." : "Rappel des règles de rupture du contrat d'apprentissage (art. L.6222-18 du Code du travail) et de la déclaration de la rupture à l'OPCO par l'employeur.",
           "Information sur le droit de poursuivre la formation au CFA pendant six mois au plus en qualité de stagiaire de la formation professionnelle, avec l'aide du CFA pour trouver un nouvel employeur (art. L.6222-18-2).",
         ] : ["Information sur les conséquences de l'arrêt du parcours et sur une éventuelle reprise ultérieure."]),
-        "Remise du relevé des évaluations réalisées et du certificat de réalisation des heures suivies.",
+        "Remise du relevé des évaluations réalisées et du relevé des heures suivies.",
       ];
   return buildDocument({
     org: o, title: "COMPTE RENDU D'ENTRETIEN DE SORTIE", subtitle: `Indicateur 12 — ${nomComplet(s)} — entretien du ${formatDate(d.entretien)}`, formation: f,
@@ -148,7 +148,7 @@ export function genSuiteAbandon(o: OrganismeInfo, f: FormationInfo, s: Stagiaire
     sections: [
       { heading: "Projet", content: `<p>${a.precision ? a.precision : estRupture(a) ? libelleMotifAbandon(a.motif) : "Réorientation vers un autre domaine professionnel"} (sortie au ${formatDate(a.date)}).</p>` },
       { heading: "Contacts et ressources remis", content: `<ul><li>Conseil en évolution professionnelle (CEP) : mon-cep.org</li><li>Mission locale (jeunes de 16 à 25 ans) ou France Travail</li><li>Onisep : fiches métiers et formations (onisep.fr)</li><li>Mon Compte Formation pour un futur projet de formation</li></ul>` },
-      { heading: "Documents remis", content: `<ul><li>Certificat de réalisation des heures suivies jusqu'au ${formatDate(a.date)}</li><li>Relevé des évaluations réalisées pendant la formation</li></ul>`, variant: "green" },
+      { heading: "Documents remis", content: `<ul><li>Relevé des heures suivies jusqu'au ${formatDate(a.date)}</li><li>Relevé des évaluations réalisées pendant la formation</li></ul>`, variant: "green" },
     ],
     signatures: signatures(o, s, d.courrier),
   });
