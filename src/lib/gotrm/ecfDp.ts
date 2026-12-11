@@ -45,7 +45,6 @@ import {
 // ───────────────────────────────────────────── utils
 
 export const A_RENSEIGNER_TXT = "[à renseigner par le candidat]";
-const A_RENSEIGNER = `<span style="color:#b00020;font-weight:600">${A_RENSEIGNER_TXT}</span>`;
 
 function seedOf(s: StagiaireInfo | null | undefined, salt = 0): number {
   const base = `${s?.nom || ""}${s?.prenom || ""}${s?.email || ""}`.toUpperCase();
@@ -1041,9 +1040,10 @@ export function genDPUnifie(
   }
   const dateDeclaration = debut ? formatDate(subtractBusinessDays(debut, 3)) : formatDate(f.dateDebut || "");
   const villeDecl = s?.commune?.trim() || "";
-  const periode = d.periodeConnue ? d.periodeExercice : A_RENSEIGNER;
-  const entNom = ent.connue ? `${ent.nom}${ent.ville ? ` – ${ent.ville}` : ""}` : A_RENSEIGNER;
-  const entService = ent.service || (ent.connue ? "" : A_RENSEIGNER);
+  const periodeFormation = debut && fin ? `Du ${formatDate(debut)} au ${formatDate(fin)}` : "";
+  const periode = d.periodeConnue ? d.periodeExercice : periodeFormation;
+  const entNom = ent.connue ? `${ent.nom}${ent.ville ? ` – ${ent.ville}` : ""}` : (s?.entreprise?.trim() || org.nom || "");
+  const entService = ent.service || s?.poste?.trim() || (ref.titreOfficiel ? `Activité ${ref.titreOfficiel}` : "");
   const domaine = detectDomaine(f);
 
   // Pied ancré en bas de chaque page physique par le moteur d'export.
@@ -1145,24 +1145,24 @@ export function genDPUnifie(
   d.exemples.forEach((ex) => {
     // Contexte propre à l'exemple : expérience réelle ou pratique acquise en centre.
     const exNom = ex.ctxNom ? `${ex.ctxNom}${!ex.ctxParcours && ent.ville && ex.ctxNom === ent.nom ? ` – ${ent.ville}` : ""}` : entNom;
-    const exService = ex.ctxService || entService || A_RENSEIGNER;
+    const exService = ex.ctxService || entService;
     const exPeriode = ex.ctxPeriode || periode;
     pages.push(`<h2>Activité-type n° ${ex.atIndex} – ${ex.atTitre}</h2>
     <p><strong><em>Exemple n° ${ex.numero}</em></strong> ▶ ${ex.intitule}</p>
     <p><strong>1. Décrivez les tâches ou opérations que vous avez effectuées, et dans quelles conditions :</strong></p>
-    <p>${ex.r1 || A_RENSEIGNER}</p>
+    <p>${ex.r1 || ""}</p>
     <p><strong>2. Précisez les moyens utilisés :</strong></p>
-    <p>${ex.r2 || A_RENSEIGNER}</p>
+    <p>${ex.r2 || ""}</p>
     <p><strong>3. Avec qui avez-vous travaillé ?</strong></p>
-    <p>${ex.r3 || A_RENSEIGNER}</p>
+    <p>${ex.r3 || ""}</p>
     <table style="width:100%;border-collapse:collapse;font-size:10pt;margin-top:10px">
       <tr><th colspan="2" style="text-align:left">4. Contexte</th></tr>
       <tr><th style="width:38%">Nom de l'entreprise, organisme ou association ▶</th><td>${exNom}</td></tr>
       <tr><th>Chantier, atelier, service ▶</th><td>${exService}</td></tr>
       <tr><th>Période d'exercice ▶</th><td>${exPeriode}</td></tr>
     </table>
-    <p style="margin-top:10px"><strong>5. Informations complémentaires</strong> <em>(facultatif)</em></p>
-    <p>${ex.r5 || A_RENSEIGNER}</p>`);
+    ${ex.r5 ? `<p style="margin-top:10px"><strong>5. Informations complémentaires</strong> <em>(facultatif)</em></p>
+    <p>${ex.r5}</p>` : ""}`);
   });
 
   // ── Titres, diplômes, CQP
