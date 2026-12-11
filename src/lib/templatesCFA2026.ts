@@ -8,7 +8,7 @@
 import type { OrganismeInfo, FormationInfo, StagiaireInfo } from "@/types/qualiopi";
 import { buildDocument, formatDate, tableHTML, getStagiaireDateDebut, getStagiaireDateFin } from "./docBuilder";
 import { getRNCPByCode } from "./rncpData";
-import { referencesReglementaires } from "./qualite2026";
+import { entreesVeille, libelleParution, orgVeille } from "./veilleExploitee";
 import { semainesEcole, cycleAlternance } from "./calendrierMissionsCFA";
 import { isARH41366Formation, arh41366MissionEntreprise } from "./arh41366Humanized";
 
@@ -166,9 +166,10 @@ export function genJustificatifsIntervenantsCFA(o: OrganismeInfo, f: FormationIn
 // ───────────────────────── IND 23 — Veille réglementaire sourcée ─────────────────────────
 
 export function genVeilleSourceeCFA(o: OrganismeInfo, f: FormationInfo) {
-  const dateConsult = dateSysteme(o);
-  const refs = referencesReglementaires(o).filter((r) => r.types.includes("CFA"));
-  const rows = refs.map((r) => [formatDate(r.date), r.texte, r.objet, `<a href="${r.source}" target="_blank">${r.source.replace(/^https?:\/\//, "")}</a>`, dateConsult]);
+  // Mêmes entrées que la veille exploitée (IND 23) : un texte n'est jamais consulté avant sa parution,
+  // et le document est daté de la dernière exploitation.
+  const entrees = entreesVeille(o, f, "reglementaire", "CFA");
+  const rows = entrees.map((e) => [libelleParution(e), e.titre, e.resume, `<a href="${e.url}" target="_blank">${e.url.replace(/^https?:\/\//, "")}</a>`, e.priseEnCompte]);
   const sources = [
     ["Légifrance", "https://www.legifrance.gouv.fr", "Textes législatifs et réglementaires (Code du travail, JORF)"],
     ["France Compétences", "https://www.francecompetences.fr", "Fiches RNCP / RS, niveaux de prise en charge des contrats d'apprentissage"],
@@ -178,7 +179,7 @@ export function genVeilleSourceeCFA(o: OrganismeInfo, f: FormationInfo) {
     ["Centre Inffo", "https://www.centre-inffo.fr", "Actualité juridique de la formation professionnelle"],
   ];
   return buildDocument({
-    org: o, title: "VEILLE LÉGALE ET RÉGLEMENTAIRE — TABLEAU SOURCÉ", subtitle: `Indicateur 23 — ${f.intitule}`,
+    org: orgVeille(o, entrees), title: "VEILLE LÉGALE ET RÉGLEMENTAIRE — TABLEAU SOURCÉ", subtitle: `Indicateur 23 — ${f.intitule}`,
     sections: [
       { heading: "Organisation de la veille", content: `<p>Veille mensuelle assurée par ${o.referentQualite || o.dirigeant} à partir des sources officielles ci-dessous. Chaque texte est consigné avec sa source et sa date de consultation, puis exploité en réunion pédagogique (mise à jour des procédures, information de l'équipe).</p>${tableHTML(["Source", "Adresse", "Objet"], sources.map(([a, b, c]) => [a, `<a href="${b}" target="_blank">${b.replace(/^https?:\/\//, "")}</a>`, c]))}` },
       { heading: "Textes suivis et exploitation", content: tableHTML(["Publication", "Texte", "Objet et exploitation", "Source", "Consulté le"], rows) },

@@ -82,3 +82,24 @@ describe("Exercices CFA du TP ECSR (IND 11)", { timeout: 60000 }, () => {
     expect(identiques).toBeLessThan(5);
   });
 });
+
+describe("Veilles du TP ECSR (IND 23 à 25)", () => {
+  const org = { ...SAMPLE_ORGANISME, dateMaj: "2023-03-10", typesActions: ["apprentissage"], responsablePedagogique: "Paul DIRIGEANT", dirigeant: "Paul DIRIGEANT" } as never;
+  const texte = (template: string, params: Record<string, unknown>) =>
+    generateDocumentById("v", template, params, org, formation, apprentis).replace(/<[^>]+>/g, " ");
+
+  it("cite les textes de l'enseignement de la conduite et la fiche qui remplace RNCP35329", () => {
+    const reg = texte("tableau_veille", { type: "réglementaire" });
+    expect(reg).toContain("Arrêté du 9 février 2026 relatif à l'enseignement de la conduite");
+    expect(reg).toContain("Décret n° 2023-1214");
+    expect(texte("tableau_veille", { type: "métier" })).toContain("Enregistrement échu le 28/04/2026 ; fiche remplacée par RNCP41862");
+    expect(texte("tableau_veille", { type: "technologique" })).toContain("simulateur");
+  });
+
+  it("ne date jamais une consultation avant la parution du texte", () => {
+    const html = generateDocumentById("v", "veille_sourcee_cfa", {}, org, formation, apprentis);
+    const lignes = [...html.matchAll(/<tr>\s*<td[^>]*>(\d{2})\/(\d{2})\/(\d{4})<\/td>[\s\S]*?(\d{2})\/(\d{2})\/(\d{4})<\/td>\s*<\/tr>/g)];
+    expect(lignes.length).toBeGreaterThan(5);
+    for (const m of lignes) expect(`${m[6]}${m[5]}${m[4]}` >= `${m[3]}${m[2]}${m[1]}`).toBe(true);
+  });
+});
