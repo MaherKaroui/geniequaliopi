@@ -54,6 +54,8 @@ export interface GotrmCvProfile {
    * du dossier pour tous les exemples.
    */
   experienceParAT?: (string | "PARCOURS")[];
+  /** true = periodeExercice contient les dates exactes (contrat d'alternance). */
+  periodeExacte?: boolean;
 }
 
 const P: GotrmCvProfile[] = [

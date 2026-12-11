@@ -167,8 +167,54 @@ function rowIf(label: string, value?: string): string {
 
 // ───────────────────────────────────────────── référentiel + profil
 
-function profilCandidat(s?: StagiaireInfo): GotrmCvProfile | undefined {
-  return findGotrmProfile(s?.nom, s?.prenom);
+function profilCandidat(s?: StagiaireInfo, f?: FormationInfo): GotrmCvProfile | undefined {
+  return findGotrmProfile(s?.nom, s?.prenom) || profilAlternance(s, f);
+}
+
+const MOIS_COURT = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/**
+ * Sans CV transmis, un apprenti / alternant dont le parcours est TERMINÉ a un
+ * vécu réel : son contrat dans l'entreprise saisie, sur ses propres dates.
+ * Le profil est reconstitué uniquement à partir de ces données (entreprise,
+ * poste, dates, compétences du référentiel) ; avant la fin, rien n'est rempli.
+ */
+function profilAlternance(s?: StagiaireInfo, f?: FormationInfo): GotrmCvProfile | undefined {
+  if (!s || !f || !s.entreprise?.trim()) return undefined;
+  const fin = getStagiaireDateFin(s, f);
+  const debut = getStagiaireDateDebut(s, f);
+  const df = fin ? new Date(fin) : null;
+  const dd = debut ? new Date(debut) : null;
+  if (!df || !dd || isNaN(df.getTime()) || isNaN(dd.getTime()) || df >= new Date()) return undefined;
+  const ref = resolveReferentiel(f);
+  const comps = ref.activitesTypes.flatMap((a) => a.competences);
+  if (!comps.length) return undefined;
+  const k = seedOf(s);
+  const forts = [0, 1, 2, 3].map((i) => comps[(k + i * 3) % comps.length]).filter((c, i, a) => a.indexOf(c) === i);
+  const faible = comps.find((c) => !forts.includes(c)) || "";
+  const metier = nettoyerIntitule(ref.titreOfficiel).replace(/^TP\s*-\s*/i, "");
+  const poste = s.poste?.trim() || `${g(s, "Apprenti", "Apprentie")} ${metier.charAt(0).toLowerCase()}${metier.slice(1)}`;
+  const ent = s.entreprise.trim();
+  const ville = (s.adresseEntreprise || "").match(/\d{5}\s+(.+)$/)?.[1]?.trim() || "";
+  const periode = `${MOIS_COURT[dd.getMonth()]} ${dd.getFullYear()} – ${MOIS_COURT[df.getMonth()]} ${df.getFullYear()}`;
+  return {
+    nom: s.nom,
+    prenom: s.prenom,
+    entreprise: { nom: ent, service: poste, ville },
+    posteOccupe: poste,
+    profil: `contrat en alternance chez ${ent} du ${longFr(dd)} au ${longFr(df)}, en appui du tuteur sur les missions du référentiel.`,
+    experiences: [{ periode, poste, employeur: ent, missions: comps }],
+    outils: "",
+    collegues: s.responsableEntreprise ? `${s.responsableEntreprise} (tuteur)` : "",
+    diplomes: s.diplome ? [[s.diplome, "", ""]] : [],
+    permis: "",
+    periodeExercice: `Du ${longFr(dd)} au ${longFr(df)}`,
+    accroches: ["", "", ""],
+    source: "Profil reconstitué",
+    periodeExacte: true,
+    pointsForts: forts,
+    pointsAConsolider: faible ? [faible] : [],
+  };
 }
 
 export interface DpContexteEntreprise {
@@ -442,12 +488,14 @@ function construireDossier(
   const s = stagiaires[stagiaireIdx] || stagiaires[0];
   const ref = resolveReferentiel(f);
   const banque = getBanque(f);
-  const cv = profilCandidat(s);
+  const cv = profilCandidat(s, f);
   const voieParcours = cv?.source === "Parcours de formation";
   const entreprise = resolveEntreprise(s, cv);
   const periodeExercice = voieParcours
     ? periodeFormationFr(s, f)
-    : resolvePeriodeExercice(cv, entreprise) || (cv?.periodeExercice || "").trim();
+    : cv?.periodeExacte
+      ? cv.periodeExercice
+      : resolvePeriodeExercice(cv, entreprise) || (cv?.periodeExercice || "").trim();
 
   /** Profil absent : le DP ne raconte rien à la place du candidat. */
   const profilAbsent =
@@ -666,8 +714,9 @@ const MODALITES_GENERIQUES: ((c: string, at: string) => string)[] = [
   (c, at) => `Entretien technique avec le formateur évaluateur sur les choix professionnels opérés dans l'activité « ${at} » — compétence évaluée : ${c}`,
 ];
 
-function modalitesAT(ci: number): ((c: string, at: string) => string)[] {
-  return ECF_MODALITES_PAR_AT[ci] || MODALITES_GENERIQUES;
+function modalitesAT(ci: number, gotrm = true): ((c: string, at: string) => string)[] {
+  // Libellés transport réservés au titre GOTRM ; les autres titres gardent les génériques.
+  return (gotrm && ECF_MODALITES_PAR_AT[ci]) || MODALITES_GENERIQUES;
 }
 
 const ECF_CONSOLIDATION_PAR_AT = [
@@ -719,19 +768,21 @@ export function genECFUnifie(
 ): string {
   const s = stagiaires[stagiaireIdx] || stagiaires[0];
   const ref = resolveReferentiel(f);
-  const cv = profilCandidat(s);
+  const cv = profilCandidat(s, f);
   // Répartitions déjà attribuées aux candidats précédents : deux livrets d'une
   // même session ne peuvent pas être superposables.
   const prises = new Set<string>();
-  for (let i = 0; i < stagiaireIdx; i++) buildEcfProfilage(ref, profilCandidat(stagiaires[i]), prises);
+  for (let i = 0; i < stagiaireIdx; i++) buildEcfProfilage(ref, profilCandidat(stagiaires[i], f), prises);
   const prof = buildEcfProfilage(ref, cv, prises);
   // Le 45B reprend la période du formulaire Formation, jamais une ancienne
   // période individuelle mémorisée sur la fiche stagiaire. Corrige aussi la
   // saisie historique erronée de cette session GOTRM (01–03/09/2025).
   const ancienneSessionGotrm =
     isDossierForceComplet(f) && f.dateDebut === "2025-09-01" && f.dateFin === "2025-09-03";
-  const debut = ancienneSessionGotrm ? "2026-09-01" : f.dateDebut;
-  const fin = ancienneSessionGotrm ? "2026-09-03" : f.dateFin;
+  // Hors GOTRM, les dates individuelles du stagiaire priment (règle générale).
+  const gotrm = isDossierForceComplet(f);
+  const debut = ancienneSessionGotrm ? "2026-09-01" : gotrm ? f.dateDebut : getStagiaireDateDebut(s, f);
+  const fin = ancienneSessionGotrm ? "2026-09-03" : gotrm ? f.dateFin : getStagiaireDateFin(s, f);
   const dateVisa = fin ? formatDate(fin) : formatDate(f.dateFin || "");
   const evaluateur1 = f.formateur || org.responsablePedagogique || "";
   const evaluateur2 =
@@ -865,7 +916,7 @@ export function genECFUnifie(
     const comps = prof.parAT[ci] || [];
     const aConsolider = comps.filter((c) => c.niveau !== "ACQUIS");
     const libelles = at.competences;
-    const mods = modalitesAT(ci);
+    const mods = modalitesAT(ci, gotrm);
 
     // Une ligne par évaluation réellement mise en œuvre : aucune ligne vierge.
     const nbEval = prof.renseigne ? Math.min(4, Math.max(2, libelles.length)) : 0;
@@ -904,7 +955,9 @@ export function genECFUnifie(
     // Réévaluation : générée uniquement si des compétences restent à travailler,
     // et alors toujours renseignée (description, date postérieure, cases cochées).
     if (prof.renseigne && aConsolider.length) {
-      const consolidation = ECF_CONSOLIDATION_PAR_AT[ci] || ECF_CONSOLIDATION_PAR_AT[0];
+      const consolidation = gotrm
+        ? ECF_CONSOLIDATION_PAR_AT[ci] || ECF_CONSOLIDATION_PAR_AT[0]
+        : "Évaluation de consolidation : nouvelle mise en situation sur la compétence concernée, suivie d'un débriefing individualisé avec le formateur évaluateur.";
       const dateCons = derniereDateEval ? addWorkDays(derniereDateEval, 10) : "";
       const dateConsFr = dateCons ? formatDate(dateCons) : dateVisa;
       const cochees = new Set<number>();
