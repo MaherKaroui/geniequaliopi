@@ -64,6 +64,20 @@ export async function captureMail(m: MailAuto, client: ClientMail, precedents: M
       const pg = doc.querySelector('[data-k="pager"]');
       if (pg && habillage.pager) pg.textContent = habillage.pager;
     }
+    // Outlook : dossier « Éléments envoyés » actif, compteur de non-lus propre au mail,
+    // sans les onglets Prioritaire/Autres absents de ce dossier.
+    if (client === "outlook" && habillage?.envoyes !== false) {
+      const folds = Array.from(doc.querySelectorAll(".folders .fold"));
+      folds.forEach((f) => f.classList.remove("on"));
+      const envoyes = folds.filter((f) => /Éléments envoyés/.test(f.textContent || "")).pop();
+      envoyes?.classList.add("on");
+      const nonLus = 1 + (parseInt(pagerMail(m), 10) % 9);
+      doc.querySelectorAll(".folders .fold .n").forEach((n) => { n.textContent = String(nonLus); });
+      doc.querySelectorAll(".listhead .ptab").forEach((t) => (t as HTMLElement).style.display = "none");
+      doc.querySelectorAll(".lscroll .li").forEach((li) => {
+        if (/Courriers du dossier Autres/.test(li.textContent || "")) li.remove();
+      });
+    }
     // Ctrl+E reste idempotent ; une translation CSS ne suffit pas à exclure
     // la barre d'un rendu pleine hauteur. Retirer l'éditeur de l'iframe jetable.
     if (client === "gmail") {
