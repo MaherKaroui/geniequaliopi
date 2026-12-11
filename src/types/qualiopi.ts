@@ -145,8 +145,20 @@ export interface StagiaireInfo {
   projetVAE?: string;
   /** Champs CERFA 10103 transmis explicitement (ex. IZILearn) ; vide = case laissée vide. */
   cerfa?: CerfaComplement;
+  /** Sortie anticipée saisie (abandon, rupture, réorientation) : fichiers et mails d'abandon générés à partir de cette date. */
+  abandon?: AbandonInfo;
   /** Valeurs du contrat transmises avec les noms exacts des champs du PDF officiel. */
   cerfaChamps?: Record<string, string | boolean>;
+}
+
+export type MotifAbandon = "initiative_apprenti" | "reorientation" | "periode_45_jours" | "commun_accord" | "employeur" | "autre";
+
+export interface AbandonInfo {
+  /** Date de sortie (dernier jour de formation), aaaa-mm-jj. */
+  date: string;
+  motif: MotifAbandon;
+  /** Précision libre (ex. domaine de réorientation). */
+  precision?: string;
 }
 
 export interface CerfaComplement {

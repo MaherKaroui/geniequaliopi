@@ -613,7 +613,7 @@ function getFrenchHolidays(year: number): Set<string> {
 }
 
 /** Convert possible Excel serial date to ISO string */
-function normalizeDate(dateStr: string): string {
+export function normalizeDate(dateStr: string): string {
   const fr = dateStr.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (fr) return `${fr[3]}-${fr[2].padStart(2, "0")}-${fr[1].padStart(2, "0")}`;
   if (/^\d{4,5}$/.test(dateStr.trim())) {

@@ -25,6 +25,7 @@ import { isLRBFormation } from "./robertRS7013Humanized";
 import { StagiaireInfo } from "@/types/qualiopi";
 import { FormateurInfo, getFormationDays, parseDuree } from "./sampleData";
 import { ecsrTypeExercice, isTPECSR } from "./ecsr/ecsrType";
+import { abandonDe } from "./abandon";
 import { getRNCPByCode } from "./rncpData";
 import { estJourFormation, estFormationHebdo } from "./joursFeries";
 import { getUnitesExercices } from "./parcoursStagiaire";
@@ -54,7 +55,6 @@ import { pbncBlocsParcours } from "./pbncEvaluations";
 import { BDC_TEMPLATES_MANQUANTS, bdcTemplateApplicable } from "./bdc/bdcTemplatesBC";
 
 import { critereForIndicateur } from "./bdc/bdcNTConseilsZip";
-import { dateMailMission } from "./mailsMissionsCFA";
 import { MISSIONS_QCM } from "./templatesCFA14Missions";
 import { dateMailDiffusionMission } from "./mailsDiffusionMissionsCFA";
 import { entreesAgenda } from "./agendaFormation";
@@ -250,7 +250,7 @@ export function buildFullCatalog(
       const nbJoursFormation = getFormationDays(f).length;
 
       stagiaires.forEach((s, si) => {
-        add(`af_c3i11_test_fin_${fi}_${si}`, `CT3 - IND 11 TEST FIN DE FORMATION – ${s.prenom} ${s.nom}`, 3, 11, "test_positionnement_fin_stagiaire", { fi, stagiaireIdx: si });
+        if (!abandonDe(s)) add(`af_c3i11_test_fin_${fi}_${si}`, `CT3 - IND 11 TEST FIN DE FORMATION – ${s.prenom} ${s.nom}`, 3, 11, "test_positionnement_fin_stagiaire", { fi, stagiaireIdx: si });
 
         // 1 fichier = 1 jour de formation (1 exercice par jour).
         // Mix QCM / exercice pratique en alternance selon la formation.
@@ -316,7 +316,7 @@ export function buildFullCatalog(
         // EXAMEN FINAL — 1 vrai examen de synthèse daté de la fin de formation
         // Examen final uniquement si la formation dispose d'un contenu d'évaluation dédié
         // (le contenu générique produisait un « QCM » fait de questions de satisfaction).
-        if (hasEvalContentDedie(f.intitule)) {
+        if (hasEvalContentDedie(f.intitule) && !abandonDe(s)) {
           add(
             `af_c3i11_examen_final_${fi}_${si}`,
             `CT3 - IND 11 EXAMEN FINAL – ${s.prenom} ${s.nom}`,
@@ -337,7 +337,7 @@ export function buildFullCatalog(
         if (blocsPbnc.length === 4) add(`af_c3i11_pbnc_synthese_${fi}_${si}`, `CT3 - IND 11 SYNTHÈSE DES ÉVALUATIONS DU TITRE RNCP41480 – ${s.prenom} ${s.nom}`, 3, 11, "pbnc_synthese_titre", { fi, stagiaireIdx: si });
 
         add(`af_c3i11_grille_acquisition_${fi}_${si}`, `CT3 - IND 11 GRILLE D'ACQUISITION – ${s.prenom} ${s.nom}`, 3, 11, "grille_acquisition_stagiaire", { fi, stagiaireIdx: si });
-        add(`af_c3i11_attestation_${fi}_${si}`, `CT3 - IND 11 ATTESTATION DE RÉUSSITE – ${s.prenom} ${s.nom}`, 3, 11, "attestation_reussite_stagiaire", { fi, stagiaireIdx: si });
+        if (!abandonDe(s)) add(`af_c3i11_attestation_${fi}_${si}`, `CT3 - IND 11 ATTESTATION DE RÉUSSITE – ${s.prenom} ${s.nom}`, 3, 11, "attestation_reussite_stagiaire", { fi, stagiaireIdx: si });
         add(`af_c3i11_certificat_realisation_${fi}_${si}`, `CT3 - IND 11 CERTIFICAT DE RÉALISATION – ${s.prenom} ${s.nom}`, 3, 11, "certificat_realisation_stagiaire", { fi, stagiaireIdx: si });
       });
     });
@@ -346,6 +346,13 @@ export function buildFullCatalog(
     add("af_c3i12_procedure_abandon", "CT3 - IND 12 PROCÉDURE DE GESTION D'ABANDON", 3, 12, "procedure_abandon");
     add("af_c3i12_prevention_gestion_abandons", "CT3 - IND 12 PRÉVENTION ET GESTION DES ABANDONS", 3, 12, "prevention_gestion_abandons_cfa");
     add("af_c3i12_guide_entretien_abandons", "CT3 - IND 12 GUIDE D'ENTRETIEN DES ABANDONS", 3, 12, "guide_entretien_abandons_cfa");
+    // Sortie anticipée saisie dans le formulaire stagiaire : pièces propres à la personne (abandon.ts).
+    stagiaires.forEach((s, si) => {
+      if (!abandonDe(s)) return;
+      add(`af_abandon_fiche_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Fiche de constat et de suivi – ${s.prenom} ${s.nom}`, 3, 12, "abandon_fiche", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+      add(`af_abandon_entretien_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Compte rendu d'entretien de sortie – ${s.prenom} ${s.nom}`, 3, 12, "abandon_cr_entretien", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+      add(`af_abandon_suite_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – ${s.abandon?.motif === "reorientation" ? "Fiche de réorientation" : "Fiche de sortie et d'orientation"} – ${s.prenom} ${s.nom}`, 3, 12, "abandon_suite", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+    });
     add("af_c3i12_mesures_engagement", "CT3 - IND 12 MESURES POUR FAVORISER L'ENGAGEMENT DES BÉNÉFICIAIRES", 3, 12, "mesures_engagement_beneficiaires_cfa");
 
     // IND 16 — Présentation des bénéficiaires à la certification (si formation avec code RS/RNCP)
@@ -807,18 +814,6 @@ export function buildFullCatalog(
       add(`cfa_fiche_mission${m.num}`, `CT${m.critere} - IND ${m.ind} 📁 14 MISSIONS / ${m.titre} – Fiche mission`, m.critere, m.ind, "fiche_mission_cfa", { folder: m.folder, missionNumero: m.num });
       add(`cfa_emargement_atelier_mission${m.num}`, `CT${m.critere} - IND ${m.ind} 📁 14 MISSIONS / ${m.titre} – Émargement de l'atelier`, m.critere, m.ind, "emargement_atelier_mission_cfa", { folder: m.folder, missionNumero: m.num });
     });
-    MISSIONS_FOLDERS.forEach((m) => {
-      stagiaires.forEach((s, si) => {
-        add(
-          `cfa_qcm_mission${m.num}_${si}`,
-          `CT${m.critere} - IND ${m.ind} 📁 14 MISSIONS / ${m.titre} – QCM Exercice – ${s.prenom} ${s.nom}`,
-          m.critere,
-          m.ind,
-          "qcm_mission_cfa",
-          { folder: m.folder, stagiaireIdx: si, missionNumero: m.num },
-        );
-      });
-    });
 
     // Documents CFA complémentaires (autres critères)
     add("cfa_procedure_psh", "CT6 - IND 26 PROCÉDURE D'ACCUEIL DES PERSONNES EN SITUATION DE HANDICAP", 6, 26, "procedure_psh_cfa");
@@ -844,7 +839,7 @@ export function buildFullCatalog(
       const rncp = getRNCPByCode(f.codeRNCP || '');
       stagiaires.forEach((s, si) => {
         // Test de fin (le test d'entrée figure en IND 8) — corrigé et barème inclus
-        add(`cfa_c3i11_test_fin_${fi}_${si}`, `CT3 - IND 11 TEST DE FIN DE FORMATION – ${s.prenom} ${s.nom}`, 3, 11, "test_cfa_stagiaire", { fi, stagiaireIdx: si, phase: "fin" });
+        if (!abandonDe(s)) add(`cfa_c3i11_test_fin_${fi}_${si}`, `CT3 - IND 11 TEST DE FIN DE FORMATION – ${s.prenom} ${s.nom}`, 3, 11, "test_cfa_stagiaire", { fi, stagiaireIdx: si, phase: "fin" });
 
         // Exercices pratiques : 5 par matière par bloc RNCP
         if (rncp && rncp.blocsCompetences.length > 0) {
@@ -882,7 +877,7 @@ export function buildFullCatalog(
         }
 
         // Examen blanc
-        add(`cfa_c3i11_examen_blanc_${fi}_${si}`, `CT3 - IND 11 EXAMEN BLANC – ${s.prenom} ${s.nom}`, 3, 11, "examen_blanc_cfa_stagiaire", { fi, stagiaireIdx: si });
+        if (!abandonDe(s)) add(`cfa_c3i11_examen_blanc_${fi}_${si}`, `CT3 - IND 11 EXAMEN BLANC – ${s.prenom} ${s.nom}`, 3, 11, "examen_blanc_cfa_stagiaire", { fi, stagiaireIdx: si });
         // Grille d'acquisition
         add(`cfa_c3i11_grille_acquisition_${fi}_${si}`, `CT3 - IND 11 GRILLE D'ACQUISITION – ${s.prenom} ${s.nom}`, 3, 11, "grille_acquisition_cfa_stagiaire", { fi, stagiaireIdx: si });
       });
@@ -924,6 +919,13 @@ export function buildFullCatalog(
     
     add("cfa_c3i12_procedure_rupture_reorientation_echecs", "CT3 - IND 12 📁 GESTION ABANDON – Procédure rupture, réorientation et échecs", 3, 12, "procedure_rupture_reorientation_echecs_cfa", { folder: "Gestion_Abandon" });
     add("cfa_c3i12_feuille_emargement_gestion_abandon", "CT3 - IND 12 📁 GESTION ABANDON – Feuille d'émargement (suivi abandon)", 3, 12, "feuille_emargement_gestion_abandon_cfa", { folder: "Gestion_Abandon" });
+    // Sortie anticipée saisie dans le formulaire stagiaire : pièces propres à la personne (abandon.ts).
+    stagiaires.forEach((s, si) => {
+      if (!abandonDe(s)) return;
+      add(`cfa_abandon_fiche_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Fiche de constat et de suivi – ${s.prenom} ${s.nom}`, 3, 12, "abandon_fiche", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+      add(`cfa_abandon_entretien_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Compte rendu d'entretien de sortie – ${s.prenom} ${s.nom}`, 3, 12, "abandon_cr_entretien", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+      add(`cfa_abandon_suite_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – ${s.abandon?.motif === "reorientation" ? "Fiche de réorientation" : "Proposition de maintien en formation"} – ${s.prenom} ${s.nom}`, 3, 12, "abandon_suite", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+    });
 
 
     // ===== IND 13 — COORDINATION ALTERNANCE (CFA) =====
@@ -1569,7 +1571,7 @@ export function buildFullCatalog(
     });
   }
 
-  // ===== MAIL — Envois hebdomadaires QCM 14 missions (CFA uniquement) =====
+  // ===== MAIL — CFA : visite en entreprise et annonces de diffusion des 14 missions =====
   if (isCFA) {
     // Mail CFA → Entreprise pour planifier la visite de suivi en entreprise
     stagiaires.forEach((s, si) => {
@@ -1593,23 +1595,7 @@ export function buildFullCatalog(
     const now = new Date();
     const fRef = formations[0];
 
-    stagiaires.forEach((s, si) => {
-      MISSIONS_TITRES.forEach((m) => {
-        if (!fRef) return;
-        const dEnvoi = dateMailMission(fRef, m.num, s);
-        if (dEnvoi.getTime() > now.getTime()) return;
-        add(
-          `mail_mission${m.num}_${si}`,
-          `MAIL - ✉️ Envoi QCM – Mission ${String(m.num).padStart(2, "0")} ${m.titre} – ${s.prenom} ${s.nom}`,
-          0,
-          0,
-          "mail_mission_cfa",
-          { stagiaireIdx: si, missionNumero: m.num },
-        );
-      });
-    });
-
-    // ===== MAIL — Annonces de DIFFUSION des 14 missions (J-1) =====
+    // ===== MAIL — Annonces de DIFFUSION des 14 missions (J-1) ; plus de QCM par mission =====
     stagiaires.forEach((s, si) => {
       MISSIONS_TITRES.forEach((m) => {
         if (!fRef) return;

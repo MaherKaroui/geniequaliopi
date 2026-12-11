@@ -1786,8 +1786,7 @@ export function genPlanningDiffusion14MissionsCFA(o: OrganismeInfo, f: Formation
   const suivi = `
     <p>Le suivi de diffusion est tracé via :</p>
     <ul>
-      <li>les <strong>mails hebdomadaires</strong> d'envoi du QCM mission (1 mail = 1 mission, archivés dans la section MAIL du dossier Qualiopi) ;</li>
-      <li>les <strong>QCM mission</strong> retournés par les apprentis (10 questions, durée ≈ 15 min) ;</li>
+      <li>les <strong>mails d'annonce de diffusion</strong> envoyés la veille de chaque mission (1 mail = 1 mission, archivés dans la section MAIL du dossier Qualiopi) ;</li>
       <li>les <strong>visuels A3</strong> affichés en présentiel et photographiés pour preuves (dossier <em>VISUELS_14_MISSIONS</em>) ;</li>
       <li>les <strong>fiches de présence</strong> aux temps d'information collectifs (forum métiers, réunions MA, atelier CV…).</li>
     </ul>

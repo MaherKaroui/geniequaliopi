@@ -10,6 +10,7 @@ import type { OrganismeInfo, FormationInfo, StagiaireInfo } from "@/types/qualio
 import { joursFeriesDeLAnnee, cleDate } from "../joursFeries";
 import { getDateAnalyseBesoins, getDateSignatureDossier } from "../docBuilder";
 import { chronoVAE, certifVAE, calendrierVAE } from "../vae/vaeProfil";
+import { abandonDe, libelleMotifAbandon } from "../abandon";
 
 export type ClientMail = "gmail" | "outlook";
 export type TypeAction = OrganismeInfo["typesActions"][number];
@@ -269,6 +270,27 @@ function scenarioCFA(c: Ctx): MailAuto[] {
   ];
 }
 
+/** Mails d'une sortie anticipée : information de l'entreprise, proposition d'entretien, envoi des documents. */
+function scenarioAbandon(c: Ctx, sortie: Date, cfa: boolean, motif: string, code: string, precision: string): MailAuto[] {
+  const { s, f } = c;
+  const k = `${s.nom}|${s.prenom}|abandon`;
+  const tuteur = { name: (s.responsableEntreprise || "").trim() || `Service RH – ${s.entreprise || "entreprise d'accueil"}`, email: (s.emailResponsable || "").trim() || c.s.email };
+  const reorientation = code === "reorientation";
+  const j1 = aHeure(jo(sortie, 1), k + "1"), j2 = jo(sortie, 2), j3 = aHeure(jo(sortie, 3), k + "3");
+  const suite = reorientation || !cfa ? pj(c, "Fiche de reorientation") : pj(c, "Proposition de maintien en formation");
+  return [
+    mail("abandon_entreprise", "Information de l'entreprise : sortie de formation", `Sortie de formation – ${s.prenom} ${s.nom}`, [
+      deOF(c, j1, `<p>Bonjour,</p><p>Nous vous informons que ${esc(s.prenom)} ${esc(s.nom)} a quitté la formation ${esc(f.intitule)} le ${fr(sortie)} (${esc(motif.toLowerCase())}${precision ? ` : ${esc(precision)}` : ""}).</p>${cfa ? "<p>La rupture du contrat d'apprentissage doit être notifiée par écrit et déclarée par l'employeur à son OPCO. Nous restons à votre disposition pour toute question.</p>" : "<p>Nous restons à votre disposition pour toute question.</p>"}`, [], tuteur),
+    ]),
+    mail("abandon_entretien", "Proposition d'entretien de sortie", `Votre sortie de formation – entretien`, [
+      deOF(c, aHeure(jo(sortie, 1), k + "2"), `<p>${c.appel},</p><p>Nous avons bien pris en compte votre sortie de la formation ${esc(f.intitule)} au ${fr(sortie)}. Je vous propose un entretien le ${fr(j2)} pour faire le point sur votre situation${reorientation ? " et sur votre projet de réorientation" : ""}${cfa && !reorientation ? ", vous présenter la possibilité de poursuivre la formation au CFA pendant six mois et l'aide à la recherche d'un nouvel employeur" : ""}.</p>`),
+    ]),
+    mail("abandon_documents", "Envoi des documents de sortie", `Documents de sortie de formation`, [
+      deOF(c, j3, `<p>${c.appel},</p><p>Suite à notre entretien, vous trouverez ci-joint le compte rendu, ${reorientation || !cfa ? "la fiche de réorientation avec les contacts utiles" : "la proposition de maintien en formation à nous retourner signée"}, ainsi que le certificat de réalisation des heures suivies jusqu'au ${fr(sortie)}.</p>`, [pj(c, "Compte rendu entretien de sortie"), suite, pj(c, "Certificat de realisation")]),
+    ]),
+  ];
+}
+
 function scenarioVAE(c: Ctx): MailAuto[] {
   const { f, s } = c;
   const k = `${s.nom}|${s.prenom}`;
@@ -348,7 +370,11 @@ function scenarioBC(c: Ctx): MailAuto[] {
  */
 export function mailsStagiaire(o: OrganismeInfo, f: FormationInfo, s: StagiaireInfo, type: TypeAction, aujourdhui: Date = new Date(), options: { allowMissingRecipientEmail?: boolean } = {}): MailAuto[] {
   const debut = parseDate(s.dateDebutFormation) || parseDate(f.dateDebut);
-  const fin = parseDate(s.dateFinFormation) || parseDate(f.dateFin) || debut;
+  const abandon = abandonDe(s);
+  const finPrevue = parseDate(s.dateFinFormation) || parseDate(f.dateFin) || debut;
+  // Sortie anticipée : la date de sortie borne tous les mails du parcours.
+  const sortie = abandon ? parseDate(abandon.date) : null;
+  const fin = sortie && finPrevue && sortie < finPrevue ? sortie : finPrevue;
   if (!debut || !fin || (!options.allowMissingRecipientEmail && !(s.email || "").trim())) return [];
   const nom = `${s.prenom} ${s.nom}`.trim();
   const c: Ctx = {
@@ -358,7 +384,12 @@ export function mailsStagiaire(o: OrganismeInfo, f: FormationInfo, s: StagiaireI
     signataire: (o.responsablePedagogique || o.dirigeant || "").trim(),
     distanciel: /distanciel|distance|en ligne|e-?learning|foad|visio|classe virtuelle|meet|zoom|teams|webex/i.test(`${f.modalites} ${f.lieu}`),
   };
-  const liste = type === "apprentissage" ? scenarioCFA(c) : type === "vae" ? scenarioVAE(c) : type === "bilans-competences" ? scenarioBC(c) : scenarioAF(c);
+  let liste = type === "apprentissage" ? scenarioCFA(c) : type === "vae" ? scenarioVAE(c) : type === "bilans-competences" ? scenarioBC(c) : scenarioAF(c);
+  if (abandon && sortie) {
+    // Pas d'inscription à la certification ni de mail de fin de parcours après une sortie anticipée.
+    liste = liste.filter((m) => !/_(examen|fin)$/.test(m.key)).map((m) => ({ ...m, messages: m.messages.filter((x) => x.date <= sortie || x.date.toDateString() === sortie.toDateString()) })).filter((m) => m.messages.length > 0);
+    liste.push(...scenarioAbandon(c, sortie, type === "apprentissage", libelleMotifAbandon(abandon.motif), abandon.motif, abandon.precision || ""));
+  }
   return liste
     .map((m) => ({ ...m, messages: m.messages.filter((x) => x.date <= aujourdhui) }))
     .filter((m) => m.messages.length > 0)

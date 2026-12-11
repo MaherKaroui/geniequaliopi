@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { StagiaireInfo, FormationInfo } from "@/types/qualiopi";
+import { StagiaireInfo, FormationInfo, type MotifAbandon } from "@/types/qualiopi";
+import { MOTIFS_ABANDON } from "@/lib/abandon";
 import FakeStagiairesToolbar from "@/components/FakeStagiairesToolbar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -372,6 +373,42 @@ const StagiairesForm = ({ data, onChange, formation, typesActions }: StagiairesF
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="md:col-span-2 lg:col-span-3 rounded-md border border-amber-300/60 bg-amber-50/40 p-3 space-y-2">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={!!stagiaire.abandon}
+                  onChange={(e) => {
+                    const updated = [...data];
+                    updated[index] = { ...updated[index], abandon: e.target.checked ? { date: "", motif: "initiative_apprenti" } : undefined };
+                    onChange(updated);
+                  }}
+                />
+                Abandon / sortie anticipée (fichiers et mails d'abandon générés automatiquement)
+              </label>
+              {stagiaire.abandon && (
+                <div className="grid gap-2 md:grid-cols-3">
+                  <div>
+                    <Label>Date de sortie</Label>
+                    <Input type="date" value={stagiaire.abandon.date} onChange={(e) => { const updated = [...data]; updated[index] = { ...updated[index], abandon: { ...stagiaire.abandon!, date: e.target.value } }; onChange(updated); }} />
+                  </div>
+                  <div>
+                    <Label>Motif</Label>
+                    <select
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      value={stagiaire.abandon.motif}
+                      onChange={(e) => { const updated = [...data]; updated[index] = { ...updated[index], abandon: { ...stagiaire.abandon!, motif: e.target.value as MotifAbandon } }; onChange(updated); }}
+                    >
+                      {MOTIFS_ABANDON.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <Label>Précision (facultatif)</Label>
+                    <Input value={stagiaire.abandon.precision || ""} placeholder="ex. réorientation vers le commerce" onChange={(e) => { const updated = [...data]; updated[index] = { ...updated[index], abandon: { ...stagiaire.abandon!, precision: e.target.value } }; onChange(updated); }} />
+                  </div>
+                </div>
+              )}
             </div>
             {estCFA && (
               <CerfaComplementEditor

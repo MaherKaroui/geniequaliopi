@@ -83,6 +83,7 @@ import { isLRBFormation, getLRBBesoin, getLRBEvalBesoins, lrbBonnesQcmDebut, lrb
 import { getARH41366ExerciceCFA } from "./arh41366Preset";
 import { getECSRExerciceCFA } from "./ecsr/ecsrCfaExercices";
 import { isTPECSR } from "./ecsr/ecsrType";
+import { stagiairesEffectifs, TEMPLATES_DATES_CONTRAT, genFicheAbandon, genCompteRenduEntretienAbandon, genSuiteAbandon, abandonDe, libelleMotifAbandon } from "./abandon";
 import { getCourseChapters, getYoutubeVideos } from "./courseContent";
 import { DocEntry } from "@/types/qualiopi";
 import { genCGV_V2, genReglement_V2, genConvocation_V2, genContratFormationPro_V2, genProcedureAccueil_V2, genEmargementJour_V2, genProcedureAdaptation_V2, genTableauSuiviParcours_V2, genEvaluationFinaleStagiaire, genExercicesStagiaire, genExamenFinalStagiaire, genGrilleAcquisitionStagiaire, genAttestationReussiteStagiaire, genExercicesPratiques_V2, genQCMFinal_V2, genGrilleAcquisition_V2, genCertificatReussite_V2, genConvocationStagiaire, genContratFormationProStagiaire, genCGVStagiaire, genReglementStagiaire, genConventionFormationTripartite, genConventionFormationTripartiteGroupe } from "./generatorsV2";
@@ -208,7 +209,8 @@ export function getEmargementBlocs(f: FormationInfo, _dow?: number): { label: st
   ];
 }
 export function getFullCatalog(org: OrganismeInfo, userFormation: FormationInfo, userStagiairesSaisis: StagiaireInfo[]): DocEntry[] {
-  const userStagiaires = financeursEffectifs(userStagiairesSaisis, userFormation, org);
+  // Sortie anticipée : la date de sortie est la fin de parcours effective (abandon.ts).
+  const userStagiaires = stagiairesEffectifs(financeursEffectifs(userStagiairesSaisis, userFormation, org));
   // Use only the single selected formation (merged with sample defaults if needed)
   // Aucun héritage d'une formation d'exemple : champs vides déduits de la formation,
   // de sa fiche RNCP/RS et de l'organisme (code vide = non certifiant, IND 3/7/16 masqués).
@@ -252,7 +254,9 @@ export function generateDocumentById(docId: string, template: string, params: Re
   if (presetBlank) return presetBlank;
   setDocFormation(userFormation);
   // AF non certifiante : pas de CPF sans RS/RNCP (le CPF saisi devient un financement personnel).
-  const userStagiaires = financeursEffectifs(userStagiairesSaisis, userFormation, org);
+  // Sortie anticipée : fin de parcours effective = date de sortie, sauf pour le contrat et le CERFA.
+  const financeurs = financeursEffectifs(userStagiairesSaisis, userFormation, org);
+  const userStagiaires = TEMPLATES_DATES_CONTRAT.test(template) ? financeurs : stagiairesEffectifs(financeurs);
   let result = _generateDocumentByIdInner(docId, template, params, org, userFormation, userStagiaires);
   // Apply gender adaptation based on the relevant stagiaire
   const stagiaires = mergeStagiaires(userStagiaires);
@@ -1277,6 +1281,9 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
     case "fichier_gestion_annulations_cfa": return genFichierGestionAnnulationsCFA(o);
     case "accompagnement_recherche_contrat_cfa": return genAccompagnementRechercheContratCFA(o);
     case "liste_aide_social_cfa": return genListeAideSocialCFA(o);
+    case "abandon_fiche": return genFicheAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
+    case "abandon_cr_entretien": return genCompteRenduEntretienAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
+    case "abandon_suite": return genSuiteAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
     case "certificat_realisation_cfa": return genCertificatRealisationCFA(o, f, stagiaires, typeof params?.stagiaireIdx === "number" ? params.stagiaireIdx : undefined);
     case "suivi_public_beneficiaire_excel": return generateExcelSuiviPublicBeneficiaire(o, f, stagiaires);
     case "suivi_pfmp_excel": return generateExcelSuiviPFMP(o, f, stagiaires);
@@ -13308,7 +13315,13 @@ const FALLBACK_STAGIAIRE: StagiaireInfo = { prenom: "Martin", nom: "Dupont", civ
       exerciseDatePassed = exDate <= new Date();
     }
   }
-  const termine = exerciseDatePassed;
+  let termine = exerciseDatePassed;
+  // Sortie anticipée : un exercice prévu après la date de sortie n'a pas été réalisé.
+  const sortie = abandonDe(s)?.date;
+  const isoEx = dateStr.split('/').reverse().join('-');
+  const apresSortie = !!sortie && /^\d{4}-\d{2}-\d{2}$/.test(isoEx) && isoEx > sortie;
+  if (apresSortie) termine = false;
+  const bandeauSortie = apresSortie ? `<p style="padding:8px;border:1px solid #b45309;background:#fff7ed"><strong>Exercice non réalisé :</strong> sortie de formation le ${formatDate(sortie!)} (${libelleMotifAbandon(abandonDe(s)!.motif).toLowerCase()}).</p>` : '';
 
   // TP ECSR : mises en situation illustrées et QCM, copie et réponses propres à chaque apprenti.
   const ecsrCFA = isTPECSR(f.intitule, f.codeRNCP) && exInMatiere !== undefined
@@ -13318,7 +13331,7 @@ const FALLBACK_STAGIAIRE: StagiaireInfo = { prenom: "Martin", nom: "Dupont", civ
     const blocLib = blocIdx !== undefined ? `Bloc ${blocIdx + 1} – ` : '';
     const typeLib = ecsrCFA.type === 'qcm' ? 'QCM' : 'EXERCICE PRATIQUE';
     const lib = `${blocLib}${matiereTitle} – Ex. ${exInMatiere + 1}/5`;
-    const html = `<h2>${typeLib} – ${lib}</h2>
+    const html = `<h2>${typeLib} – ${lib}</h2>${bandeauSortie}
       <p><strong>Formation :</strong> ${f.intitule}</p>
       ${moduleTitle ? `<p><strong>Bloc de compétences :</strong> ${moduleTitle}</p>` : ''}
       <p><strong>Module / Compétence :</strong> ${matiereTitle}</p>
@@ -13345,7 +13358,7 @@ const FALLBACK_STAGIAIRE: StagiaireInfo = { prenom: "Martin", nom: "Dupont", civ
     ? `${blocLabel} – ${matiereTitle || 'Module'} – Ex. ${exInMatiere + 1}/5`
     : `Semaine CFA ${weekNum} / Exercice ${exInWeek}`;
 
-  let extra = `<h2>EXERCICE PRATIQUE – ${exLabel}</h2>
+  let extra = `<h2>EXERCICE PRATIQUE – ${exLabel}</h2>${bandeauSortie}
     <p><strong>Formation :</strong> ${f.intitule}</p>
     ${moduleTitle ? `<p><strong>Bloc de compétences :</strong> ${moduleTitle}</p>` : ''}
     ${matiereTitle ? `<p><strong>Module / Compétence :</strong> ${matiereTitle}</p>` : ''}
