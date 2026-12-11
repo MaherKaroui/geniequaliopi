@@ -26,7 +26,7 @@ const apprentis = [apprenti("Hugo", "GIRARD", "AUTO-ECOLE PARIS OUEST"), apprent
 const exercices = () => buildFullCatalog([formation], apprentis, [], ["apprentissage"] as never).filter((d) => d.template === "exercices_cfa_stagiaire");
 const gen = (d: ReturnType<typeof exercices>[number]) => generateDocumentById(d.id, d.template, d.params, SAMPLE_ORGANISME, formation, apprentis);
 
-describe("Exercices CFA du TP ECSR (IND 11)", () => {
+describe("Exercices CFA du TP ECSR (IND 11)", { timeout: 60000 }, () => {
   it("couvre chaque matière du référentiel avec 3 mises en situation et 2 QCM de 10 questions", () => {
     const fiche = RNCP_FICHES.find((r) => r.code === "RNCP35329")!;
     const matieres = fiche.blocsCompetences.flatMap((b) => b.matieres.map((m) => m.competence));

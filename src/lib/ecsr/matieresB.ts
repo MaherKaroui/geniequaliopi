@@ -109,7 +109,7 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
           ],
           [
             "Je commence par demander à {eleve} comment il a vécu l'examen blanc et s'il a remarqué un problème. Ensuite je reviens sur le passage piéton : le piéton était engagé, il devait lui céder le passage. Je lui explique que c'est une règle de sécurité pour un usager vulnérable et qu'à l'examen ce manquement serait éliminatoire. Je décide donc de reporter l'inscription et de faire deux leçons ciblées sur les usagers vulnérables.",
-            "Je reste calme et factuel : « Au feu de la rue principale, un piéton traversait et tu as continué. » Je lui demande ce qu'il a vu. Il répond qu'il regardait les voitures. On analyse ensemble la prise d'information : il faut aussi balayer les trottoirs et les passages piétons. Je lui dis que le reste de l'examen blanc était bon, mais qu'on ne peut pas l'inscrire tant que cette erreur grave n'est pas corrigée.",
+            "Je reste calme et factuel : « Au passage piéton de la rue principale, un piéton traversait et tu as continué. » Je lui demande ce qu'il a vu. Il répond qu'il regardait les voitures. On analyse ensemble la prise d'information : il faut aussi balayer les trottoirs et les passages piétons. Je lui dis que le reste de l'examen blanc était bon, mais qu'on ne peut pas l'inscrire tant que cette erreur grave n'est pas corrigée.",
             "Je commence par les points positifs, puis j'aborde le piéton. Je rappelle la règle : le conducteur doit céder le passage au piéton engagé ou qui montre l'intention de traverser. Je montre que c'est une erreur éliminatoire à l'examen et surtout un vrai danger. Avec mon tuteur, nous décidons de garder la C3 « En cours », de prévoir un travail spécifique et un nouvel examen blanc. {eleve} est déçu mais comprend.",
           ],
         ],
@@ -326,7 +326,7 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
         legendeVisuel: "Frise du parcours AAC : formation initiale, attestation, rendez-vous préalable, conduite accompagnée, 2 rendez-vous pédagogiques, examen.",
         copie: [
           [
-            "{eleve} est à la fin de la formation initiale. Il a commencé l'AAC après 15 ans, il a obtenu le code et il a fait au moins les 20 h de conduite obligatoires. L'enseignant va lui délivrer l'attestation de fin de formation initiale. L'étape suivante sur la frise est le rendez-vous préalable avec son père. Ensuite commencera la conduite accompagnée, d'au moins un an et 3 000 km, avec deux rendez-vous pédagogiques, puis l'examen pratique possible dès 17 ans.",
+            "{eleve} est à la fin de la formation initiale. Il avait au moins 15 ans en commençant l'AAC, il a obtenu le code et il a fait au moins les 20 h de conduite obligatoires. L'enseignant va lui délivrer l'attestation de fin de formation initiale. L'étape suivante sur la frise est le rendez-vous préalable avec son père. Ensuite commencera la conduite accompagnée, d'au moins un an et 3 000 km, avec deux rendez-vous pédagogiques, puis l'examen pratique possible dès 17 ans.",
             "Sur la frise, l'élève se trouve entre l'attestation de fin de formation initiale et le rendez-vous préalable. Les conditions remplies sont : âge minimum de 15 ans, code obtenu, formation initiale de 20 h minimum validée par l'enseignant. Il reste toute la phase de conduite accompagnée : un an minimum et 3 000 km minimum, ponctuée de deux rendez-vous pédagogiques à {ae}. Il pourra passer l'examen pratique à partir de 17 ans.",
             "{eleve} a fini la partie qui se passe avec nous à l'auto-école : code et formation initiale de 20 h au minimum. Mon tuteur considère qu'il a le niveau, donc il reçoit l'attestation. Maintenant on fait le rendez-vous préalable, qui marque le passage à la conduite accompagnée. Je lui rappelle la suite : au moins 1 an et 3 000 km avec son père, deux rendez-vous pédagogiques, et l'examen dès ses 17 ans.",
           ],
@@ -374,7 +374,7 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
           ],
           [
             "La conduite supervisée est possible à partir de 18 ans, après la formation initiale à l'auto-école. Il faut rouler au moins 1 000 km avec l'accompagnateur. L'accompagnateur doit avoir le permis B depuis au moins 5 ans sans interruption, et l'assurance doit être prévenue et d'accord. Il y a un rendez-vous préalable avec l'enseignant avant de commencer. Le disque « conduite accompagnée » doit être collé à l'arrière.",
-            "J'explique que {eleve} a 19 ans, il entre donc dans le cadre de la conduite supervisée qui commence à 18 ans. Les étapes : formation initiale à {ae}, rendez-vous préalable avec elle, puis au moins 1 000 km de conduite ensemble. Elle doit avoir son permis B depuis au moins 5 ans et l'accord de son assurance. Ensuite son fils pourra se présenter de nouveau à l'examen pratique.",
+            "J'explique que {eleve} a 19 ans, il entre donc dans le cadre de la conduite supervisée qui commence à 18 ans. Les étapes : formation initiale à {ae}, rendez-vous préalable avec elle, puis au moins 1 000 km de conduite ensemble. Elle doit avoir son permis B depuis au moins 5 ans et l'accord de son assurance. Ensuite son fils pourra se présenter à l'examen pratique.",
             "Je résume les conditions : avoir au moins 18 ans et avoir fini la formation initiale à l'auto-école, faire un rendez-vous préalable, puis parcourir au minimum 1 000 km. L'accompagnatrice doit avoir le permis B depuis 5 ans au moins et l'accord de l'assureur. Le disque est obligatoire à l'arrière de la voiture. Je lui conseille de varier les trajets pour que les 1 000 km servent vraiment à progresser.",
           ],
         ],
@@ -551,6 +551,7 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
           options: ["17 ans", "16 ans", "18 ans", "15 ans"],
           bonne: 0,
           explication: "En AAC, l'examen pratique peut être passé dès 17 ans.",
+          visuel: "rendezVousPedagogique",
         },
         {
           question: "Quelle est la durée de la période probatoire après un permis obtenu par l'AAC ?",
@@ -626,8 +627,8 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
         legendeVisuel: "Fiche d'observation sur 3 séances : erreurs répétées et commentaire « élève tendu, mains crispées ».",
         copie: [
           [
-            "Sur la fiche je relève trois erreurs qui reviennent à chaque séance. Le calage au démarrage en côte est une erreur de maniement du véhicule. L'oubli du contrôle de l'angle mort est une erreur de prise d'information. Le freinage tardif concerne la gestion de la vitesse et l'anticipation. Ces erreurs touchent donc plusieurs domaines, ce qui me fait penser qu'il y a une cause commune.",
-            "Je classe les erreurs : en maniement, {eleve} cale en démarrant en côte ; en prise d'information, il oublie de vérifier l'angle mort ; en vitesse, il freine trop tard. Elles se répètent sur les trois séances, donc ce ne sont pas des erreurs ponctuelles. J'ajoute le commentaire de l'enseignant, « élève tendu, mains crispées », qui n'est pas une erreur mais un indice important.",
+            "Sur la fiche je relève trois erreurs qui reviennent d'une séance à l'autre : le calage et l'angle mort aux trois séances, le freinage tardif aux séances 1 et 3. Le calage au démarrage en côte est une erreur de maniement du véhicule. L'oubli du contrôle de l'angle mort est une erreur de prise d'information. Le freinage tardif concerne la gestion de la vitesse et l'anticipation. Ces erreurs touchent donc plusieurs domaines, ce qui me fait penser qu'il y a une cause commune.",
+            "Je classe les erreurs : en maniement, {eleve} cale en démarrant en côte ; en prise d'information, il oublie de vérifier l'angle mort ; en vitesse, il freine trop tard. Elles reviennent d'une séance à l'autre (le freinage tardif deux fois sur trois, les deux autres à chaque séance), donc ce ne sont pas des erreurs ponctuelles. J'ajoute le commentaire de l'enseignant, « élève tendu, mains crispées », qui n'est pas une erreur mais un indice important.",
             "Trois erreurs reviennent : caler en côte, oublier l'angle mort, freiner tard. La première relève de la technique et du dosage de l'embrayage. La deuxième relève de l'observation. La troisième relève de l'anticipation et de l'adaptation de l'allure. Je remarque que ces erreurs apparaissent dans des situations où il faut faire plusieurs choses en même temps, ce qui est plus difficile quand on est stressé.",
           ],
           [
@@ -700,8 +701,8 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
         legendeVisuel: "Grille d'auto-analyse de pratique : points forts, axes de progrès, actions, échéance.",
         copie: [
           [
-            "Points forts : j'avais bien préparé l'itinéraire et j'ai gardé la sécurité, je suis intervenu avec la double commande au bon moment. Axes de progrès : j'ai haussé le ton deux fois, ce qui a augmenté le stress de {eleve}. J'ai aussi donné trop de consignes à la fois au lieu de laisser l'élève réfléchir. Je n'ai pas adapté l'objectif quand j'ai vu qu'il était en difficulté.",
-            "Dans les points forts, je note que mon objectif était clair et que j'ai fait un bilan à la fin. Dans les axes de progrès, je reconnais que je me suis énervé et que mes consignes étaient données trop tard, ce qui obligeait l'élève à réagir dans l'urgence. Je n'ai pas non plus vérifié son état au début de la leçon : il m'a dit ensuite qu'il était fatigué.",
+            "Points forts : j'avais bien préparé l'itinéraire et j'ai gardé la sécurité, j'ai utilisé la double commande au bon moment. Axes de progrès : j'ai haussé le ton deux fois, ce qui a augmenté le stress de {eleve}. J'ai aussi donné trop de consignes à la fois au lieu de laisser l'élève réfléchir. Je n'ai pas adapté l'objectif quand j'ai vu qu'il était en difficulté.",
+            "Dans les points forts, je note que mon objectif était clair et que j'ai fait un bilan à la fin. Dans les axes de progrès, je reconnais que j'ai perdu mon calme et que mes consignes étaient données trop tard, ce qui obligeait l'élève à réagir dans l'urgence. Je n'ai pas non plus vérifié son état au début de la leçon : il m'a dit ensuite qu'il était fatigué.",
             "Je commence par être honnête. Point fort : la séance est restée sûre, aucune situation dangereuse n'a été laissée sans intervention. Point fort : j'ai remarqué ses erreurs et je les ai notées. Axe de progrès : la gestion de mes émotions, j'ai parlé fort deux fois. Axe de progrès : l'adaptation, j'aurais dû simplifier le parcours dès les premières erreurs.",
           ],
           [
@@ -712,7 +713,7 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
           [
             "Je propose à {eleve} un court échange avant la prochaine leçon. Je reconnais que j'ai parlé trop fort et que ce n'était pas correct. Je lui explique que les erreurs font partie de l'apprentissage. Je lui montre ses progrès depuis le début dans le livret. La prochaine leçon commencera par une situation qu'il maîtrise bien, pour qu'il reprenne confiance avant d'aborder la difficulté.",
             "Je l'appelle ou je le vois à l'accueil de {ae} pour lui dire que la dernière leçon a été difficile pour nous deux et que je m'en excuse pour le ton. Je lui demande ce qu'il a ressenti. Ensuite je lui présente le programme de la prochaine leçon, plus progressif. Je veux qu'il sache qu'il peut me dire quand il se sent dépassé.",
-            "Je reprends contact à la leçon suivante, en commençant à l'arrêt. Je lui dis simplement : « La dernière fois, je n'ai pas été assez patient. » Puis je lui pose des questions sur ce qui l'a gêné. Je fixe avec lui un objectif simple et atteignable. À chaque réussite, je le lui dis clairement. Je vérifie à la fin qu'il repart avec un sentiment positif.",
+            "Je reprends contact à la leçon suivante, en commençant à l'arrêt. Je lui dis simplement : « La dernière fois, j'ai manqué de patience. » Puis je lui pose des questions sur ce qui l'a gêné. Je fixe avec lui un objectif simple et atteignable. À chaque réussite, je le lui dis clairement. Je vérifie à la fin qu'il repart avec un sentiment positif.",
           ],
         ],
         corrige: [
@@ -1000,7 +1001,7 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
           ],
           [
             "À l'approche, je demande à l'élève de lever le pied tôt et de laisser la voiture ralentir avec le frein moteur, sans freiner brusquement. S'il voit que l'anneau est libre, il peut entrer sans s'arrêter, ce qui évite de redémarrer en première. À la sortie, il accélère progressivement et passe les rapports assez tôt. Cela économise du carburant et rend la conduite plus sûre et plus souple.",
-            "L'éco-conduite, c'est surtout anticiper. En regardant loin, {eleve} voit plus tôt si le giratoire est chargé et il peut décélérer en roue libre sur le rapport engagé, sans gaspiller. Je lui explique qu'un arrêt complet puis un redémarrage consomme plus qu'un ralentissement progressif. En sortant, accélération douce et changement de rapport sans monter trop haut dans les tours. Je lui fais remarquer l'indicateur de consommation pour qu'il voie la différence.",
+            "L'éco-conduite, c'est surtout anticiper. En regardant loin, {eleve} voit plus tôt si le giratoire est chargé et il peut décélérer en levant le pied, rapport engagé, grâce au frein moteur, sans gaspiller. Je lui explique qu'un arrêt complet puis un redémarrage consomme plus qu'un ralentissement progressif. En sortant, accélération douce et changement de rapport sans monter trop haut dans les tours. Je lui fais remarquer l'indicateur de consommation pour qu'il voie la différence.",
             "J'intègre trois conseils : regarder loin pour adapter sa vitesse avant le giratoire, utiliser le frein moteur, et éviter les accélérations fortes en sortie. Je relie cela au développement durable : moins de carburant, moins de pollution, moins d'usure des freins. Je montre à l'élève que la conduite économique est aussi une conduite plus sûre, car elle laisse plus de temps pour observer.",
           ],
         ],
@@ -1027,7 +1028,7 @@ export const ECSR_MATIERES_B: ECSRMatiereExercices[] = [
         copie: [
           [
             "Le public, ce sont des livreurs de Transports Martin, une entreprise de 25 salariés. La séance dure 2 h pour un groupe de 12 participants. L'objectif est de les sensibiliser au risque routier professionnel sur trois thèmes : téléphone au volant, fatigue et vitesse. Ce sont des conducteurs expérimentés, je dois donc partir de leur vécu et non leur refaire un cours de code.",
-            "J'analyse le cahier des charges : demandeur Transports Martin, 25 salariés dont des livreurs ; durée 2 h ; 12 personnes par groupe. Le besoin : réduire le risque routier au travail. Les thèmes sont fixés : téléphone, fatigue, vitesse. Ces livreurs roulent beaucoup, souvent sous pression horaire, ce qui augmente l'exposition au risque. Mon objectif : qu'ils repartent avec des comportements concrets à appliquer.",
+            "J'analyse le cahier des charges : demandeur Transports Martin, 25 salariés livreurs ; durée 2 h ; 12 personnes par groupe. Le besoin : réduire le risque routier au travail. Les thèmes sont fixés : téléphone, fatigue, vitesse. Ces livreurs roulent beaucoup, souvent sous pression horaire, ce qui augmente l'exposition au risque. Mon objectif : qu'ils repartent avec des comportements concrets à appliquer.",
             "Cette demande vient d'une entreprise dont les salariés conduisent pour travailler. Pour l'employeur, le trajet professionnel est un risque important. Le format, 2 h avec 12 participants, permet des échanges. Je fixe trois objectifs : comprendre pourquoi le téléphone, la fatigue et la vitesse augmentent le risque, reconnaître ces situations dans leur travail et choisir des solutions réalistes. Je vérifie aussi avec l'entreprise les horaires et la salle.",
           ],
           [
