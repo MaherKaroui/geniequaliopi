@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { preloadFranceCompetences } from "@/lib/franceCompetences";
 import JSZip from "jszip";
 import { limiterCheminsZip } from "@/lib/fileNaming";
+import { zipEnBlob } from "@/lib/zipBlob";
 import { toast } from "sonner";
 import {
   CheckCircle2, Download, Eye, FileText, Link2, Loader2, Mail, RefreshCw, Send, Upload, Users, AlertTriangle, FileDown, Copy, PenLine,
@@ -266,7 +267,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
       for (const r of await lot()) zip.file(`${racine}/${chemin(r.p)}/${r.nom}`, r.blob);
       setTravail({ label: "Compression…", fait: visibles.length, total: visibles.length });
       await limiterCheminsZip(zip);
-      telecharger(await zip.generateAsync({ type: "blob" }), `${racine}.zip`);
+      telecharger(await zipEnBlob(zip), `${racine}.zip`);
       toast.success(`${visibles.length} pièce(s) téléchargée(s)`);
     } catch (e) { toast.error(`Export impossible : ${(e as Error).message}`); } finally { setTravail(null); }
   }

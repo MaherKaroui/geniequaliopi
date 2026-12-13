@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChevronDown, ChevronRight, X, Loader2, FolderOpen, RefreshCw, Archive, AlertTriangle, Cloud } from "lucide-react";
 import { envoyerDossiersDansDrive, type DossierDrive } from "@/lib/envoiDrive";
 import JSZip from "jszip";
+import { zipEnBlob } from "@/lib/zipBlob";
 import { saveAs } from "file-saver";
 import { toast } from "sonner";
 import DossierOutputSettings from "./DossierOutputSettings";
@@ -736,7 +737,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
 
       zip.file("RAPPORT_IMPORT.txt", buildImportReport(importAudit));
       await limiterCheminsZip(zip);
-      const blob = await zip.generateAsync({ type: "blob" });
+      const blob = await zipEnBlob(zip);
       saveAs(blob, buildGenericFileName("DOSSIER_RENOMME", mergedOrganisme.nom, mergedOrganisme.version, mergedOrganisme.dateMaj, ".zip"));
       toast.success("ZIP renommé prêt au téléchargement.");
     } catch (error) {
@@ -1030,7 +1031,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
       reporter?.setProgress(pct);
       if (processedFiles % (exportFormat === "pdf" ? 1 : 4) === 0 || processedFiles === totalFiles) {
         reporter?.setMessage(`${processedFiles}/${totalFiles}`);
-        await yieldToBrowser(exportFormat === "pdf" ? 24 : 0);
+        await yieldToBrowser();
       }
     };
 
@@ -1249,8 +1250,8 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
 
     reporter?.setMessage("Compression du ZIP...");
     await limiterCheminsZip(zip);
-    const blob = await zip.generateAsync({ type: "blob" }, (meta) => {
-      reporter?.setProgress(95 + meta.percent * 0.05);
+    const blob = await zipEnBlob(zip, (pourcent) => {
+      reporter?.setProgress(95 + pourcent * 0.05);
     });
     setGenerated(generatedIds);
     if (failures.length > 0) {
@@ -1289,7 +1290,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
       const updateProgress = async () => {
         processedFiles += 1;
         setGenerationProgressText(`${processedFiles}/${totalFiles}`);
-        await yieldToBrowser(exportFormat === "pdf" ? 24 : 0);
+        await yieldToBrowser();
       };
 
       for (const doc of critereDocs) {
@@ -1396,7 +1397,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
       }
 
       await limiterCheminsZip(zip);
-      const blob = await zip.generateAsync({ type: "blob" });
+      const blob = await zipEnBlob(zip);
       saveAs(blob, buildGenericFileName(`CRITERE_${critereNum}`, mergedOrganisme.nom, mergedOrganisme.version, mergedOrganisme.dateMaj, ".zip"));
       toast.success(`ZIP Critère ${critereNum} téléchargé.`);
     } catch (error) {
@@ -1437,7 +1438,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
       const updateProgress = async () => {
         processedFiles += 1;
         setGenerationProgressText(`${processedFiles}/${totalFiles}`);
-        await yieldToBrowser(exportFormat === "pdf" ? 24 : 0);
+        await yieldToBrowser();
       };
 
       for (const doc of indDocs) {
@@ -1548,7 +1549,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
       }
 
       await limiterCheminsZip(zip);
-      const blob = await zip.generateAsync({ type: "blob" });
+      const blob = await zipEnBlob(zip);
       saveAs(blob, buildGenericFileName(`CT${critereNum}_IND_${indicateurNum}`, mergedOrganisme.nom, mergedOrganisme.version, mergedOrganisme.dateMaj, ".zip"));
       toast.success(`ZIP Indicateur ${indicateurNum} téléchargé.`);
     } catch (error) {
@@ -2023,7 +2024,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
                       }
                     }
                     await limiterCheminsZip(zip);
-                    const blob = await zip.generateAsync({ type: "blob" });
+                    const blob = await zipEnBlob(zip);
                     saveAs(blob, buildGenericFileName("MAIL", mergedOrganisme.nom, mergedOrganisme.version, mergedOrganisme.dateMaj, ".zip"));
                     toast.success("ZIP MAIL téléchargé.");
                   } catch (err) {
@@ -2110,7 +2111,7 @@ const DocumentGenerator = ({ organisme, formation, stagiaires, onOrganismeChange
                       }
                     }
                     await limiterCheminsZip(zip);
-                    const blob = await zip.generateAsync({ type: "blob" });
+                    const blob = await zipEnBlob(zip);
                     saveAs(blob, buildGenericFileName("DOCUMENTS_SITE_WEB", mergedOrganisme.nom, mergedOrganisme.version, mergedOrganisme.dateMaj, ".zip"));
                     toast.success("ZIP SITE WEB téléchargé.");
                   } catch (err) {
