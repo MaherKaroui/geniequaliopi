@@ -5418,10 +5418,19 @@ function genIndicateursResultatsCFA(o: OrganismeInfo, f: FormationInfo, stagiair
   const isNTC = lowerF.includes("négociateur") || lowerF.includes("technico-commercial") || lowerF.includes("technico commercial") || (f.codeRNCP || "").toUpperCase().includes("39063");
 
   // Indicateurs calculés UNIQUEMENT à partir des données saisies (étape Formation) :
-  // aucune valeur n'est inventée. À défaut : « Non disponible — première cohorte ».
+  // aucune valeur n'est inventée. À défaut : « Non disponible à ce jour ».
   const num = (v?: string) => { const n = parseFloat(String(v ?? "").replace(",", ".").replace(/[^\d.]/g, "")); return isNaN(n) ? null : n; };
   const pct = (v?: string) => { const n = num(v); return n === null ? null : `${Math.round(n)} %`; };
-  const ND = "Non disponible — première cohorte";
+  const ND = "Non disponible à ce jour";
+  // Interruptions = sorties anticipées saisies dans les fiches (abandon.ts). Sans sortie saisie,
+  // le taux n'est affiché (0 %) que si la promotion est terminée.
+  const sorties = validStagiaires.filter((s) => abandonDe(s));
+  const tauxInterruption = validStagiaires.length && (sorties.length || isFormationTerminee(f, validStagiaires))
+    ? `${Math.round((sorties.length / validStagiaires.length) * 100)} %`
+    : null;
+  const detailInterruption = sorties.length
+    ? `${sorties.length} sortie${sorties.length > 1 ? "s" : ""} anticipée${sorties.length > 1 ? "s" : ""} sur ${validStagiaires.length} apprentis (${sorties.map((s) => `${libelleMotifAbandon(abandonDe(s)!.motif).toLowerCase()} le ${formatDate(abandonDe(s)!.date)}`).join(" ; ")}) — registre des ruptures`
+    : `Aucune rupture ni sortie anticipée sur ${validStagiaires.length} apprentis — registre des ruptures`;
   const nbPres = num(f.nbPresentesCertification);
   const nbAdmis = num(f.nbAdmisCertification);
   const tauxReussite = nbPres && nbAdmis !== null ? `${Math.round((nbAdmis / nbPres) * 100)} %` : null;
@@ -5430,7 +5439,7 @@ function genIndicateursResultatsCFA(o: OrganismeInfo, f: FormationInfo, stagiair
   const baseRows: string[][] = [
     ["Taux d'obtention de la certification (art. L.6111-8)", tauxReussite || ND, "≥ 80 %", tauxReussite ? `${nbAdmis} admis sur ${nbPres} présentés (${anneeInd})` : "Aucun apprenti présenté à la certification à ce jour"],
     ["Taux de poursuite d'études (art. L.6111-8)", ND, "Suivi", "Mesuré après la sortie de formation — publié via InserJeunes"],
-    ["Taux d'interruption en cours de formation (art. L.6111-8)", ND, "< 15 %", "Registre des ruptures ; publié via InserJeunes"],
+    ["Taux d'interruption en cours de formation (art. L.6111-8)", tauxInterruption || ND, "< 15 %", tauxInterruption ? detailInterruption : "Registre des ruptures ; publié via InserJeunes"],
     ["Taux d'insertion professionnelle des sortants (art. L.6111-8)", ND, "Suivi", "Enquête à 6 mois après la sortie — publié via InserJeunes"],
     ["Valeur ajoutée de l'établissement (art. L.6111-8)", ND, "—", "Calculée par l'État à partir des données InserJeunes"],
     ["Taux de satisfaction des apprentis", pct(f.tauxSatisfaction) || ND, "≥ 90 %", f.tauxSatisfaction ? `${f.nombreAvisSatisfaction ? f.nombreAvisSatisfaction + " avis — " : ""}questionnaires de fin de formation (${anneeInd})` : "Questionnaire administré en fin de formation"],
