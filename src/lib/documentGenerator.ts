@@ -1352,6 +1352,7 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
     case "abandon_fiche": return genFicheAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
     case "abandon_cr_entretien": return genCompteRenduEntretienAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
     case "abandon_suite": return genSuiteAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
+    case "abandon_releve_heures": return genReleveHeuresAbandonCFA(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
     case "certificat_realisation_cfa": return genCertificatRealisationCFA(o, f, stagiaires, typeof params?.stagiaireIdx === "number" ? params.stagiaireIdx : undefined);
     case "suivi_public_beneficiaire_excel": return generateExcelSuiviPublicBeneficiaire(o, f, stagiaires);
     case "suivi_pfmp_excel": return generateExcelSuiviPFMP(o, f, stagiaires);
@@ -8314,6 +8315,40 @@ function getCFAWeeks(f: FormationInfo): number {
   const effectiveTotal = totalHours > 0 ? totalHours : 420;
   // 35h per CFA week
   return Math.max(1, Math.ceil(effectiveTotal / 35));
+}
+
+/**
+ * Sortie anticipée (CFA) : relevé des heures suivies au CFA jusqu'à la date de sortie, sur les mêmes
+ * journées que la feuille d'émargement de l'apprenti (2 demi-journées de 3 h 30 par jour).
+ */
+function genReleveHeuresAbandonCFA(o: OrganismeInfo, f: FormationInfo, s: StagiaireInfo | undefined): string {
+  const a = abandonDe(s);
+  if (!s || !a) return "";
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const semaines = getCFAWeekDates(f).map((w) => {
+    const jours: Date[] = [];
+    for (let d = 0; d < 5; d++) {
+      const j = new Date(w.weekStart);
+      j.setDate(j.getDate() + d);
+      if (iso(j) <= a.date) jours.push(j);
+    }
+    return { ...w, jours };
+  }).filter((w) => w.jours.length > 0);
+  const fr = (d: Date) => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const nbJours = semaines.reduce((t, w) => t + w.jours.length, 0);
+  const heures = nbJours * 7;
+  const prevues = heuresEnCFA(f);
+  const lignes = semaines.map((w) => `<tr><td>Semaine CFA ${w.cfaWeekNum}</td><td>du ${fr(w.jours[0])} au ${fr(w.jours[w.jours.length - 1])}</td><td style="text-align:center">${w.jours.length}</td><td style="text-align:center">${w.jours.length * 7} h</td></tr>`).join("");
+  const nom = `${s.civilite ? `${s.civilite} ` : ""}${s.prenom} ${s.nom}`;
+  return buildDocument({
+    org: o, title: "RELEVÉ DES HEURES SUIVIES", subtitle: `Sortie anticipée — ${nom}`, formation: f,
+    sections: [
+      { heading: "Apprenti(e)", content: `<table><tr><th style="text-align:left;width:32%">Apprenti(e)</th><td>${nom}</td></tr><tr><th style="text-align:left">Employeur</th><td>${s.entreprise || "—"}</td></tr><tr><th style="text-align:left">Formation</th><td>${f.intitule}${f.codeRNCP ? ` (${f.codeRNCP})` : ""}</td></tr><tr><th style="text-align:left">Entrée en formation</th><td>${formatDate(getStagiaireDateDebut(s, f))}</td></tr><tr><th style="text-align:left">Date de sortie</th><td>${formatDate(a.date)} — ${libelleMotifAbandon(a.motif)}${a.precision ? ` (${a.precision})` : ""}</td></tr></table>` },
+      { heading: "Heures suivies au CFA", content: `<table><tr><th>Période</th><th>Dates</th><th>Jours</th><th>Heures</th></tr>${lignes}<tr><th colspan="2" style="text-align:right">Total</th><th>${nbJours}</th><th>${heures} h</th></tr></table><p>Horaires : 9 h 00 – 12 h 30 et 13 h 30 – 17 h 00 (7 h par jour), d'après les feuilles d'émargement signées. Durée prévue au CFA : ${prevues} h ; heures réalisées : ${heures} h (${prevues ? Math.round((heures / prevues) * 100) : 0} %).</p>`, variant: "green" },
+      { heading: "Usage", content: `<p>Relevé remis à l'apprenti(e) avec les documents de sortie et transmis à l'employeur pour la déclaration de la rupture à l'OPCO, qui finance la formation au prorata de la période réalisée.</p>` },
+    ],
+    signatures: { type: "2", labels: ["Le responsable pédagogique", "L'apprenti(e)"], names: [o.responsablePedagogique || o.dirigeant, `${s.prenom} ${s.nom}`], dates: [formatDate(a.date), formatDate(a.date)], stagiaireSignatureUrl: s.signatureUrl },
+  });
 }
 
 function genEmargementCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]) {

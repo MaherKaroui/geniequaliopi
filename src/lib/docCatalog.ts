@@ -925,6 +925,8 @@ export function buildFullCatalog(
       add(`cfa_abandon_fiche_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Fiche de constat et de suivi – ${s.prenom} ${s.nom}`, 3, 12, "abandon_fiche", { stagiaireIdx: si, folder: "Gestion_Abandon" });
       add(`cfa_abandon_entretien_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Compte rendu d'entretien de sortie – ${s.prenom} ${s.nom}`, 3, 12, "abandon_cr_entretien", { stagiaireIdx: si, folder: "Gestion_Abandon" });
       add(`cfa_abandon_suite_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – ${s.abandon?.motif === "reorientation" ? "Fiche de réorientation" : "Proposition de maintien en formation"} – ${s.prenom} ${s.nom}`, 3, 12, "abandon_suite", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+      add(`cfa_abandon_releve_heures_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Relevé des heures suivies – ${s.prenom} ${s.nom}`, 3, 12, "abandon_releve_heures", { stagiaireIdx: si, folder: "Gestion_Abandon" });
+      add(`cfa_abandon_emargement_${si}`, `CT3 - IND 12 📁 GESTION ABANDON – Feuille d'émargement jusqu'à la sortie – ${s.prenom} ${s.nom}`, 3, 12, "emargement_cfa_stagiaire", { stagiaireIdx: si, folder: "Gestion_Abandon" });
     });
 
 
