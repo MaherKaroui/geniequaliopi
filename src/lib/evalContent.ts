@@ -24,6 +24,7 @@ import { isMSP21Formation, getMSP21AutoAnswers, MSP21_QUESTIONS_OUVERTES } from 
 import { isLilateFormation, lilateLangue, getLilateAutoAnswers } from "./lilateHumanized";
 import { ARH41366_EXERCICES_COMPLETS, ARH41366_QCM_DEBUT, ARH41366_QCM_FIN, ARH41366_QCM_COMPETENCES } from "./arh41366Preset";
 import { isARH41366Formation, getARH41366AutoAnswers, ARH41366_QUESTIONS_OUVERTES } from "./arh41366Humanized";
+import { isECSRPositionnement, getECSRAutoAnswers, ECSR_QUESTIONS_OUVERTES } from "./ecsrPositionnementHumanized";
 import { GSC35_EXERCICES_COMPLETS, GSC35_QCM_DEBUT, GSC35_QCM_FIN } from "./gererCentre35hPreset";
 import { isGSC35Formation, getGSC35AutoAnswers, GSC35_QUESTIONS_OUVERTES } from "./gererCentre35hHumanized";
 import { ANG40_EXERCICES_COMPLETS, ANG40_QCM_DEBUT, ANG40_QCM_FIN } from "./anglaisPro40hPreset";
@@ -2223,6 +2224,8 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   if (isDRI47Formation(formationIntitule)) return EVAL_CONTENT["DRI47"];
   // Formation de formateur professionnel pour adultes (TP FPA – RNCP37275) : reconnue aussi sous ses variantes d'intitulé
   if (isFPA45Formation(formationIntitule)) return EVAL_CONTENT["FPA45"];
+  // TP ECSR : reconnu aussi sous ses variantes d'intitulé (« Enseignant de la conduite … (ECSR) »)
+  if (isECSRPositionnement(formationIntitule)) return EVAL_CONTENT["ECSR"];
   if (!hasExactStaticContent({ intitule: formationIntitule })) return DEFAULT_CONTENT;
   const key = getContentKey(formationIntitule);
   return EVAL_CONTENT[key] || DEFAULT_CONTENT;
@@ -2843,6 +2846,7 @@ QUESTIONS_OUVERTES["LRB"] = LRB_QUESTIONS_OUVERTES;
 
 // TP ARH RNCP41366 — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["ARH41366"] = ARH41366_QUESTIONS_OUVERTES;
+QUESTIONS_OUVERTES["ECSR"] = ECSR_QUESTIONS_OUVERTES;
 
 QUESTIONS_OUVERTES["Assistant de Direction"] = {
   debut: [
@@ -3170,6 +3174,8 @@ export function getQuestionsOuvertes(
   const presetDebut = preset?.questionsOuvertesDebut?.filter(q => q.question?.trim()) ?? [];
   const presetFin = preset?.questionsOuvertesFin?.filter(q => q.question?.trim()) ?? [];
   if (presetDebut.length && presetFin.length) return { debut: presetDebut, fin: presetFin };
+  // TP ECSR : 10 questions propres au métier, réponses humanisées par apprenti (ecsrPositionnementHumanized).
+  if (isECSRPositionnement(formationIntitule)) return ECSR_QUESTIONS_OUVERTES;
   const key = getContentKey(formationIntitule);
   const hasSpecificContent = !!QUESTIONS_OUVERTES[key];
   const source = QUESTIONS_OUVERTES[key] || DEFAULT_QUESTIONS_OUVERTES;
@@ -3271,6 +3277,12 @@ export function generateStagiaireOpenAnswers(
   // (une copie différente par stagiaire, accords selon la civilité du formulaire).
   // IA – intégrer les outils d'IA 21 h : moteur humanisé (une copie différente par stagiaire).
   // TP ARH RNCP41366 : moteur humanisé (une copie différente par apprenti, rang dans la session).
+  // TP ECSR : moteur humanisé (une copie différente par apprenti, rang dans la session).
+  if (isECSRPositionnement(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoEcsr = getECSRAutoAnswers(stagiaireInfo?.nom, stagiaireInfo?.prenom, stagiaireInfo?.civilite, isDebut, Math.max(1, questions.length), stagiaireIndex);
+    return toAnswers(autoEcsr.reponses, autoEcsr.scores);
+  }
+
   if (isARH41366Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
     const autoArh = getARH41366AutoAnswers(
       stagiaireInfo?.nom,

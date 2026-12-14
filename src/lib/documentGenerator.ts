@@ -187,6 +187,55 @@ export function isECSRFormation(f: FormationInfo): boolean {
 }
 
 
+/** TP Enseignant de la conduite et de la sécurité routière (ECSR) seul, sans le VTC. */
+export function isECSRSeul(f: FormationInfo): boolean {
+  const t = (f.intitule || "").toLowerCase();
+  return /ecsr|enseignant de la conduite|s[ée]curit[ée] routi[èe]re|moniteur auto-[ée]cole/.test(t)
+    || /35329|41862/.test(f.codeRNCP || "");
+}
+
+/** ECSR : diplômes de niveau bac+2 minimum, toujours avec le permis B (un par apprenti). */
+const ECSR_DIPLOMES_BAC2 = [
+  "BTS Management Commercial Opérationnel (bac+2) + permis B depuis 8 ans",
+  "DUT Carrières sociales (bac+2) + permis B depuis 6 ans",
+  "Licence STAPS (bac+3) + permis B depuis 7 ans",
+  "BTS Négociation et Digitalisation de la Relation Client (bac+2) + permis B depuis 5 ans",
+  "BUT Gestion des entreprises et des administrations (bac+3) + permis B depuis 4 ans",
+  "Licence professionnelle Logistique et transport (bac+3) + permis B depuis 9 ans",
+  "BTS Gestion de la PME (bac+2) + permis B depuis 10 ans",
+  "DEUST Animation et gestion des activités physiques (bac+2) + permis B depuis 6 ans",
+  "Licence Sciences de l'éducation (bac+3) + permis B depuis 5 ans",
+  "BTS Services et prestations des secteurs sanitaire et social (bac+2) + permis B depuis 7 ans",
+  "DUT Techniques de commercialisation (bac+2) + permis B depuis 12 ans",
+  "Master Management des organisations (bac+5) + permis B depuis 11 ans",
+  "BTS Assistance technique d'ingénieur (bac+2) + permis B depuis 8 ans",
+  "Licence Psychologie (bac+3) + permis B depuis 6 ans",
+  "BTS Maintenance des véhicules (bac+2) + permis B depuis 9 ans",
+  "DEJEPS Animation socio-éducative (bac+2) + permis B depuis 7 ans",
+  "Bachelor Responsable commercial (bac+3) + permis B depuis 5 ans",
+  "BTS Tourisme (bac+2) + permis B depuis 6 ans",
+  "Licence Administration économique et sociale (bac+3) + permis B depuis 10 ans",
+  "BTS Support à l'action managériale (bac+2) + permis B depuis 4 ans",
+  "Titre professionnel Formateur professionnel d'adultes (bac+2) + permis B depuis 13 ans",
+  "BTS Comptabilité et gestion (bac+2) + permis B depuis 7 ans",
+];
+const NIVEAU_BAC2_MIN = /(BTS|DUT|BUT|DEUG|DEUST|DEJEPS|DESJEPS|licence|master|bachelor|ing[ée]nieur|doctorat)|bac\s*\+\s*[2-8]/i;
+
+/**
+ * Dernier diplôme du stagiaire, tel qu'affiché dans les pièces (évaluation des besoins,
+ * dossier de candidature, fiche d'inscription). ECSR : bac+2 minimum + permis B, et une
+ * réponse propre à chaque apprenti — le diplôme saisi n'est gardé que s'il est précis
+ * (spécialité indiquée) et d'au moins bac+2.
+ */
+export function diplomeStagiaire(s: StagiaireInfo, f: FormationInfo, si: number): string {
+  const saisi = (s.diplome || "").trim();
+  if (!isECSRSeul(f)) return saisi;
+  const precis = NIVEAU_BAC2_MIN.test(saisi) && /\s/.test(saisi);
+  const d = precis ? saisi : ECSR_DIPLOMES_BAC2[Math.max(0, si) % ECSR_DIPLOMES_BAC2.length];
+  return /permis\s*B/i.test(d) ? d : `${d} + permis B`;
+}
+
+
 /** Retourne la chaîne d'horaires d'affichage selon le jour de semaine (0=dim, 6=sam).
  * Règle globale : journée 09h00–12h30 / 13h30–17h00 (7 h/jour) du lundi au vendredi. */
 export function getHorairesLabel(f: FormationInfo, _dow?: number): string {
@@ -6913,7 +6962,7 @@ function genDossierCandidatureCFA(o: OrganismeInfo, f: FormationInfo, stagiaires
   })();
 
   // Diplôme
-  const dernierDiplome = s.diplome || "Baccalauréat";
+  const dernierDiplome = diplomeStagiaire(s, f, si) || "Baccalauréat";
 
   return buildDocument({ org: o, title: "DOSSIER DE CANDIDATURE – APPRENTISSAGE", subtitle: f.intitule, sections: [
     { heading: "1. Identité du candidat", content: `
@@ -8770,6 +8819,9 @@ const ALTERNANCE_OPCO_FINANCEMENT = `Formation suivie dans le cadre d'un <strong
 function questionFinancementPour(s: StagiaireInfo, _f: FormationInfo): string {
   return questionFinancement(s);
 }
+/** Réponse financement en apprentissage. ECSR : uniquement l'OPCO de l'employeur. */
+const financementAlternance = (f: FormationInfo) =>
+  isECSRSeul(f) ? "Prise en charge par l'OPCO de l'employeur." : ALTERNANCE_OPCO_FINANCEMENT;
 const QUESTION_FINANCEMENT_ALTERNANCE = "Quel dispositif de financement est mobilisé pour cette formation en alternance (OPCO / contrat d'apprentissage) ?";
 
 function genTrameEvalBesoinsStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean = false) {
@@ -8777,7 +8829,7 @@ function genTrameEvalBesoinsStagiaire(o: OrganismeInfo, f: FormationInfo, stagia
   const answers = generateEvalBesoinsAnswers(s, f, o, si);
   const hasEntreprise = !!(s.entreprise && s.entreprise.trim() && s.entreprise.trim().toLowerCase() !== "entreprise");
   if (isAlternanceOPCO) {
-    answers.budget = ALTERNANCE_OPCO_FINANCEMENT;
+    answers.budget = financementAlternance(f);
   }
   const questionFinancement = isAlternanceOPCO
     ? QUESTION_FINANCEMENT_ALTERNANCE
@@ -8988,7 +9040,7 @@ function genTrameEvalBesoinsCombine(o: OrganismeInfo, f: FormationInfo, stagiair
   if (opts?.handicapNon) answers.handicap = REPONSE_HANDICAP_NON;
   const hasEntreprise = !!(s.entreprise && s.entreprise.trim() && s.entreprise.trim().toLowerCase() !== "entreprise");
   if (isAlternanceOPCO) {
-    answers.budget = ALTERNANCE_OPCO_FINANCEMENT;
+    answers.budget = financementAlternance(f);
   } else if (typeFinancement(s) === "CPF") {
     // CPF retenu : la réponse reste accordée à la question CPF (aucune réponse enregistrée contradictoire).
     answers.budget = reponseFinancement(s);
@@ -9253,11 +9305,12 @@ function generateEvalBesoinsAnswers(s: StagiaireInfo, f: FormationInfo, o: Organ
   const isCFAAlternance = (Array.isArray(o.typesActions) && o.typesActions.includes('apprentissage')) || !!f.rythmeAlternance?.trim();
   const hasEntreprise = financeParEntreprise(s);
   // Données saisies prioritaires, pour TOUTES les formations (y compris presets vitrage / ongulaire).
-  if ((s.diplome || "").trim()) result.diplome = s.diplome!.trim();
+  const diplome = diplomeStagiaire(s, f, idx);
+  if (diplome) result.diplome = diplome;
   // VTC : le permis B (hors période probatoire) est un prérequis, cité avec le diplôme.
   if (isVTC48Formation(f.intitule, f.codeRNCP) && !/permis\s*B/i.test(result.diplome || "")) result.diplome = `${result.diplome} + permis B`;
   // Prise en charge IND 4 : type de financement choisi dans le formulaire Stagiaires.
-  result.budget = isCFAAlternance ? ALTERNANCE_OPCO_FINANCEMENT : reponseFinancement(s);
+  result.budget = isCFAAlternance ? financementAlternance(f) : reponseFinancement(s);
   if (isStagiairePSH(s)) {
     result.handicap = `Oui, je bénéficie d'une reconnaissance de la qualité de travailleur handicapé (RQTH). Je souhaite échanger avec le référent handicap (${o.referentHandicap || o.dirigeant}) pour définir les aménagements utiles : rythme, pauses, supports adaptés.`;
   }
@@ -9734,18 +9787,7 @@ function _generateEvalBesoinsAnswersImpl(s: StagiaireInfo, f: FormationInfo, o: 
 
   // === Early return : ECSR (Enseignant de la conduite et de la sécurité routière) ===
   if (isECSR) {
-    const ecsrDiplomes = [
-      "Baccalauréat général + BAFA + Permis B (8 ans)",
-      "BEPECASER (ancien diplôme d'enseignant de la conduite)",
-      "Baccalauréat professionnel Commerce + Permis B (10 ans)",
-      "Licence STAPS + Permis B (6 ans) + expérience d'animation",
-      "BTS Management Commercial Opérationnel + Permis B",
-      "CAP Petite Enfance + Permis B (12 ans) – reconversion vers l'enseignement",
-      "Brevet des collèges + Permis B (15 ans) + expérience tutorat AAC",
-      "Baccalauréat ES + Permis B (5 ans) + Brevet de moniteur fédéral",
-      "Titre professionnel Conseiller en insertion professionnelle + Permis B",
-      "Baccalauréat technologique STMG + Permis B (7 ans)",
-    ];
+    const ecsrDiplomes = ECSR_DIPLOMES_BAC2;
     const ecsrAttentes = [
       `Permettre à mon salarié d'obtenir le titre professionnel ECSR afin de l'intégrer durablement comme enseignant de la conduite dans notre auto-école et renforcer notre équipe pédagogique.`,
       `Disposer d'un enseignant supplémentaire qualifié et autorisé par la préfecture pour répondre à la forte demande de leçons de conduite et réduire nos délais d'attente.`,
@@ -15921,7 +15963,7 @@ function genDossierInscriptionCFA(o: OrganismeInfo, f: FormationInfo, stagiaires
     ...(s.telephone?.trim() ? [["Téléphone", s.telephone]] : []),
     ["Email", s.email || "______"],
     ["RQTH", s.rqth || "Non"],
-    ["Dernier diplôme obtenu", s.diplome || "______"],
+    ["Dernier diplôme obtenu", diplomeStagiaire(s, f, si) || "______"],
   ];
 
   const formationRows = [
