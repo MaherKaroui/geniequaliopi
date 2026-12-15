@@ -3,6 +3,9 @@ import { readFileSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { PDFDocument } from "pdf-lib";
 import { grouperSessions, type EdofCandidat } from "@/lib/edofAuto/candidats";
+import { vi } from "vitest";
+// les grilles retracent chaque lettre au stylo : génération plus longue que le délai par défaut
+vi.setConfig({ testTimeout: 30000 });
 import type { ContexteRS7650 } from "@/lib/edofAuto/rs7650Pdf";
 import { definirChargeurPolices } from "@/lib/edofAuto/manuscrit";
 import { estGotrm, genererSessionGotrm, planGotrm, valeursConvocationCandidat } from "@/lib/edofAuto/gotrm";

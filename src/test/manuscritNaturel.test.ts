@@ -9,7 +9,7 @@ describe("présentation manuscrite des grilles", () => {
     const page = pdf.addPage();
     const dessin = vi.spyOn(page, "drawText");
     const e: Ecriture = { police, echelle: 1, encre: rgb(0.07, 0.2, 0.68), graine: 42,
-      jeu: new Set(police.getCharacterSet()), ratures: false, naturel: true };
+      jeu: new Set(police.getCharacterSet()), ratures: false, naturel: true, echelleStylo: 1 };
     ecrireManuscrit(page, e, "Une ligne lisible au stylo", 40, 300, 10);
     const premier = dessin.mock.calls.map(([texte, options]) => ({ texte, ...options }));
     dessin.mockClear();

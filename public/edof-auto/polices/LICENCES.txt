@@ -4,3 +4,5 @@ et redistribution autorisées. Familles : Annie Use Your Telescope, Calligraffit
 Indie Flower, Just Me Again Down Here, La Belle Aurore, Loved by the King, Nothing You Could Do,
 Over the Rainbow, Reenie Beanie, Shadows Into Light, Sue Ellen Francisco, Waiting for the Sunrise, Zeyada.
 carlito.ttf : Carlito (métriques Calibri), SIL Open Font License 1.1
+biroscript.ttf : Biro Script reduced, (c) 2007 Ingo Zimmermann / ingoFonts (www.ingofonts.com), licence utilisateur ingoFonts
+(fichier fourni par l'utilisateur ; non redistribuable hors de cette licence). Lettres A-Z a-z uniquement.

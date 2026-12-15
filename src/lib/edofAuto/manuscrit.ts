@@ -64,13 +64,22 @@ export interface Ecriture {
   naturel: boolean;
   /** police ouverte par fontkit : contours des lettres retracés un par un (grilles GOTRM) */
   trace?: TraceLettres;
+  /** police « stylo bille » fournie par l'utilisateur (lettres A-Z a-z seulement) et son facteur de taille */
+  stylo?: TraceLettres;
+  echelleStylo: number;
 }
+
+/** Police stylo bille des grilles GOTRM (Biro Script reduced, fournie par l'utilisateur le 15/12/2026). */
+const POLICE_STYLO = "biroscript.ttf";
+const LETTRE = /^[A-Za-z]$/;
 
 interface TraceLettres {
   unitsPerEm: number;
-  layout(s: string): { glyphs: { path: { commands: { command: string; args: number[] }[] } }[]; positions: { xAdvance: number; xOffset: number; yOffset: number }[] };
+  layout(s: string): { glyphs: { path: { commands: { command: string; args: number[] }[] }; bbox?: { minX: number; maxX: number; maxY: number } }[]; positions: { xAdvance: number; xOffset: number; yOffset: number }[] };
 }
 
+/** Polices déjà ouvertes pour le tracé (une ouverture par fichier, pas par document). */
+const policesOuvertes = new WeakMap<Uint8Array, TraceLettres>();
 const REFERENCE = "Taille entretien rasage de barbe 12";
 
 /** Écriture d'un scripteur intégrée au PDF (police complète). */
@@ -80,11 +89,25 @@ export async function ecriture(pdf: PDFDocument, cle: string, options: { naturel
   const octets = await octetsPolice(policeDe(cle));
   const police = await pdf.embedFont(octets);
   let trace: TraceLettres | undefined;
+  let stylo: TraceLettres | undefined;
+  let echelleStylo = 1;
   if (options.naturel) {
-    try { trace = (fontkit as unknown as { create(b: Uint8Array): TraceLettres }).create(octets); } catch { trace = undefined; }
+    const ouvrir = (b: Uint8Array) => {
+      let t = policesOuvertes.get(b);
+      if (!t) policesOuvertes.set(b, t = (fontkit as unknown as { create(b: Uint8Array): TraceLettres }).create(b));
+      return t;
+    };
+    try { trace = ouvrir(octets); } catch { trace = undefined; }
+    if (trace) { try { stylo = ouvrir(await octetsPolice(POLICE_STYLO)); } catch { stylo = undefined; } }
   }
   const ref = (await pdf.embedFont(StandardFonts.HelveticaOblique)).widthOfTextAtSize(REFERENCE, 10);
   const echelle = Math.min(1.45, Math.max(0.72, ref / police.widthOfTextAtSize(REFERENCE, 10)));
+  if (stylo) {
+    // les lettres de la police stylo occupent la même largeur que celles de la police mesurée
+    const lettres = REFERENCE.replace(/[^A-Za-z]/g, "");
+    const w = [...lettres].reduce((t, ch) => t + stylo!.layout(ch).positions[0].xAdvance, 0) * 10 / stylo.unitsPerEm;
+    echelleStylo = Math.min(1.7, Math.max(0.7, police.widthOfTextAtSize(lettres, 10) / w));
+  }
   const r = rng(`encre|${cle}`);
   r(); // premier tirage : l'encre (encreDe)
   return {
@@ -94,7 +117,7 @@ export async function ecriture(pdf: PDFDocument, cle: string, options: { naturel
     jeu: new Set(police.getCharacterSet()),
     ratures: faitDesRatures(cle),
     naturel: options.naturel === true,
-    trace,
+    trace, stylo, echelleStylo,
   };
 }
 
@@ -177,6 +200,65 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
  * appuyée et les mots ne sont pas espacés au cordeau. Tout est tiré de la graine : régénérer
  * donne le même tracé.
  */
+type Commande = { command: string; args: number[] };
+interface LettreTracee { commandes: Commande[]; k: number; xAdvance: number; xOffset: number; yOffset: number }
+
+/** Trait fin fermé (accent tracé à la main), en unités de la police. */
+const trait = (x1: number, y1: number, x2: number, y2: number, ep = 22): Commande[] => {
+  const l = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / l * ep, ny = (x2 - x1) / l * ep;
+  return [
+    { command: "moveTo", args: [x1 + nx, y1 + ny] }, { command: "lineTo", args: [x2 + nx, y2 + ny] },
+    { command: "lineTo", args: [x2 - nx, y2 - ny] }, { command: "lineTo", args: [x1 - nx, y1 - ny] }, { command: "closePath", args: [] },
+  ];
+};
+/** Accents de la police stylo (elle n'a que les lettres) : petits traits posés au-dessus de la lettre. */
+function accent(marque: string, b: { minX: number; maxX: number; maxY: number }): Commande[] {
+  const c = (b.minX + b.maxX) / 2 + 25, h = b.maxY + 45;
+  switch (marque) {
+    case "\u0301": return trait(c - 35, h, c + 70, h + 135);
+    case "\u0300": return trait(c - 75, h + 135, c + 25, h);
+    case "\u0302": return [...trait(c - 80, h, c, h + 115), ...trait(c, h + 115, c + 85, h + 5)];
+    case "\u0308": return [...trait(c - 75, h + 30, c - 50, h + 70, 20), ...trait(c + 45, h + 30, c + 70, h + 70, 20)];
+    case "\u0327": return [...trait(c - 20, 5, c - 5, -75, 18), ...trait(c - 5, -75, c - 75, -130, 18)];
+    default: return [];
+  }
+}
+/** Lettres du mot : police stylo pour A-Z a-z (accents tracés à part), police d'origine pour chiffres et ponctuation. */
+const glyphesCache = new WeakMap<TraceLettres, Map<string, ReturnType<TraceLettres["layout"]>>>();
+/** Mise en forme d'un caractère seul, gardée en mémoire (une police = quelques dizaines de lettres). */
+function unCaractere(f: TraceLettres, ch: string) {
+  let m = glyphesCache.get(f);
+  if (!m) glyphesCache.set(f, m = new Map());
+  let l = m.get(ch);
+  if (!l) m.set(ch, l = f.layout(ch));
+  return l;
+}
+function lettresDuMot(e: Ecriture, f: TraceLettres, mot: string, k: number): LettreTracee[] {
+  const s = e.stylo;
+  if (!s) {
+    const { glyphs, positions } = f.layout(mot);
+    return glyphs.map((g, i) => ({ commandes: g.path.commands, k, ...positions[i] }));
+  }
+  const ks = k * f.unitsPerEm / s.unitsPerEm * e.echelleStylo;
+  const out: LettreTracee[] = [];
+  for (const ch of mot.replace(/œ/g, "oe").replace(/Œ/g, "OE")) {
+    const nfd = ch.normalize("NFD"), base = nfd[0];
+    if (ch === "/") {
+      out.push({ commandes: trait(10, -70, 350, 640, 20), k: ks, xAdvance: 380, xOffset: 0, yOffset: 0 });
+    } else if (LETTRE.test(base)) {
+      const { glyphs, positions } = unCaractere(s, base);
+      const g = glyphs[0], b = g.bbox ?? { minX: 0, maxX: positions[0].xAdvance, maxY: 400 };
+      const commandes = [...g.path.commands];
+      for (const m of nfd.slice(1)) commandes.push(...accent(m, b));
+      out.push({ commandes, k: ks, ...positions[0] });
+    } else {
+      const { glyphs, positions } = unCaractere(f, ch);
+      glyphs.forEach((g, i) => out.push({ commandes: g.path.commands, k, ...positions[i] }));
+    }
+  }
+  return out;
+}
+
 function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x0: number, y0: number, sz: number, r: () => number, espaceFinal = true): number {
   const k = sz / f.unitsPerEm;
   const pente = (r() - 0.5) * 0.022;                 // la ligne monte ou descend
@@ -190,15 +272,20 @@ function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x
     // d'un mot à l'autre : la main se repose, la taille et l'appui changent un peu
     const tailleMot = 0.965 + r() * 0.07;
     base = base * 0.5 + (r() - 0.5) * sz * 0.07;
-    const { glyphs, positions } = f.layout(mot);
     const debutMot = cx;
-    glyphs.forEach((g, i) => {
-      const pos = positions[i];
+    const lettres = lettresDuMot(e, f, mot, k);
+    // largeur réelle proche de la largeur mesurée : le mot est resserré plutôt que de manger l'espace suivant
+    const prevu = e.police.widthOfTextAtSize(mot, sz) * 1.03;
+    const brut = lettres.reduce((t, g) => t + g.xAdvance * g.k, 0) * tailleMot * 1.03;
+    const serre = Math.min(1, prevu / (brut || 1));
+    lettres.forEach((g) => {
+      const pos = g;
+      const k = g.k;
       // d'une lettre à l'autre : variations liées (la main ne saute pas), jamais deux fois pareil
       penche = penche * 0.6 + (pencheLigne + (r() - 0.5) * 0.16) * 0.4;
       haut = haut * 0.5 + (0.95 + r() * 0.1) * 0.5;
       pression = pression * 0.6 + (0.8 + r() * 0.2) * 0.4;
-      const large = 0.95 + r() * 0.1;
+      const large = (0.95 + r() * 0.1) * serre;
       const rot = (r() - 0.5) * 0.07;
       const a1 = (0.012 + r() * 0.016) * sz, a2 = (0.01 + r() * 0.014) * sz;
       const f1 = 5.5 + r() * 4, f2 = 4.5 + r() * 4, p1 = r() * 6.28, p2 = r() * 6.28;
@@ -216,7 +303,7 @@ function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x
         return `${xr.toFixed(2)} ${(-yr).toFixed(2)}`;  // SVG : y vers le bas
       };
       const d: string[] = [];
-      for (const c of g.path.commands) {
+      for (const c of g.commandes) {
         const a = c.args;
         if (c.command === "moveTo") d.push(`M${pt(a[0], a[1])}`);
         else if (c.command === "lineTo") d.push(`L${pt(a[0], a[1])}`);
@@ -234,8 +321,6 @@ function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x
       }
       cx += pos.xAdvance * k * tailleMot * large + (r() - 0.5) * sz * 0.03;
     });
-    // largeur réelle proche de la largeur mesurée : le texte reste dans sa zone
-    const prevu = e.police.widthOfTextAtSize(mot, sz) * 1.03;
     if (cx - debutMot > prevu) cx = debutMot + prevu;
     fin = cx;
     cx += espace * (0.85 + r() * 0.3);
