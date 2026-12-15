@@ -134,8 +134,10 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
     // Faute barrée : le premier mot est mal parti, barré, puis réécrit juste à côté.
     const faux = motFautif(r, t.split(" ")[0] || "");
     if (faux) {
-      page.drawText(faux, { x: cx, y, size: sz, font: e.police, color: e.encre });
-      const w = e.police.widthOfTextAtSize(faux, sz);
+      // Grilles au stylo : le mot barré est lui aussi retracé lettre par lettre, pas posé en police.
+      const fin = e.naturel && e.trace ? tracerAuStylo(page, e, e.trace, faux, cx, y, sz, r, false) : 0;
+      if (!fin) page.drawText(faux, { x: cx, y, size: sz, font: e.police, color: e.encre });
+      const w = fin ? fin - cx : e.police.widthOfTextAtSize(faux, sz);
       barrer(page, e, r, cx, y, w, sz);
       cx += w + espace * 1.4;
     }
@@ -175,12 +177,13 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
  * appuyée et les mots ne sont pas espacés au cordeau. Tout est tiré de la graine : régénérer
  * donne le même tracé.
  */
-function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x0: number, y0: number, sz: number, r: () => number) {
+function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x0: number, y0: number, sz: number, r: () => number, espaceFinal = true): number {
   const k = sz / f.unitsPerEm;
   const pente = (r() - 0.5) * 0.022;                 // la ligne monte ou descend
   const phase = r() * Math.PI * 2, phase2 = r() * Math.PI * 2;
   const pencheLigne = (r() - 0.5) * 0.09;            // penchée propre à la ligne
   let cx = x0, pression = 0.9, penche = pencheLigne, haut = 1, base = 0;
+  let fin = x0;
   const espace = e.police.widthOfTextAtSize(" ", sz);
   for (const mot of t.split(" ")) {
     if (!mot) { cx += espace; continue; }
@@ -234,8 +237,10 @@ function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x
     // largeur réelle proche de la largeur mesurée : le texte reste dans sa zone
     const prevu = e.police.widthOfTextAtSize(mot, sz) * 1.03;
     if (cx - debutMot > prevu) cx = debutMot + prevu;
+    fin = cx;
     cx += espace * (0.85 + r() * 0.3);
   }
+  return espaceFinal ? cx : fin;
 }
 
 /** Le mot tel qu'un stagiaire le commence avant de se reprendre : lettres inversées, lettre doublée ou mot laissé en plan. */
