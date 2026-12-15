@@ -82,7 +82,7 @@ export function contenuGrille1(cle: string, rang = 0, reussi = true) {
 
 export async function remplirGrille1Gotrm(modele: Uint8Array | ArrayBuffer, c: { nom: string; prenom: string; identifiant?: string; cle: string; rang?: number; reussi?: boolean }): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(modele);
-  const e = await ecriture(pdf, ECRITURE_PV);
+  const e = await ecriture(pdf, ECRITURE_PV, { naturel: true });
   const pages = pdf.getPages();
   const a = new Plume(pages[0], e);
   a.texte(c.nom.toUpperCase(), 100, 617, 16, 220);

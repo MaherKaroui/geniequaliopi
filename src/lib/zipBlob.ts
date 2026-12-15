@@ -17,7 +17,9 @@ export function zipEnBlob(zip: JSZip, onPourcent?: (pourcent: number) => void): 
     let taille = 0;
     const vider = () => {
       if (!tampon.length) return;
-      parts.push(new Blob(tampon));
+      // JSZip fournit des Uint8Array sur des ArrayBuffer ordinaires ; l'annotation
+      // générique de TypeScript élargit sinon leur tampon à SharedArrayBuffer.
+      parts.push(new Blob(tampon as Uint8Array<ArrayBuffer>[]));
       tampon = [];
       taille = 0;
     };

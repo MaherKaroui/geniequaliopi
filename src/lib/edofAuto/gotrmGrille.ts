@@ -106,7 +106,7 @@ export function contenuGrille(cle: string, rep: ReponsesGrille = {}, rang?: numb
 export async function remplirGrilleGotrm(modele: Uint8Array | ArrayBuffer, c: { nom: string; prenom: string; identifiant?: string; cle: string; rang?: number },
   rep: ReponsesGrille = {}, signaturesJury: (Uint8Array | undefined)[] = []): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(modele);
-  const e = await ecriture(pdf, ECRITURE_PV);
+  const e = await ecriture(pdf, ECRITURE_PV, { naturel: true });
   const [p1, , p3] = pdf.getPages();
   const a = new Plume(p1, e);
   a.texte(c.nom.toUpperCase(), 130, 618, 14, 220);

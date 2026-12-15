@@ -60,12 +60,14 @@ export interface Ecriture {
   jeu: Set<number>;
   /** ce scripteur barre parfois un mot mal parti (un stagiaire sur trois environ) */
   ratures: boolean;
+  /** tracé renforcé pour les grilles GOTRM : ligne, espace et pression du stylo moins réguliers */
+  naturel: boolean;
 }
 
 const REFERENCE = "Taille entretien rasage de barbe 12";
 
 /** Écriture d'un scripteur intégrée au PDF (police complète). */
-export async function ecriture(pdf: PDFDocument, cle: string): Promise<Ecriture> {
+export async function ecriture(pdf: PDFDocument, cle: string, options: { naturel?: boolean } = {}): Promise<Ecriture> {
   pdf.registerFontkit(fontkit);
   // Police complète : le sous-ensemble de pdf-lib perd les accents (glyphes composés é = e + ´).
   const police = await pdf.embedFont(await octetsPolice(policeDe(cle)));
@@ -79,6 +81,7 @@ export async function ecriture(pdf: PDFDocument, cle: string): Promise<Ecriture>
     graine: Math.floor(r() * 1e6),
     jeu: new Set(police.getCharacterSet()),
     ratures: faitDesRatures(cle),
+    naturel: options.naturel === true,
   };
 }
 
@@ -94,7 +97,7 @@ export function propreManuscrit(e: Ecriture, s: string): string {
 
 /** Largeur du texte au corps donné (échelle comprise). */
 export const largeurManuscrit = (e: Ecriture, s: string, taille: number) =>
-  e.police.widthOfTextAtSize(propreManuscrit(e, s), taille * e.echelle);
+  e.police.widthOfTextAtSize(propreManuscrit(e, s), taille * e.echelle) * (e.naturel ? 1.045 : 1);
 
 /** Corps ramené pour tenir dans `max` points de large. */
 export function tailleQuiTient(e: Ecriture, s: string, taille: number, max?: number) {
@@ -124,15 +127,23 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
       cx += w + espace * 1.4;
     }
   }
+  // Une vraie ligne n'est pas posée sur un rail : le poignet dérive très légèrement,
+  // les espaces respirent et la bille laisse une encre un peu plus ou moins dense.
+  // Ces variations restent réservées aux grilles GOTRM et déterministes à la régénération.
+  const pente = e.naturel ? (r() - 0.5) * 0.016 : 0;
   for (const mot of t.split(" ")) {
     if (mot) {
+      const tailleMot = sz * (e.naturel ? 0.955 + r() * 0.09 : 0.97 + r() * 0.06);
+      const decalage = (r() - 0.5) * sz * (e.naturel ? 0.14 : 0.09) + (cx - x) * pente;
       page.drawText(mot, {
-        x: cx, y: y + (r() - 0.5) * sz * 0.09, size: sz * (0.97 + r() * 0.06),
-        font: e.police, color: e.encre, rotate: degrees((r() - 0.5) * 2.2),
+        x: cx, y: y + decalage, size: tailleMot,
+        font: e.police, color: e.encre, rotate: degrees((r() - 0.5) * (e.naturel ? 3 : 2.2)),
+        opacity: e.naturel ? 0.86 + r() * 0.14 : 1,
       });
-      cx += e.police.widthOfTextAtSize(mot, sz);
+      cx += e.police.widthOfTextAtSize(mot, e.naturel ? tailleMot : sz);
+      if (e.naturel) cx += (r() - 0.5) * sz * 0.022;
     }
-    cx += espace;
+    cx += espace * (e.naturel ? 0.88 + r() * 0.24 : 1);
   }
 }
 
