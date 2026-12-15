@@ -62,6 +62,13 @@ export interface Ecriture {
   ratures: boolean;
   /** tracé renforcé pour les grilles GOTRM : ligne, espace et pression du stylo moins réguliers */
   naturel: boolean;
+  /** police ouverte par fontkit : contours des lettres retracés un par un (grilles GOTRM) */
+  trace?: TraceLettres;
+}
+
+interface TraceLettres {
+  unitsPerEm: number;
+  layout(s: string): { glyphs: { path: { commands: { command: string; args: number[] }[] } }[]; positions: { xAdvance: number; xOffset: number; yOffset: number }[] };
 }
 
 const REFERENCE = "Taille entretien rasage de barbe 12";
@@ -70,7 +77,12 @@ const REFERENCE = "Taille entretien rasage de barbe 12";
 export async function ecriture(pdf: PDFDocument, cle: string, options: { naturel?: boolean } = {}): Promise<Ecriture> {
   pdf.registerFontkit(fontkit);
   // Police complète : le sous-ensemble de pdf-lib perd les accents (glyphes composés é = e + ´).
-  const police = await pdf.embedFont(await octetsPolice(policeDe(cle)));
+  const octets = await octetsPolice(policeDe(cle));
+  const police = await pdf.embedFont(octets);
+  let trace: TraceLettres | undefined;
+  if (options.naturel) {
+    try { trace = (fontkit as unknown as { create(b: Uint8Array): TraceLettres }).create(octets); } catch { trace = undefined; }
+  }
   const ref = (await pdf.embedFont(StandardFonts.HelveticaOblique)).widthOfTextAtSize(REFERENCE, 10);
   const echelle = Math.min(1.45, Math.max(0.72, ref / police.widthOfTextAtSize(REFERENCE, 10)));
   const r = rng(`encre|${cle}`);
@@ -82,6 +94,7 @@ export async function ecriture(pdf: PDFDocument, cle: string, options: { naturel
     jeu: new Set(police.getCharacterSet()),
     ratures: faitDesRatures(cle),
     naturel: options.naturel === true,
+    trace,
   };
 }
 
@@ -127,6 +140,7 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
       cx += w + espace * 1.4;
     }
   }
+  if (e.naturel && e.trace) { tracerAuStylo(page, e, e.trace, t, cx, y, sz, r); return; }
   // Une vraie ligne n'est pas posée sur un rail : le poignet dérive très légèrement,
   // les espaces respirent et la bille laisse une encre un peu plus ou moins dense.
   // Ces variations restent réservées aux grilles GOTRM et déterministes à la régénération.
@@ -151,6 +165,76 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
       if (e.naturel) cx += (r() - 0.5) * sz * 0.022;
     }
     cx += espace * (e.naturel ? 0.92 + r() * 0.18 : 1);
+  }
+}
+
+/**
+ * Tracé au stylo, lettre par lettre : le contour de chaque lettre est redessiné avec sa propre
+ * déformation (penchée, hauteur, largeur, tremblé de la main), de sorte que deux « e » ne sont
+ * jamais identiques ; la ligne monte ou descend doucement, l'encre de la bille est plus ou moins
+ * appuyée et les mots ne sont pas espacés au cordeau. Tout est tiré de la graine : régénérer
+ * donne le même tracé.
+ */
+function tracerAuStylo(page: PDFPage, e: Ecriture, f: TraceLettres, t: string, x0: number, y0: number, sz: number, r: () => number) {
+  const k = sz / f.unitsPerEm;
+  const pente = (r() - 0.5) * 0.022;                 // la ligne monte ou descend
+  const phase = r() * Math.PI * 2, phase2 = r() * Math.PI * 2;
+  const pencheLigne = (r() - 0.5) * 0.09;            // penchée propre à la ligne
+  let cx = x0, pression = 0.9, penche = pencheLigne, haut = 1, base = 0;
+  const espace = e.police.widthOfTextAtSize(" ", sz);
+  for (const mot of t.split(" ")) {
+    if (!mot) { cx += espace; continue; }
+    // d'un mot à l'autre : la main se repose, la taille et l'appui changent un peu
+    const tailleMot = 0.965 + r() * 0.07;
+    base = base * 0.5 + (r() - 0.5) * sz * 0.07;
+    const { glyphs, positions } = f.layout(mot);
+    const debutMot = cx;
+    glyphs.forEach((g, i) => {
+      const pos = positions[i];
+      // d'une lettre à l'autre : variations liées (la main ne saute pas), jamais deux fois pareil
+      penche = penche * 0.6 + (pencheLigne + (r() - 0.5) * 0.16) * 0.4;
+      haut = haut * 0.5 + (0.95 + r() * 0.1) * 0.5;
+      pression = pression * 0.6 + (0.8 + r() * 0.2) * 0.4;
+      const large = 0.95 + r() * 0.1;
+      const rot = (r() - 0.5) * 0.07;
+      const a1 = (0.012 + r() * 0.016) * sz, a2 = (0.01 + r() * 0.014) * sz;
+      const f1 = 5.5 + r() * 4, f2 = 4.5 + r() * 4, p1 = r() * 6.28, p2 = r() * 6.28;
+      const dy = base + (cx - x0) * pente + Math.sin((cx - x0) / 55 + phase) * sz * 0.05
+        + Math.sin((cx - x0) / 17 + phase2) * sz * 0.018 + (r() - 0.5) * sz * 0.035;
+      const cos = Math.cos(rot), sin = Math.sin(rot);
+      const pt = (px: number, py: number) => {
+        let X = (px + pos.xOffset) * k * tailleMot * large, Y = (py + pos.yOffset) * k * tailleMot * haut;
+        // tremblé doux de la main sur le contour
+        const u = X / sz, v = Y / sz;
+        X += a1 * Math.sin(f1 * v + p1) + a2 * 0.5 * Math.sin(f2 * u + p2);
+        Y += a2 * Math.sin(f2 * u + p2) + a1 * 0.4 * Math.sin(f1 * v + p1 + 1.3);
+        X += Y * penche;                                 // penchée
+        const xr = X * cos - Y * sin, yr = X * sin + Y * cos;
+        return `${xr.toFixed(2)} ${(-yr).toFixed(2)}`;  // SVG : y vers le bas
+      };
+      const d: string[] = [];
+      for (const c of g.path.commands) {
+        const a = c.args;
+        if (c.command === "moveTo") d.push(`M${pt(a[0], a[1])}`);
+        else if (c.command === "lineTo") d.push(`L${pt(a[0], a[1])}`);
+        else if (c.command === "quadraticCurveTo") d.push(`Q${pt(a[0], a[1])} ${pt(a[2], a[3])}`);
+        else if (c.command === "bezierCurveTo") d.push(`C${pt(a[0], a[1])} ${pt(a[2], a[3])} ${pt(a[4], a[5])}`);
+        else if (c.command === "closePath") d.push("Z");
+      }
+      if (d.length) {
+        // bille plus ou moins appuyée : trait un peu plus gras et plus dense, ou plus maigre et plus pâle
+        const appui = (pression - 0.8) / 0.2;
+        page.drawSvgPath(d.join(" "), {
+          x: cx, y: y0 + dy, color: e.encre, opacity: 0.8 + appui * 0.2,
+          borderColor: e.encre, borderWidth: sz * (0.006 + appui * 0.022), borderOpacity: 0.75 + appui * 0.2,
+        });
+      }
+      cx += pos.xAdvance * k * tailleMot * large + (r() - 0.5) * sz * 0.03;
+    });
+    // largeur réelle proche de la largeur mesurée : le texte reste dans sa zone
+    const prevu = e.police.widthOfTextAtSize(mot, sz) * 1.03;
+    if (cx - debutMot > prevu) cx = debutMot + prevu;
+    cx += espace * (0.85 + r() * 0.3);
   }
 }
 
