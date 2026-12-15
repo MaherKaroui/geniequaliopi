@@ -133,10 +133,12 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
   const pente = e.naturel ? (r() - 0.5) * 0.016 : 0;
   const inclinaison = e.naturel ? (r() - 0.5) * 1.8 : 0;
   const phase = e.naturel ? r() * Math.PI * 2 : 0;
+  // Même police ; une amplitude discrète propre à la ligne, sans étirer les glyphes.
+  const amplitude = e.naturel ? 0.985 + r() * 0.03 : 1;
   let pression = 0.94;
   for (const mot of t.split(" ")) {
     if (mot) {
-      const tailleMot = sz * (e.naturel ? 0.975 + r() * 0.05 : 0.97 + r() * 0.06);
+      const tailleMot = sz * amplitude * (e.naturel ? 0.98 + r() * 0.04 : 0.97 + r() * 0.06);
       const ondulation = e.naturel ? Math.sin((cx - x) / 48 + phase) * sz * 0.045 : 0;
       const decalage = (r() - 0.5) * sz * (e.naturel ? 0.045 : 0.09) + (cx - x) * pente + ondulation;
       if (e.naturel) pression = pression * 0.65 + (0.88 + r() * 0.12) * 0.35;
@@ -148,7 +150,7 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
       cx += e.police.widthOfTextAtSize(mot, e.naturel ? tailleMot : sz);
       if (e.naturel) cx += (r() - 0.5) * sz * 0.022;
     }
-    cx += espace * (e.naturel ? 0.88 + r() * 0.24 : 1);
+    cx += espace * (e.naturel ? 0.92 + r() * 0.18 : 1);
   }
 }
 
