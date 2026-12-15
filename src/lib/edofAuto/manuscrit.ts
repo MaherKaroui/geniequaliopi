@@ -114,7 +114,7 @@ let compteur = 0;
 export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number, y: number, taille: number, rature = false) {
   const t = propreManuscrit(e, s).replace(/\n/g, " ");
   const sz = taille * e.echelle;
-  const r = rng(`${e.graine}|${t}|${Math.round(x)}|${Math.round(y)}|${compteur++ % 7}`);
+  const r = rng(`${e.graine}|${t}|${Math.round(x)}|${Math.round(y)}|${e.naturel ? "ligne" : compteur++ % 7}`);
   const espace = e.police.widthOfTextAtSize(" ", sz);
   let cx = x;
   if (rature) {
@@ -131,14 +131,19 @@ export function ecrireManuscrit(page: PDFPage, e: Ecriture, s: string, x: number
   // les espaces respirent et la bille laisse une encre un peu plus ou moins dense.
   // Ces variations restent réservées aux grilles GOTRM et déterministes à la régénération.
   const pente = e.naturel ? (r() - 0.5) * 0.016 : 0;
+  const inclinaison = e.naturel ? (r() - 0.5) * 1.8 : 0;
+  const phase = e.naturel ? r() * Math.PI * 2 : 0;
+  let pression = 0.94;
   for (const mot of t.split(" ")) {
     if (mot) {
-      const tailleMot = sz * (e.naturel ? 0.955 + r() * 0.09 : 0.97 + r() * 0.06);
-      const decalage = (r() - 0.5) * sz * (e.naturel ? 0.14 : 0.09) + (cx - x) * pente;
+      const tailleMot = sz * (e.naturel ? 0.975 + r() * 0.05 : 0.97 + r() * 0.06);
+      const ondulation = e.naturel ? Math.sin((cx - x) / 48 + phase) * sz * 0.045 : 0;
+      const decalage = (r() - 0.5) * sz * (e.naturel ? 0.045 : 0.09) + (cx - x) * pente + ondulation;
+      if (e.naturel) pression = pression * 0.65 + (0.88 + r() * 0.12) * 0.35;
       page.drawText(mot, {
         x: cx, y: y + decalage, size: tailleMot,
-        font: e.police, color: e.encre, rotate: degrees((r() - 0.5) * (e.naturel ? 3 : 2.2)),
-        opacity: e.naturel ? 0.86 + r() * 0.14 : 1,
+        font: e.police, color: e.encre, rotate: degrees(inclinaison + (r() - 0.5) * (e.naturel ? 0.9 : 2.2)),
+        opacity: e.naturel ? pression : 1,
       });
       cx += e.police.widthOfTextAtSize(mot, e.naturel ? tailleMot : sz);
       if (e.naturel) cx += (r() - 0.5) * sz * 0.022;
