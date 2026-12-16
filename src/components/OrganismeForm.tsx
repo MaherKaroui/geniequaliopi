@@ -11,14 +11,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
 import LogoSignatureUpload from "./LogoSignatureUpload";
+import PersonnelCFAForm from "./PersonnelCFAForm";
+import type { FormationInfo, StagiaireInfo } from "@/types/qualiopi";
 
 interface OrganismeFormProps {
   data: OrganismeInfo;
   onChange: (data: OrganismeInfo) => void;
   hideFields?: string[];
+  formations?: FormationInfo[];
+  stagiaires?: StagiaireInfo[];
 }
 
-const OrganismeForm = ({ data, onChange, hideFields = [] }: OrganismeFormProps) => {
+const OrganismeForm = ({ data, onChange, hideFields = [], formations, stagiaires }: OrganismeFormProps) => {
   const hidden = (field: string) => hideFields.includes(field);
   const [pappersUrl, setPappersUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -111,6 +115,7 @@ const OrganismeForm = ({ data, onChange, hideFields = [] }: OrganismeFormProps) 
         </div>
       </div>
 
+      {(data.typesActions || []).includes("apprentissage") && <PersonnelCFAForm data={data} onChange={onChange} formations={formations} stagiaires={stagiaires} />}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="md:col-span-2">
           <Label htmlFor="nom">Nom de l'organisme *</Label>

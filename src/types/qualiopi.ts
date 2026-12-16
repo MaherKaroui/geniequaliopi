@@ -28,6 +28,15 @@ export const DEFAULT_DOC_STYLE: DocStyleConfig = {
   headerStyle: 'classic',
 };
 
+export interface PersonnelCFAInfo {
+  nom: string;
+  statut?: string;
+  affectation?: string;
+  heuresHebdo?: string;
+  referenceHebdo?: string;
+  partCFA?: string;
+}
+
 export interface OrganismeInfo {
   nom: string;
   siret: string;
@@ -51,6 +60,8 @@ export interface OrganismeInfo {
   coordinateurPedagogique?: string;
   conseillerFormation?: string;
   referentNumerique?: string;
+  /** Déclarations du personnel pour le tableau IND 17 ; aucune quotité implicite. */
+  personnelCFA?: PersonnelCFAInfo[];
   domainesFormation: string;
   typesActions: ('actions-formation' | 'bilans-competences' | 'vae' | 'apprentissage')[];
   certifications: string;

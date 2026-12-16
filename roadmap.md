@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Automatiser le tableau IND 17 CFA : personnel déclaré, ETP et synthèse sans doublon, dates de formation sans quotité déduite ; sept tests réussis, formulaire et rechargement du brouillon vérifiés en navigateur. Exports PDF/Word non contrôlés.
+
 - [x] Ajouter le tableau des effectifs et ETP par statut et affectation dans l’IND 17 CFA ; intervenants déclarés regroupés, statuts et quotités non inventés, classement et génération vérifiés par six tests. Rendu des exports non vérifié.
 
 - [x] Ajouter à la Mission 2 CFA un relevé interne d’appels à compléter, sans appels ni preuve Ringover inventés ; classement et génération vérifiés par deux tests. Rendu visuel des exports non vérifié.
