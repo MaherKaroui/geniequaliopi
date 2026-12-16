@@ -11,6 +11,7 @@ import { getRNCPByCode } from "./rncpData";
 import { entreesVeille, libelleParution, orgVeille } from "./veilleExploitee";
 import { semainesEcole, cycleAlternance } from "./calendrierMissionsCFA";
 import { isARH41366Formation, arh41366MissionEntreprise } from "./arh41366Humanized";
+import { clePersonnelCFA } from "./cfaPersonnel";
 
 function dateSysteme(o: OrganismeInfo): string {
   return formatDate((o.dateMaj || "").trim() || new Date().toISOString().slice(0, 10));
@@ -128,18 +129,32 @@ export function genInformationViolencesMediateurCFA(o: OrganismeInfo) {
 
 // ───────────────────────── IND 20 — Intervenants permanents ─────────────────────────
 
+export function partHeuresPermanentsCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]) {
+  const internes = new Set([o.dirigeant, o.responsablePedagogique].map(x => clePersonnelCFA(x || "")).filter(Boolean));
+  // The entered trainer owns this formation; learner-attached trainers are only a fallback.
+  const sources = f.formateur?.trim() ? [f.formateur] : stagiaires.map(s => s.formateur);
+  const noms = Array.from(new Map(sources.filter(Boolean).map(n => [clePersonnelCFA(n!), n!.trim().replace(/\s+/g, " ")])).values());
+  const intervenants = noms.map(nom => ({ nom, statut: f.formateur?.trim() && f.statutFormateurCFA ? f.statutFormateurCFA : internes.has(clePersonnelCFA(nom)) ? "permanent" : "" }));
+  const saisie = f.partHeuresPermanentsCFA?.trim();
+  const declaree = saisie ? Number(saisie.replace(",", ".")) : undefined;
+  const valide = declaree !== undefined && Number.isFinite(declaree) && declaree >= 0 && declaree <= 100;
+  const automatique = intervenants.length && intervenants.every(p => p.statut === "permanent") ? 100 : intervenants.length && intervenants.every(p => p.statut === "externe") ? 0 : undefined;
+  return { intervenants, part: saisie ? (valide ? declaree : undefined) : automatique, declaree: valide, invalide: !!saisie && !valide };
+}
+
 export function genPartHeuresPermanentsCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]) {
-  const internes = new Set([o.dirigeant, o.responsablePedagogique].map((x) => (x || "").trim().toLowerCase()).filter(Boolean));
-  const noms = Array.from(new Set([f.formateur, ...stagiaires.map((s) => s.formateur)].map((x) => (x || "").trim()).filter(Boolean)));
-  const rows = (noms.length ? noms : [o.responsablePedagogique || o.dirigeant]).map((n) => [n, internes.has(n.toLowerCase()) ? "Permanent (dirigeant / salarié du CFA)" : "Intervenant externe (sous-traitance ou portage)"]);
-  const nbExt = rows.filter((r) => r[1].startsWith("Intervenant externe")).length;
+  const calcul = partHeuresPermanentsCFA(o, f, stagiaires);
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const rows = calcul.intervenants.map(p => [esc(p.nom), p.statut === "permanent" ? "Permanent du CFA" : p.statut === "externe" ? "Intervenant externe" : "Statut à confirmer"]);
+  const pourcent = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
+  const analyse = calcul.part !== undefined
+    ? `<p><strong>Part des heures assurées par des permanents : ${pourcent(calcul.part)}.</strong> Part des heures assurées par des intervenants externes : ${pourcent(100 - calcul.part)}.</p><p>${calcul.declaree ? "Répartition déclarée dans le dossier de formation." : calcul.intervenants.length === 1 ? `La totalité des heures de la formation est affectée au formateur unique, ${esc(calcul.intervenants[0].nom)} (${calcul.part === 100 ? "permanent du CFA" : "intervenant externe"}).` : "Tous les intervenants identifiés sont permanents du CFA."} Ce ratio porte sur les heures d’enseignement, pas sur le nombre d’apprentis ou l’ETP du personnel. Les justificatifs d’affectation et de réalisation sont conservés par le CFA.</p>`
+    : `<p>${calcul.invalide ? "La part déclarée doit être comprise entre 0 et 100 %." : "La part des heures assurées par des permanents ne peut pas être établie avec les seules informations disponibles."} Préciser le statut du formateur ou renseigner la répartition des heures dans le dossier ; le nombre d’intervenants seul ne permet pas de calculer cette part.</p>`;
   return buildDocument({
     org: o, title: "PART DES HEURES ASSURÉES PAR DES INTERVENANTS PERMANENTS ET SUPERVISION PÉDAGOGIQUE", subtitle: "Indicateur 20 — gouvernance et pilotage de la formation", formation: f,
     sections: [
-      { heading: "Intervenants de la formation", content: tableHTML(["Intervenant", "Statut"], rows) },
-      { heading: "Analyse", content: nbExt === 0
-        ? `<p>Les enseignements sont assurés par des intervenants permanents du CFA : la part d'heures réalisées par des permanents est de 100 %, au-dessus du seuil fixé par arrêté du ministre chargé de la formation professionnelle.</p>`
-        : `<p>${nbExt} intervenant(s) externe(s) interviennent. La part d'heures assurées par des permanents est calculée à chaque session à partir des émargements ; si elle est inférieure au seuil fixé par arrêté du ministre chargé de la formation professionnelle, les modalités renforcées ci-dessous s'appliquent.</p>` },
+      ...(rows.length ? [{ heading: "Intervenants de la formation", content: tableHTML(["Intervenant", "Statut"], rows) }] : []),
+      { heading: "Répartition des heures d’enseignement", content: calcul.part !== undefined ? tableHTML(["Catégorie", "Part des heures"], [["Intervenants permanents", pourcent(calcul.part)], ["Intervenants externes", pourcent(100 - calcul.part)], ["Total", "100 %"]]) + analyse : analyse },
       { heading: "Modalités de supervision pédagogique et de contrôle", content: `<ul><li>Validation préalable des supports et du déroulé par le responsable pédagogique (${o.responsablePedagogique || o.dirigeant}).</li><li>Observation d'au moins une séance par intervenant externe et par an, avec grille d'évaluation pédagogique.</li><li>Analyse des évaluations des enseignements par les apprentis (IND 33) pour chaque intervenant.</li><li>Réunion pédagogique trimestrielle avec compte rendu.</li></ul>`, variant: "green" },
       { heading: "Participation à la gouvernance", content: `<p>Les apprentis (délégués élus), les formateurs et les entreprises d'accueil sont représentés au conseil de perfectionnement, qui se réunit au moins une fois par an.</p>` },
     ],

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Chiffrer la part des heures des permanents IND 20 CFA ; statut par dossier, 100 % pour un formateur unique permanent et 0 % pour un externe, part déclarée prioritaire ; 13 tests réussis, choix, affichage et rechargement du brouillon vérifiés en navigateur. Exports PDF/Word non contrôlés.
+
 - [x] Automatiser le tableau IND 17 CFA : personnel déclaré, ETP et synthèse sans doublon, dates de formation sans quotité déduite ; sept tests réussis, formulaire et rechargement du brouillon vérifiés en navigateur. Exports PDF/Word non contrôlés.
 
 - [x] Ajouter le tableau des effectifs et ETP par statut et affectation dans l’IND 17 CFA ; intervenants déclarés regroupés, statuts et quotités non inventés, classement et génération vérifiés par six tests. Rendu des exports non vérifié.

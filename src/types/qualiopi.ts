@@ -269,6 +269,9 @@ export interface FormationInfo {
   nombreParticipants: string;
   formateur: string;
   codeRNCP?: string;
+  /** Déclaration spécifique IND 20 CFA, distincte des ETP de personnel. */
+  statutFormateurCFA?: "permanent" | "externe" | "";
+  partHeuresPermanentsCFA?: string;
   rythmeAlternance?: string;
   /** Type d'action Qualiopi : pilote la « Nature de l'action » des contrats/conventions. */
   typeAction?: 'actions-formation' | 'bilans-competences' | 'vae' | 'apprentissage';

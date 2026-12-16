@@ -973,6 +973,20 @@ const FormationForm = ({ data, onChange, onImportStagiaires, onApplyOrganisme, s
           <Label htmlFor="formateur">Formateur</Label>
           <Input id="formateur" value={data.formateur} onChange={e => update('formateur', e.target.value)} placeholder="Nom du formateur" />
         </div>
+        <div className="md:col-span-2 rounded-md border p-3 space-y-2">
+          <Label htmlFor="statutFormateurCFA">Statut du formateur — IND 20 CFA</Label>
+          <select id="statutFormateurCFA" value={data.statutFormateurCFA || ""} onChange={e => update('statutFormateurCFA', e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+            <option value="">Non précisé</option>
+            <option value="permanent">Permanent du CFA</option>
+            <option value="externe">Intervenant externe</option>
+          </select>
+          <p className="text-xs text-muted-foreground">Un seul formateur permanent assurant toutes les heures : 100 %. Un seul intervenant externe : 0 %. Ce pourcentage est distinct de l’ETP.</p>
+          {data.formateur?.trim() && data.statutFormateurCFA && !data.partHeuresPermanentsCFA?.trim() && <p className="text-sm font-medium" aria-live="polite">Part automatique des permanents : {data.statutFormateurCFA === "permanent" ? "100 %" : "0 %"}</p>}
+          <Label htmlFor="partHeuresPermanentsCFA">Part déclarée des heures assurées par les permanents (%)</Label>
+          <Input id="partHeuresPermanentsCFA" type="number" min="0" max="100" step="0.01" value={data.partHeuresPermanentsCFA || ""} onChange={e => update('partHeuresPermanentsCFA', e.target.value)} />
+          {data.partHeuresPermanentsCFA?.trim() && (!Number.isFinite(Number(data.partHeuresPermanentsCFA.replace(",", "."))) || Number(data.partHeuresPermanentsCFA.replace(",", ".")) < 0 || Number(data.partHeuresPermanentsCFA.replace(",", ".")) > 100) && <p role="alert" className="text-sm text-destructive">La part déclarée doit être comprise entre 0 et 100 %.</p>}
+          <p className="text-xs text-muted-foreground">Facultatif : renseigner la part réelle si plusieurs intervenants se partagent les heures. Une valeur déclarée est prioritaire sur le calcul automatique.</p>
+        </div>
         <div>
           <Label htmlFor="publicVise">Public visé</Label>
           <Input id="publicVise" value={data.publicVise} onChange={e => update('publicVise', e.target.value)} placeholder="Ex: Managers, chefs d'équipe" />
