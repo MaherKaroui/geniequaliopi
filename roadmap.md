@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Ajouter à la Mission 2 CFA un relevé interne d’appels à compléter, sans appels ni preuve Ringover inventés ; classement et génération vérifiés par deux tests. Rendu visuel des exports non vérifié.
+
 - [x] Utiliser les six liens Meet fournis dans les mails Génie/IZILearn, sans écraser les liens renseignés ; répartition stable par dossier, 47 tests réussis, aperçu et capture PNG IZILearn vérifiés avec le lien dbz-yxuq-ksu sur une session de contrôle. Activation des réunions non vérifiée, non publié.
 
 - [x] Livrer l’agenda IND 17 uniquement en PNG, sans habillage documentaire, pour les téléchargements et ZIP ; aperçu seul, téléchargement PNG 2400×1152 et ZIP d’un PNG vérifiés dans IZILearn avec données de contrôle, 14 tests réussis, aucune erreur. Non publié.

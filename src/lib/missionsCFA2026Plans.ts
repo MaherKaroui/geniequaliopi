@@ -137,6 +137,26 @@ export function genInformationDroitsDevoirsSST2026(o: OrganismeInfo, f: Formatio
   });
 }
 
+/** Mission 2 — blank internal call log; no employer data implies an actual call. */
+export function genReleveAppelsEmployeursCFA(o: OrganismeInfo, f: FormationInfo): string {
+  return buildDocument({
+    org: o,
+    title: "RELEVÉ D'APPELS AUX EMPLOYEURS — MISSION 2",
+    subtitle: "Recherche d'un employeur — relevé interne à compléter",
+    formation: f,
+    showFormationInfo: true,
+    sections: [
+      { heading: "Traçabilité des démarches", content: `<p><strong>Trame éditée le ${fr(today0())}.</strong> Ce tableau ne confirme aucun appel. Renseigner uniquement les appels effectivement passés pour accompagner les candidats dans leur recherche d'un employeur.</p>` },
+      { heading: "Justificatifs à conserver", content: "<p>Joindre l'export original Ringover ou le relevé du logiciel de téléphonie utilisé. Pour chaque appel, reporter sa référence dans la colonne Source. Ne pas déduire un appel de la présence d'une entreprise dans le dossier.</p>" },
+    ],
+    table: {
+      headers: ["Date / heure", "Candidat", "Employeur / contact", "N° appelé", "Durée", "Résultat / suite", "Agent CFA", "Source / réf."],
+      rows: Array.from({ length: 8 }, () => Array(8).fill("&nbsp;<br>&nbsp;<br>&nbsp;")),
+    },
+    extraHtml: "<p>Résultat : noter la réponse réelle (échange, message vocal, sans réponse) et la prochaine démarche convenue. Une durée ou un rendez-vous ne doit être indiqué que s'il est connu.</p><p><strong>Relevé interne à compléter — ce document n'est pas un export Ringover et ne constitue pas, à lui seul, une preuve d'appels.</strong></p>",
+  });
+}
+
 /** Mission 2 — suivi des candidats et apprentis sans contrat, à partir des données du dossier. */
 export function genTableauCandidatsSansContrat2026(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]): string {
   const v = valides(stagiaires);

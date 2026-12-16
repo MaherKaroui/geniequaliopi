@@ -755,6 +755,7 @@ export function buildFullCatalog(
     // Mission 2 — Appui à la recherche d'un employeur
     add("cfa_mission2_procedure_aide_employeur", "CT3 - IND 10 📁 14 MISSIONS / Mission 2 – Procédure d'aide à la recherche d'employeur", 3, 10, "procedure_aide_recherche_employeur_cfa", { folder: "14_MISSIONS_CFA/Mission_2_Recherche_Employeur" });
     add("cfa_mission2_tableau_candidats_sans_contrat", "CT3 - IND 10 📁 14 MISSIONS / Mission 2 – Tableau de suivi des candidats sans contrat", 3, 10, "tableau_suivi_candidats_sans_contrat_cfa", { folder: "14_MISSIONS_CFA/Mission_2_Recherche_Employeur" });
+    add("cfa_mission2_releve_appels_employeurs", "CT3 - IND 10 📁 14 MISSIONS / Mission 2 – Relevé d'appels aux employeurs (à compléter)", 3, 10, "releve_appels_employeurs_cfa", { folder: "14_MISSIONS_CFA/Mission_2_Recherche_Employeur" });
 
     // Mission 3 — Cohérence CFA / Entreprise
     add("cfa_mission3_cooperation_cfa_entreprise", "CT3 - IND 10 📁 14 MISSIONS / Mission 3 – Coopération CFA / Entreprise (Formateurs & MA)", 3, 10, "cooperation_cfa_entreprise_cfa", { folder: "14_MISSIONS_CFA/Mission_3_Coherence_CFA_Entreprise" });
