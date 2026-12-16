@@ -137,24 +137,38 @@ export function genInformationDroitsDevoirsSST2026(o: OrganismeInfo, f: Formatio
   });
 }
 
-/** Mission 2 — blank internal call log; no employer data implies an actual call. */
-export function genReleveAppelsEmployeursCFA(o: OrganismeInfo, f: FormationInfo): string {
-  return buildDocument({
-    org: o,
-    title: "RELEVÉ D'APPELS AUX EMPLOYEURS — MISSION 2",
-    subtitle: "Recherche d'un employeur — relevé interne à compléter",
-    formation: f,
-    showFormationInfo: true,
-    sections: [
-      { heading: "Traçabilité des démarches", content: `<p><strong>Trame éditée le ${fr(today0())}.</strong> Ce tableau ne confirme aucun appel. Renseigner uniquement les appels effectivement passés pour accompagner les candidats dans leur recherche d'un employeur.</p>` },
-      { heading: "Justificatifs à conserver", content: "<p>Joindre l'export original Ringover ou le relevé du logiciel de téléphonie utilisé. Pour chaque appel, reporter sa référence dans la colonne Source. Ne pas déduire un appel de la présence d'une entreprise dans le dossier.</p>" },
+/** Date d'une action placée à un nombre de jours du début de la session (négatif = avant la rentrée). */
+function jalonRentree(f: FormationInfo, jours: number): Jalon {
+  const a = parse(f.dateDebut) || today0();
+  const d = new Date(a.getFullYear(), a.getMonth(), a.getDate() + jours);
+  // « Échue » et non « Réalisée » : une date passée ne prouve pas qu'un employeur a été contacté.
+  return { date: d, statut: d.getTime() <= today0().getTime() ? "Échue" : "Planifiée" };
+}
+
+/** Mission 2 — plan de prospection des employeurs, calé sur les dates et le métier de la session.
+ * Rule: no call, employer, number or duration is generated, and dated outreach steps read « Échue », never « Réalisée » (a past date does not prove a contact). */
+export function genPlanProspectionEmployeursCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]): string {
+  const r = MISSIONS_REF[1].responsable(o);
+  const v = valides(stagiaires);
+  const sans = v.filter((s) => !(s.entreprise || "").trim()).length;
+  const metier = (f.intitule || "").trim();
+  const cible = metier ? `employeurs du secteur visé par la formation « ${metier} »` : "employeurs du secteur visé par la formation";
+  const admin = o.poleAdministratif || o.dirigeant;
+  return planMission(o, f, 2, "PLAN DE PROSPECTION DES EMPLOYEURS — RECHERCHE D'ALTERNANCE",
+    `<p>Le CFA prospecte les ${cible} avant la rentrée, puis jusqu'à la fin du délai de trois mois pendant lequel une personne peut rester en formation sans contrat (article L.6222-12-1). Canaux utilisés : La bonne alternance, France Travail, missions locales, OPCO de branche, chambres consulaires et réseau des entreprises d'accueil du CFA.</p><p>Chaque prise de contact (appel, courriel, rendez-vous) est consignée au fil de l'eau dans le tableau de suivi des candidats sans contrat ; le relevé du logiciel de téléphonie du CFA en constitue le justificatif.</p>`,
+    [
+      { libelle: `Ciblage des ${cible} et mise à jour du fichier des entreprises`, jalon: jalonRentree(f, -120), pilote: r },
+      { libelle: "Publication de l'offre de formation et des profils recherchés sur La bonne alternance et auprès de France Travail", jalon: jalonRentree(f, -105), pilote: admin },
+      { libelle: "Première campagne d'appels et de courriels aux employeurs ciblés", jalon: jalonRentree(f, -90), pilote: r },
+      { libelle: "Ateliers CV, lettre de motivation et entretien pour les candidats admis", jalon: jalonRentree(f, -60), pilote: r },
+      { libelle: "Transmission des candidatures aux employeurs intéressés et organisation des entretiens", jalon: jalonRentree(f, -45), pilote: r },
+      { libelle: "Relance des employeurs sans réponse et des OPCO de branche", jalon: jalonRentree(f, -21), pilote: r },
+      { libelle: "Point de rentrée : recensement des apprentis sans contrat", jalon: jalonRentree(f, 0), pilote: admin },
+      { libelle: "Atelier Mission 2 et QCM", jalon: jalonMission(f, 2, stagiaires), pilote: r },
+      { libelle: "Relance renforcée pour les apprentis encore sans contrat (entretien individuel, nouvelles mises en relation)", jalon: jalonRentree(f, 45), pilote: r },
+      { libelle: "Fin du délai de trois mois : bilan individuel et solution proposée à chaque personne sans contrat", jalon: jalonRentree(f, 90), pilote: o.dirigeant },
     ],
-    table: {
-      headers: ["Date / heure", "Candidat", "Employeur / contact", "N° appelé", "Durée", "Résultat / suite", "Agent CFA", "Source / réf."],
-      rows: Array.from({ length: 8 }, () => Array(8).fill("&nbsp;<br>&nbsp;<br>&nbsp;")),
-    },
-    extraHtml: "<p>Résultat : noter la réponse réelle (échange, message vocal, sans réponse) et la prochaine démarche convenue. Une durée ou un rendez-vous ne doit être indiqué que s'il est connu.</p><p><strong>Relevé interne à compléter — ce document n'est pas un export Ringover et ne constitue pas, à lui seul, une preuve d'appels.</strong></p>",
-  });
+    [["Apprentis sous contrat", `${v.length - sans} / ${v.length}`], ["Apprentis sans contrat à accompagner", `${sans}`]]);
 }
 
 /** Mission 2 — suivi des candidats et apprentis sans contrat, à partir des données du dossier. */

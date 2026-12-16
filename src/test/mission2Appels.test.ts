@@ -3,22 +3,25 @@ import { buildFullCatalog } from "@/lib/docCatalog";
 import { generateDocumentById } from "@/lib/documentGenerator";
 import { SAMPLE_ORGANISME, SAMPLE_FORMATIONS, SAMPLE_STAGIAIRES } from "@/lib/sampleData";
 
-describe("Mission 2 — relevé d'appels aux employeurs", () => {
-  it("classe le relevé uniquement dans le dossier Mission 2 CFA", () => {
+describe("Mission 2 — plan de prospection des employeurs", () => {
+  it("remplace le relevé d'appels vierge, uniquement dans le dossier Mission 2 CFA", () => {
     const cfa = buildFullCatalog(SAMPLE_FORMATIONS, [], [], ["apprentissage"]);
-    const entries = cfa.filter((d) => d.template === "releve_appels_employeurs_cfa");
+    expect(cfa.some((d) => d.template === "releve_appels_employeurs_cfa")).toBe(false);
+    const entries = cfa.filter((d) => d.template === "plan_prospection_employeurs_cfa");
     expect(entries).toHaveLength(1);
     expect(entries[0].params?.folder).toBe("14_MISSIONS_CFA/Mission_2_Recherche_Employeur");
-    expect(buildFullCatalog(SAMPLE_FORMATIONS, [], [], ["actions-formation"]).some((d) => d.template === "releve_appels_employeurs_cfa")).toBe(false);
+    expect(buildFullCatalog(SAMPLE_FORMATIONS, [], [], ["actions-formation"]).some((d) => d.template === "plan_prospection_employeurs_cfa")).toBe(false);
   });
 
-  it("ne transforme pas les données des stagiaires en appels ou résultats", () => {
-    const html = generateDocumentById("cfa_mission2_releve_appels_employeurs", "releve_appels_employeurs_cfa", {}, SAMPLE_ORGANISME, SAMPLE_FORMATIONS[0], SAMPLE_STAGIAIRES);
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const rows = Array.from(doc.querySelectorAll("table tr")).filter((r) => r.querySelectorAll("td").length === 8);
-    expect(rows).toHaveLength(8);
-    for (const row of rows) {
-      for (const cell of row.querySelectorAll("td")) expect(cell.textContent?.trim()).toBe("");
-    }
+  it("date les actions d'après la session, sans appel, numéro ni durée inventés", () => {
+    const f = { ...SAMPLE_FORMATIONS[0], dateDebut: "2025-09-01", dateFin: "2026-06-30" };
+    const html = generateDocumentById("cfa_mission2_plan_prospection_employeurs", "plan_prospection_employeurs_cfa", {}, SAMPLE_ORGANISME, f, SAMPLE_STAGIAIRES);
+    const texte = new DOMParser().parseFromString(html, "text/html").body.textContent || "";
+    expect(texte).toContain("PLAN DE PROSPECTION DES EMPLOYEURS");
+    expect(texte).toContain("03/06/2025"); // première campagne : 90 jours avant la rentrée
+    expect(texte).toContain("30/11/2025"); // fin du délai de trois mois sans contrat
+    expect(texte).toContain(f.intitule);
+    expect(texte).toContain("Échue");
+    expect(texte).not.toMatch(/Ringover|N° appelé|Durée de l'appel/);
   });
 });

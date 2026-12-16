@@ -14,7 +14,7 @@ import { mot } from "./resolveurFormation";
 import { resolveFormation, financeursEffectifs, estCertifiante } from "./formationResolue";
 import { financeParEntreprise, libelleCourtFinancement, nomFinanceur, questionFinancement, reponseFinancement, typeFinancement } from "./financement";
 import { genFicheMissionCFA, genEmargementAtelierMissionCFA, genTableauBord14MissionsCFA, genPlanAnnuel14MissionsCFA, genProcedureAccompagnementSocialCFA, genProcedureEvaluationCompetencesCFA } from "./missionsCFA2026";
-import { genPlanMixiteEgaliteFH2026, genPlanMixiteMetiers2026, genPlanDiversite2026, genInformationDroitsDevoirsSST2026, genTableauCandidatsSansContrat2026, genReleveAppelsEmployeursCFA } from "./missionsCFA2026Plans";
+import { genPlanMixiteEgaliteFH2026, genPlanMixiteMetiers2026, genPlanDiversite2026, genInformationDroitsDevoirsSST2026, genTableauCandidatsSansContrat2026, genPlanProspectionEmployeursCFA } from "./missionsCFA2026Plans";
 import { entreesCatalogueMails, retrouverMail, mailHtmlSimple } from "./mails/mailsAutomatiques";
 import { getFicheFC } from "./franceCompetences";
 import { genFicheCertificationFC, genTableauCroiseFC, genBanqueExercicesFC, genEvaluationBlocsStagiaire } from "./referentielPedagogie";
@@ -1239,7 +1239,7 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
     case "site_web_atelier_entretien_cfa": return genSiteWebAtelierEntretienCFA(o);
     case "livret_referent_handicap_cfa": return genLivretReferentHandicapCFA(o);
     case "tableau_suivi_candidats_sans_contrat_cfa": return genTableauCandidatsSansContrat2026(o, f, stagiaires);
-    case "releve_appels_employeurs_cfa": return genReleveAppelsEmployeursCFA(o, f);
+    case "plan_prospection_employeurs_cfa": return genPlanProspectionEmployeursCFA(o, f, stagiaires);
     case "attestation_formation_maitre_apprentissage_cfa": return genAttestationFormationMaitreApprentissageCFA(o, f, stagiaires);
     case "cooperation_cfa_entreprise_cfa": return genCoperationCFAEntrepriseCFA(o, f, stagiaires);
     case "plan_diversite_lutte_discriminations_cfa": return genPlanDiversite2026(o, f, stagiaires);
