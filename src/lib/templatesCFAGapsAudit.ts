@@ -402,6 +402,51 @@ export function genInventaireMoyensCFA(o: OrganismeInfo, f: FormationInfo) {
 }
 
 // ============================================================================
+// IND 17 — Effectifs et ETP par statut et affectation
+// ============================================================================
+/** One declared identity per row, even when the same person holds several roles. */
+export function personnelDeclareCFA(o: OrganismeInfo, formations: FormationInfo[], stagiaires: StagiaireInfo[]) {
+  const personnes = new Map<string, { nom: string; affectations: Set<string> }>();
+  const ajouter = (nom: string | undefined, affectation: string) => {
+    const propre = (nom || "").trim().replace(/\s+/g, " ");
+    if (!propre) return;
+    const cle = propre.toLocaleLowerCase("fr-FR");
+    const personne = personnes.get(cle) || { nom: propre, affectations: new Set<string>() };
+    personne.affectations.add(affectation);
+    personnes.set(cle, personne);
+  };
+  const roles: [string | undefined, string][] = [
+    [o.dirigeant, "Direction"], [o.responsablePedagogique, "Responsabilité pédagogique"],
+    [o.coordinateurPedagogique, "Coordination pédagogique"], [o.poleAdministratif, "Administration"],
+    [o.relationEntreprises, "Relations entreprises"], [o.referentQualite, "Qualité"],
+    [o.referentHandicap, "Handicap"], [o.referentMobilite, "Mobilité"],
+    [o.referentDecrochage, "Prévention du décrochage"], [o.conseillerFormation, "Conseil formation"],
+    [o.referentNumerique, "Accompagnement numérique"],
+  ];
+  roles.forEach(([nom, role]) => ajouter(nom, role));
+  formations.forEach(f => ajouter(f.formateur, `Formation : ${f.intitule}`));
+  stagiaires.forEach(s => ajouter(s.formateur, "Formation (intervenant déclaré dans une fiche apprenti)"));
+  return Array.from(personnes.values()).map(p => ({ nom: p.nom, affectations: Array.from(p.affectations) }));
+}
+
+export function genTableauEffectifsETPCFA(o: OrganismeInfo, formations: FormationInfo[], stagiaires: StagiaireInfo[]) {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const personnes = personnelDeclareCFA(o, formations, stagiaires);
+  const rows = personnes.map(p => [esc(p.nom), "", p.affectations.map(esc).join("<br>"), "", ""]);
+  if (!rows.length) rows.push(["", "", "", "", ""]);
+  return buildDocument({
+    org: o,
+    title: "TABLEAU DES EFFECTIFS ET ETP PAR STATUT ET AFFECTATION",
+    sections: [
+      { heading: "1. Périmètre — Indicateur 17 CFA", content: `<p><strong>${esc(o.nom)}</strong> — Situation au ${todayLong()}.</p><p>Les intervenants et leurs affectations sont repris des informations du dossier. Une même identité apparaît sur une seule ligne, avec toutes ses affectations. Cette liste peut inclure des prestataires ou des services : elle ne constitue pas un effectif salarié confirmé.</p>` },
+      { heading: "2. Répartition nominative", content: tableHTML(["Personne / intervenant", "Statut", "Affectation(s)", "ETP total", "ETP affecté au CFA"], rows) },
+      { heading: "3. Synthèse par statut", content: tableHTML(["Statut", "Effectif (personnes)", "ETP total", "ETP affecté au CFA"], ["Salariés CDI", "Salariés CDD", "Agents titulaires / contractuels", "Dirigeants non salariés", "Indépendants / prestataires", "Autres statuts"].map(statut => [statut, "", "", ""])) },
+      { heading: "4. Règles de renseignement", content: `<p>Renseigner le statut et les quotités à partir des contrats, du registre du personnel et des affectations confirmées. Ces informations ne sont pas présentes dans le dossier : les cellules correspondantes restent vierges, sans valeur supposée.</p><p>ETP (équivalent temps plein) = temps de travail sur la période ÷ temps plein de référence sur la même période. ETP affecté au CFA = ETP total × part consacrée au CFA. Répartir les quotités entre les affectations sans compter plusieurs fois une même personne. Présenter séparément les salariés et les intervenants externes ; ne pas convertir automatiquement les heures de cours ou le nombre d’apprentis en ETP.</p>` },
+    ],
+  });
+}
+
+// ============================================================================
 // IND 18 — Fiches de poste CFA
 // ============================================================================
 export function genFichesPosteCFA(o: OrganismeInfo) {

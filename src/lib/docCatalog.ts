@@ -1143,6 +1143,7 @@ export function buildFullCatalog(
     const cfaIsPureDistanciel = cfaModaLower.includes('distanciel') && !cfaModaLower.includes('mixte') && !cfaModaLower.includes('présentiel') && !cfaModaLower.includes('presentiel');
     // Inventaire des moyens établi par le CFA ; bail, factures et attestations restent des pièces fournies par l'organisme.
     add("cfa_c4i17_inventaire_moyens", `CT4 - IND 17 INVENTAIRE DES MOYENS HUMAINS, TECHNIQUES ET PÉDAGOGIQUES${cfaIsPureDistanciel ? " (FORMATION À DISTANCE)" : ""}`, 4, 17, "inventaire_moyens_cfa");
+    add("cfa_c4i17_effectifs_etp", "CT4 - IND 17 TABLEAU DES EFFECTIFS ET ETP PAR STATUT ET AFFECTATION", 4, 17, "effectifs_etp_cfa");
 
     const uniqueFormateursCFA = Array.from(new Set(stagiaires.map(s => (s as any).formateur).filter((f: any) => f && String(f).trim())));
 
