@@ -22,3 +22,14 @@ export function definirSignatureSeance(map: SignaturesSeances | undefined, iso: 
 }
 
 export const nombreSignaturesSeances = (map?: SignaturesSeances) => Object.values(map || {}).filter(Boolean).length;
+
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+/** « lundi 3 mars 2025 » ou « 03/03/2025 » → « 2025-03-03 » ; chaîne vide si la date n'est pas lisible. */
+export function isoDepuisLibelle(libelle: string): string {
+  const v = (libelle || "").toLowerCase();
+  const fr = v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (fr) return `${fr[3]}-${fr[2].padStart(2, "0")}-${fr[1].padStart(2, "0")}`;
+  const m = v.match(/(\d{1,2})(?:er)?\s+([a-zéûô]+)\s+(\d{4})/);
+  const mois = m ? MOIS.indexOf(m[2].replace("fevrier", "février").replace("aout", "août").replace("decembre", "décembre")) : -1;
+  return m && mois >= 0 ? `${m[3]}-${String(mois + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}

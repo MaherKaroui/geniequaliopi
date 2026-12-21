@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateDocumentById, joursEmargementStagiaire } from "@/lib/documentGenerator";
-import { cleSeance, definirSignatureSeance } from "@/lib/signaturesSeances";
+import { cleSeance, definirSignatureSeance, isoDepuisLibelle } from "@/lib/signaturesSeances";
 import { ORG_TEST, FORMATIONS_TEST, STAGIAIRES_TEST } from "./dossierAudit.harness";
 
 const UNIQUE = "data:image/png;base64,UNIQUE";
@@ -25,5 +25,14 @@ describe("Émargement — une signature par demi-journée", () => {
     expect(compter(html, FORM)).toBe(1);
     expect(html).not.toContain(UNIQUE);
     expect(html).not.toContain("Signé ");
+  });
+
+  it("feuille collective : même règle, la signature unique n'est plus recopiée", () => {
+    const groupe = (f: typeof f0, s: typeof s0) => generateDocumentById("t", "emargement_jour", {}, ORG_TEST, { ...f, modalites: "Présentiel" }, [s]);
+    expect(groupe(f0, s0)).toContain(UNIQUE);
+    const html = groupe({ ...f0, signaturesParDemiJournee: true }, { ...s0, signaturesSeances: { [cleSeance("2025-03-04", 0)]: MATIN } });
+    expect(compter(html, MATIN)).toBe(1);
+    expect(html).not.toContain(UNIQUE);
+    expect(isoDepuisLibelle("mardi 4 mars 2025")).toBe("2025-03-04");
   });
 });

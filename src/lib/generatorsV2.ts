@@ -1,4 +1,5 @@
 // Improved generators for IND 9, 10, 11 - Qualiopi compliant (reference: Select Formation docs)
+import { isoDepuisLibelle, signatureSeance } from "./signaturesSeances";
 import { libelleFinancement } from "./financement";
 import { estCertifiante } from "./formationResolue";
 import { mot } from "./resolveurFormation";
@@ -738,8 +739,18 @@ export function genEmargementJour_V2(o: OrganismeInfo, f: FormationInfo, stagiai
         const stagSigHtml = s.signatureUrl ? `<br><img src="${s.signatureUrl}" alt="Sig" style="max-height:40px;max-width:90px;object-fit:contain;margin-top:4px" />` : ``;
         const fmtSigUrl = s.formateurSignatureUrl || f.formateurSignatureUrl;
         const formateurSigHtml = fmtSigUrl ? `<br><img src="${fmtSigUrl}" alt="Sig formateur" style="max-height:40px;max-width:90px;object-fit:contain;margin-top:4px" />` : '';
-        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ddd"><td>${day}</td><td>Matin</td><td style="padding:10px 6px">${stagName}${stagSigHtml}</td><td style="padding:10px 6px">${f.formateur}${formateurSigHtml}</td></tr>`;
-        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ccc"><td></td><td>Après-midi</td><td style="padding:10px 6px">${stagName}${stagSigHtml}</td><td style="padding:10px 6px">${f.formateur}${formateurSigHtml}</td></tr>`;
+        // Option « une signature par demi-journée » : signature recueillie pour la séance, sinon case vierge.
+        const cellule = (bloc: number) => {
+          if (!f.signaturesParDemiJournee) return [`${stagName}${stagSigHtml}`, `${f.formateur}${formateurSigHtml}`];
+          const img = (url: string) => `<br><img src="${url}" alt="Sig" style="max-height:40px;max-width:90px;object-fit:contain;margin-top:4px" />`;
+          const iso = isoDepuisLibelle(day);
+          const ss = signatureSeance(s.signaturesSeances, iso, bloc);
+          const sf = signatureSeance(f.formateurSignaturesSeances, iso, bloc);
+          return [ss ? `${stagName}${img(ss)}` : stagName, sf ? `${f.formateur}${img(sf)}` : f.formateur];
+        };
+        const [m1, m2] = cellule(0), [a1, a2] = cellule(1);
+        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ddd"><td>${day}</td><td>Matin</td><td style="padding:10px 6px">${m1}</td><td style="padding:10px 6px">${m2}</td></tr>`;
+        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ccc"><td></td><td>Après-midi</td><td style="padding:10px 6px">${a1}</td><td style="padding:10px 6px">${a2}</td></tr>`;
       });
       extra += `<table><tr><th>Date</th><th>Horaires</th><th>Prénom et nom, Signature Du Stagiaire</th><th>Prénom et nom du Formateur</th></tr>${tableRows}</table>`;
     });
