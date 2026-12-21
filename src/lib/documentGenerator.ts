@@ -4,7 +4,7 @@ import { genPbncLivrables } from "./pbncLivrables";
 import { genAgendaFormation } from "./agendaFormation";
 import { isRegisteredFormationPreset } from "./formationPresets/registry";
 import { getOrientaEvalBesoins } from "./orientaBesoins";
-import { isoJour, signatureSeance } from "./signaturesSeances";
+import { isoJour, signatureSeance, signatureFormateurSeance } from "./signaturesSeances";
 import { attendanceDayTable, connectionDayTable, connectionIntro, connectionSummary } from "./attendancePresentation";
 import { genProcedureCoordinationAlternanceCFA, genTableauMissionsBlocsCFA, genCalendrierAlternanceCFA, genProcedureRupturesSansDelaiCFA, genInformationViolencesMediateurCFA, genPartHeuresPermanentsCFA, genJustificatifsIntervenantsCFA, genVeilleSourceeCFA, genProcedureInsertionPoursuiteEtudesCFA, blocsCertification, finBlocApprenti } from "./templatesCFA2026";
 import { genContratPrestationQualiopi } from "./contratPrestationQualiopi";
@@ -3554,7 +3554,7 @@ function genEmargementStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: 
       let learner = `${stagDisplay}${sigStag}`, trainer = `${formDisplay}${sigForm}`;
       if (f.signaturesParDemiJournee && isPast) {
         const ss = signatureSeance(s.signaturesSeances, day.iso, bi);
-        const sf = signatureSeance(f.formateurSignaturesSeances, day.iso, bi);
+        const sf = signatureFormateurSeance(f.formateurSignaturesSeances, day.iso, bi, fmtSigUrl);
         learner = ss ? `${stagName}${img(ss, "Sig")}` : "";
         trainer = sf ? `${f.formateur}${img(sf, "Sig formateur")}` : "";
       }
@@ -8425,7 +8425,7 @@ function genEmargementCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: Stagia
           if (!(f.signaturesParDemiJournee && isPast)) return [`${stagDisplay}${sigStag}`, `${formDisplay}${sigForm}`];
           const img = (url: string) => `<br><img src="${url}" alt="Sig" style="max-height:40px;max-width:90px;object-fit:contain;margin-top:4px" />`;
           const ss = signatureSeance(s.signaturesSeances, isoJour(dayDate), bloc);
-          const sf = signatureSeance(f.formateurSignaturesSeances, isoJour(dayDate), bloc);
+          const sf = signatureFormateurSeance(f.formateurSignaturesSeances, isoJour(dayDate), bloc, fmtSigUrl);
           return [ss ? `${stagName}${img(ss)}` : "", sf ? `${f.formateur}${img(sf)}` : ""];
         };
         const [m1, m2] = cellule(0), [a1, a2] = cellule(1);

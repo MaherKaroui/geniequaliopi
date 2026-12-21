@@ -1,5 +1,5 @@
 // Improved generators for IND 9, 10, 11 - Qualiopi compliant (reference: Select Formation docs)
-import { isoDepuisLibelle, signatureSeance } from "./signaturesSeances";
+import { isoDepuisLibelle, signatureSeance, signatureFormateurSeance } from "./signaturesSeances";
 import { libelleFinancement } from "./financement";
 import { estCertifiante } from "./formationResolue";
 import { mot } from "./resolveurFormation";
@@ -745,7 +745,7 @@ export function genEmargementJour_V2(o: OrganismeInfo, f: FormationInfo, stagiai
           const img = (url: string) => `<br><img src="${url}" alt="Sig" style="max-height:40px;max-width:90px;object-fit:contain;margin-top:4px" />`;
           const iso = isoDepuisLibelle(day);
           const ss = signatureSeance(s.signaturesSeances, iso, bloc);
-          const sf = signatureSeance(f.formateurSignaturesSeances, iso, bloc);
+          const sf = signatureFormateurSeance(f.formateurSignaturesSeances, iso, bloc, fmtSigUrl);
           return [ss ? `${stagName}${img(ss)}` : stagName, sf ? `${f.formateur}${img(sf)}` : f.formateur];
         };
         const [m1, m2] = cellule(0), [a1, a2] = cellule(1);

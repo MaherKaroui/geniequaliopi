@@ -33,3 +33,19 @@ export function isoDepuisLibelle(libelle: string): string {
   const mois = m ? MOIS.indexOf(m[2].replace("fevrier", "février").replace("aout", "août").replace("decembre", "décembre")) : -1;
   return m && mois >= 0 ? `${m[3]}-${String(mois + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
 }
+
+/**
+ * Signature du formateur pour une séance. S'il n'a aucune signature par séance enregistrée,
+ * sa signature unique habituelle est reprise (comme option désactivée) ; dès qu'il en a une,
+ * seules les séances signées sont remplies.
+ */
+export function signatureFormateurSeance(map: SignaturesSeances | undefined, iso: string | undefined, bloc: number, unique?: string): string {
+  return nombreSignaturesSeances(map) > 0 ? signatureSeance(map, iso, bloc) : (unique || "");
+}
+
+/** Réunit les jours de plusieurs calendriers (formation + dates individuelles), sans doublon, dans l'ordre. */
+export function unirJours<T extends { iso?: string }>(...listes: T[][]): (T & { iso: string })[] {
+  const vus = new Map<string, T & { iso: string }>();
+  for (const l of listes) for (const j of l) if (j.iso && !vus.has(j.iso)) vus.set(j.iso, j as T & { iso: string });
+  return [...vus.values()].sort((a, b) => a.iso.localeCompare(b.iso));
+}

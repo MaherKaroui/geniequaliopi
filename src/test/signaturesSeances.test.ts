@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateDocumentById, joursEmargementStagiaire } from "@/lib/documentGenerator";
-import { cleSeance, definirSignatureSeance, isoDepuisLibelle } from "@/lib/signaturesSeances";
+import { cleSeance, definirSignatureSeance, isoDepuisLibelle, unirJours } from "@/lib/signaturesSeances";
 import { ORG_TEST, FORMATIONS_TEST, STAGIAIRES_TEST } from "./dossierAudit.harness";
 
 const UNIQUE = "data:image/png;base64,UNIQUE";
@@ -32,7 +32,22 @@ describe("Émargement — une signature par demi-journée", () => {
     expect(groupe(f0, s0)).toContain(UNIQUE);
     const html = groupe({ ...f0, signaturesParDemiJournee: true }, { ...s0, signaturesSeances: { [cleSeance("2025-03-04", 0)]: MATIN } });
     expect(compter(html, MATIN)).toBe(1);
-    expect(html).not.toContain(UNIQUE);
+    // le formateur n'a aucune signature par séance : sa signature habituelle reste posée
+    expect(compter(html, UNIQUE)).toBe(4);
     expect(isoDepuisLibelle("mardi 4 mars 2025")).toBe("2025-03-04");
+  });
+
+  it("formateur sans signature par séance : sa signature habituelle est reprise, celle du stagiaire reste par séance", () => {
+    const html = feuille({ ...f0, signaturesParDemiJournee: true }, { ...s0, signaturesSeances: definirSignatureSeance(undefined, "2025-03-03", 0, MATIN) });
+    expect(compter(html, MATIN)).toBe(1);
+    expect(compter(html, UNIQUE)).toBe(4);
+  });
+
+  it("le formateur peut signer les séances d'un stagiaire aux dates individuelles", () => {
+    const s = { ...s0, dateDebutFormation: "2025-04-07", dateFinFormation: "2025-04-08" };
+    const jours = unirJours(joursEmargementStagiaire(undefined, f0), joursEmargementStagiaire(s, f0)).map(j => j.iso);
+    expect(jours).toEqual(["2025-03-03", "2025-03-04", "2025-04-07", "2025-04-08"]);
+    const html = feuille({ ...f0, signaturesParDemiJournee: true, formateurSignaturesSeances: { [cleSeance("2025-04-07", 0)]: FORM } }, s);
+    expect(compter(html, FORM)).toBe(1);
   });
 });

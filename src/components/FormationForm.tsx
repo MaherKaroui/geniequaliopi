@@ -1,6 +1,7 @@
 import { appliquerIndicateursAuto } from "@/lib/indicateursResultats";
 import SignatureChamp from "@/components/SignatureChamp";
 import { Switch } from "@/components/ui/switch";
+import { unirJours } from "@/lib/signaturesSeances";
 import SignaturesSeancesDialog from "@/components/SignaturesSeancesDialog";
 import { getEmargementBlocs, joursEmargementStagiaire } from "@/lib/documentGenerator";
 import { useEffect, useRef, useState } from "react";
@@ -1021,7 +1022,7 @@ const FormationForm = ({ data, onChange, onImportStagiaires, onApplyOrganisme, s
             {data.signaturesParDemiJournee && (
               <SignaturesSeancesDialog
                 personne={data.formateur}
-                jours={joursEmargementStagiaire(undefined, data)}
+                jours={unirJours(joursEmargementStagiaire(undefined, data), ...(stagiaires || []).map(s => joursEmargementStagiaire(s, data)))}
                 blocs={getEmargementBlocs(data)}
                 valeurs={data.formateurSignaturesSeances}
                 onChange={(v) => onChange({ ...data, formateurSignaturesSeances: v })}
@@ -1030,7 +1031,7 @@ const FormationForm = ({ data, onChange, onImportStagiaires, onApplyOrganisme, s
           </div>
           <p className="text-xs text-muted-foreground mt-1">
             {data.signaturesParDemiJournee
-              ? "Activé : chaque matin et chaque après-midi porte la signature ajoutée pour cette séance, pour le formateur et pour chaque stagiaire (bouton « Ajouter une signature » sur sa fiche). Une séance sans signature reste vide."
+              ? "Activé : chaque matin et chaque après-midi porte la signature ajoutée pour cette séance, pour le formateur et pour chaque stagiaire (bouton « Ajouter une signature » sur sa fiche). Une séance sans signature reste vide ; si le formateur n'a aucune signature par séance, sa signature habituelle est reprise."
               : "Désactivé : une seule signature par personne est reprise sur toutes les séances, comme d'habitude."}
           </p>
         </div>
