@@ -4,6 +4,7 @@ import { genPbncLivrables } from "./pbncLivrables";
 import { genAgendaFormation } from "./agendaFormation";
 import { isRegisteredFormationPreset } from "./formationPresets/registry";
 import { getOrientaEvalBesoins } from "./orientaBesoins";
+import { isoJour, signatureSeance } from "./signaturesSeances";
 import { attendanceDayTable, connectionDayTable, connectionIntro, connectionSummary } from "./attendancePresentation";
 import { genProcedureCoordinationAlternanceCFA, genTableauMissionsBlocsCFA, genCalendrierAlternanceCFA, genProcedureRupturesSansDelaiCFA, genInformationViolencesMediateurCFA, genPartHeuresPermanentsCFA, genJustificatifsIntervenantsCFA, genVeilleSourceeCFA, genProcedureInsertionPoursuiteEtudesCFA, blocsCertification, finBlocApprenti } from "./templatesCFA2026";
 import { genContratPrestationQualiopi } from "./contratPrestationQualiopi";
@@ -3485,6 +3486,27 @@ function genEmargementJour(o: OrganismeInfo, f: FormationInfo, stagiaires: Stagi
   }, signatures: { type: "2", labels: ["Le Formateur", "Le Responsable"], names: [f.formateur, o.dirigeant] } });
 }
 
+/** Jours d'émargement d'un stagiaire (dates individuelles prioritaires), avec leur date ISO. */
+export function joursEmargementStagiaire(s: Partial<StagiaireInfo> | undefined, f: FormationInfo): { label: string; dow: number; iso: string }[] {
+  const start = parseDateSafe(s?.dateDebutFormation || f.dateDebut || "");
+  const end = parseDateSafe(s?.dateFinFormation || f.dateFin || "");
+  const days: { label: string; dow: number; iso: string }[] = [];
+  if (!start || !end) return days;
+  const includeSat = isECSRFormation(f) || formationIncludesSaturday(f);
+  const current = new Date(start);
+  while (current <= end) {
+    if (estJourFormation(current, start, end, { includeSat, hebdo: estFormationHebdo(f) })) {
+      days.push({
+        label: current.toLocaleDateString("fr-FR", { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
+        dow: current.getDay(),
+        iso: isoJour(current),
+      });
+    }
+    current.setDate(current.getDate() + 1);
+  }
+  return days;
+}
+
 function genEmargementStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], stagiaireIdx: number) {
   const fallbackStagiaire = stagiaires.find((stagiaire): stagiaire is StagiaireInfo => Boolean(stagiaire)) || {
     civilite: "" as "M." | "Mme" | "",
@@ -3499,26 +3521,7 @@ function genEmargementStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: 
   const s = stagiaires[stagiaireIdx] || fallbackStagiaire;
   const dateDebut = s.dateDebutFormation || f.dateDebut || "";
   const dateFin = s.dateFinFormation || f.dateFin || "";
-  let days: { label: string; dow: number }[] = [];
-  const ecsr = isECSRFormation(f);
-  const includeSat = ecsr || formationIncludesSaturday(f);
-  if (dateDebut && dateFin) {
-    const start = parseDateSafe(dateDebut);
-    const end = parseDateSafe(dateFin);
-    if (start && end) {
-      const current = new Date(start);
-      while (current <= end) {
-        const dow = current.getDay();
-        if (estJourFormation(current, start, end, { includeSat, hebdo: estFormationHebdo(f) })) {
-          days.push({
-            label: current.toLocaleDateString("fr-FR", { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
-            dow,
-          });
-        }
-        current.setDate(current.getDate() + 1);
-      }
-    }
-  }
+  let days: { label: string; dow: number; iso?: string }[] = joursEmargementStagiaire(s, f);
   if (days.length === 0) days = getFormationDays(f).map(d => ({ label: d, dow: 1 }));
   const mixte = isMixte(f);
   const stagName = `${s.civilite ? s.civilite + " " : ""}${s.prenom} ${(s.nom || "").toUpperCase()}`.trim();
@@ -3544,7 +3547,19 @@ function genEmargementStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: 
     const stagDisplay = isPast ? stagName : '';
     const formDisplay = isPast ? f.formateur : '';
     const blocs = getEmargementBlocs(f, day.dow);
-    extra += attendanceDayTable(blocs.map((b, bi) => ({ date: bi === 0 ? `${day.label}${modaliteLabel}` : '', label: b.label, horaire: b.horaire, learner: `${stagDisplay}${sigStag}`, trainer: `${formDisplay}${sigForm}` })));
+    // Option « une signature par demi-journée » : seule la signature recueillie pour la séance est posée ;
+    // une séance sans signature reste vierge (aucune image recopiée d'une autre séance).
+    const img = (url: string, alt: string) => `<br><img src="${url}" alt="${alt}" style="max-height:40px;max-width:90px;object-fit:contain;margin-top:4px" />`;
+    extra += attendanceDayTable(blocs.map((b, bi) => {
+      let learner = `${stagDisplay}${sigStag}`, trainer = `${formDisplay}${sigForm}`;
+      if (f.signaturesParDemiJournee && isPast) {
+        const ss = signatureSeance(s.signaturesSeances, day.iso, bi);
+        const sf = signatureSeance(f.formateurSignaturesSeances, day.iso, bi);
+        learner = ss ? `${stagName}${img(ss, "Sig")}` : "";
+        trainer = sf ? `${f.formateur}${img(sf, "Sig formateur")}` : "";
+      }
+      return { date: bi === 0 ? `${day.label}${modaliteLabel}` : '', label: b.label, horaire: b.horaire, learner, trainer };
+    }));
   });
   return buildDocument({ org: o, title: "FEUILLE D'ÉMARGEMENT", subtitle: `${f.intitule} – ${stagName}`, extraHtml: extra });
 }
@@ -8405,8 +8420,17 @@ function genEmargementCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: Stagia
         const sigForm = isPast ? formateurSigHtml : blankSig;
         const stagDisplay = isPast ? stagName : '';
         const formDisplay = isPast ? f.formateur : '';
-        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ddd"><td>${dayStr}</td><td>Matin<br><small>09h00–12h30</small></td><td style="padding:10px 6px">${stagDisplay}${sigStag}</td><td style="padding:10px 6px">${formDisplay}${sigForm}</td></tr>`;
-        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ccc"><td></td><td>Après-midi<br><small>13h30–17h00</small></td><td style="padding:10px 6px">${stagDisplay}${sigStag}</td><td style="padding:10px 6px">${formDisplay}${sigForm}</td></tr>`;
+        // Option « une signature par demi-journée » : signature recueillie pour la séance, sinon case vierge.
+        const cellule = (bloc: number) => {
+          if (!(f.signaturesParDemiJournee && isPast)) return [`${stagDisplay}${sigStag}`, `${formDisplay}${sigForm}`];
+          const img = (url: string) => `<br><img src="${url}" alt="Sig" style="max-height:40px;max-width:90px;object-fit:contain;margin-top:4px" />`;
+          const ss = signatureSeance(s.signaturesSeances, isoJour(dayDate), bloc);
+          const sf = signatureSeance(f.formateurSignaturesSeances, isoJour(dayDate), bloc);
+          return [ss ? `${stagName}${img(ss)}` : "", sf ? `${f.formateur}${img(sf)}` : ""];
+        };
+        const [m1, m2] = cellule(0), [a1, a2] = cellule(1);
+        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ddd"><td>${dayStr}</td><td>Matin<br><small>09h00–12h30</small></td><td style="padding:10px 6px">${m1}</td><td style="padding:10px 6px">${m2}</td></tr>`;
+        tableRows += `<tr style="background:#fff;border-bottom:1px solid #ccc"><td></td><td>Après-midi<br><small>13h30–17h00</small></td><td style="padding:10px 6px">${a1}</td><td style="padding:10px 6px">${a2}</td></tr>`;
       });
       extra += `<table><tr><th>Date</th><th>Horaires</th><th>Prénom et nom, Signature Du Stagiaire</th><th>Prénom et nom du Formateur</th></tr>${tableRows}</table>`;
     }

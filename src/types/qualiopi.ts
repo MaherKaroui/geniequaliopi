@@ -125,6 +125,8 @@ export interface StagiaireInfo {
   dateFinFormation?: string;
   tarifFormation?: string;
   signatureUrl?: string;
+  /** Signatures du stagiaire par séance (clé « AAAA-MM-JJ|matin » ou « |apres-midi »). */
+  signaturesSeances?: Record<string, string>;
   // Champs fiche de renseignement CFA
   adresse?: string;
   codePostal?: string;
@@ -276,6 +278,10 @@ export interface FormationInfo {
   /** Type d'action Qualiopi : pilote la « Nature de l'action » des contrats/conventions. */
   typeAction?: 'actions-formation' | 'bilans-competences' | 'vae' | 'apprentissage';
   formateurSignatureUrl?: string;
+  /** Émargement : une signature par date et demi-journée au lieu d'une seule image reprise partout. */
+  signaturesParDemiJournee?: boolean;
+  /** Signatures du formateur par séance (clé « AAAA-MM-JJ|matin » ou « |apres-midi »). */
+  formateurSignaturesSeances?: Record<string, string>;
   /** Espace IZILearn / CRM LMS : le certificat de réalisation cite le formateur et porte sa signature. */
   certificatAvecFormateur?: boolean;
   // ===== Indicateurs de résultats (critère 1) — saisis, jamais fabriqués =====

@@ -1,5 +1,8 @@
 import { appliquerIndicateursAuto } from "@/lib/indicateursResultats";
 import SignatureChamp from "@/components/SignatureChamp";
+import { Switch } from "@/components/ui/switch";
+import SignaturesSeancesDialog from "@/components/SignaturesSeancesDialog";
+import { getEmargementBlocs, joursEmargementStagiaire } from "@/lib/documentGenerator";
 import { useEffect, useRef, useState } from "react";
 import { FormationInfo, StagiaireInfo, OrganismeInfo } from "@/types/qualiopi";
 import { Input } from "@/components/ui/input";
@@ -1012,6 +1015,24 @@ const FormationForm = ({ data, onChange, onImportStagiaires, onApplyOrganisme, s
           <div className="mt-1">
             <SignatureChamp valeur={data.formateurSignatureUrl || undefined} libelle="Signature du formateur" onChange={(v) => onChange({ ...data, formateurSignatureUrl: v || '' })} />
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Switch id="signaturesParDemiJournee" checked={!!data.signaturesParDemiJournee} onCheckedChange={(v) => onChange({ ...data, signaturesParDemiJournee: v })} />
+            <Label htmlFor="signaturesParDemiJournee" className="cursor-pointer">Une signature par demi-journée (feuilles d'émargement)</Label>
+            {data.signaturesParDemiJournee && (
+              <SignaturesSeancesDialog
+                personne={data.formateur}
+                jours={joursEmargementStagiaire(undefined, data)}
+                blocs={getEmargementBlocs(data)}
+                valeurs={data.formateurSignaturesSeances}
+                onChange={(v) => onChange({ ...data, formateurSignaturesSeances: v })}
+              />
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            {data.signaturesParDemiJournee
+              ? "Activé : chaque matin et chaque après-midi porte la signature ajoutée pour cette séance, pour le formateur et pour chaque stagiaire (bouton « Ajouter une signature » sur sa fiche). Une séance sans signature reste vide."
+              : "Désactivé : une seule signature par personne est reprise sur toutes les séances, comme d'habitude."}
+          </p>
         </div>
 
         <div className="md:col-span-2 mt-2 p-4 border rounded-lg bg-muted/30">

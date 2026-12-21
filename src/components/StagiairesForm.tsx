@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { X, PenTool, FileUp, Loader2 } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
+import SignaturesSeancesDialog from "@/components/SignaturesSeancesDialog";
+import { getEmargementBlocs, joursEmargementStagiaire } from "@/lib/documentGenerator";
 import ExperiencesEditor from "@/components/ExperiencesEditor";
 import CerfaComplementEditor from "@/components/CerfaComplementEditor";
 import { rechercherEntrepriseParSiret } from "@/lib/siretLookup";
@@ -526,6 +528,15 @@ const StagiairesForm = ({ data, onChange, formation, typesActions }: StagiairesF
               <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => setDrawingPad(drawingPad === `sig-${index}` ? null : `sig-${index}`)}>
                 <PenTool className="w-3 h-3" /> Dessiner
               </Button>
+              {formation?.signaturesParDemiJournee && (
+                <SignaturesSeancesDialog
+                  personne={`${stagiaire.prenom} ${stagiaire.nom}`.trim()}
+                  jours={joursEmargementStagiaire(stagiaire, formation)}
+                  blocs={getEmargementBlocs(formation)}
+                  valeurs={stagiaire.signaturesSeances}
+                  onChange={(v) => onChange(data.map((x, i) => i === index ? { ...x, signaturesSeances: v } : x))}
+                />
+              )}
             </div>
             {drawingPad === `sig-${index}` && (
               <SignaturePad
