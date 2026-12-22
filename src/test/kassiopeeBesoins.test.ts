@@ -30,7 +30,7 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     const variantes = Array.from({ length: p === "fle" ? 15 : 20 }, (_, i) => objectifsProposesKassiopee(p, i).join("|"));
     expect(new Set(variantes).size).toBe(p === "fle" ? 15 : 20);
     expect(objectifsProposesKassiopee(p, 2)).toEqual(objectifsProposesKassiopee(p, 2));
-    expect(genBesoinsKassiopee(o, f, s, 0)).toContain("Objectifs proposés — à confirmer");
+    expect(genBesoinsKassiopee(o, f, s, 0)).toContain("Objectifs proposés.");
   });
   it("ne déduit pas les expériences, le handicap ni une validation de prérequis", () => {
     const html = genBesoinsKassiopee(o, f, { ...s, rqth: "", diplome: "", financeur: "" }, 0)!;
@@ -48,7 +48,7 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     expect(html).toContain("☒ Mesurer mes résultats (KPI)");
     expect(html).toContain("☒ Baccalauréat");
     expect(html).not.toContain("☒ Bac +2");
-    expect(html).not.toContain("Objectifs proposés — à confirmer");
+    expect(html).not.toContain("Objectifs proposés.");
   });
   it("les deux chemins individuels utilisent le modèle, les autres documents restent inchangés", () => {
     for (const template of ["trame_eval_besoins_stagiaire", "trame_eval_besoins_combine"]) {
