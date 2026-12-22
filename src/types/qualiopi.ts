@@ -138,6 +138,10 @@ export interface StagiaireInfo {
   diplome?: string;
   /** Durée de résidence en France déclarée (évaluation des besoins FLE). */
   dureeEnFrance?: string;
+  /** Réponses cochées dans la fiche pour l'évaluation des besoins KASSIOPEE (clé = question normalisée). */
+  besoinsReponses?: Record<string, string[]>;
+  /** Objectifs proposés (jamais présentés comme réponses recueillies). */
+  objectifsProposes?: string[];
   rqth?: "oui" | "non" | "";
   formateur?: string;
   formateurSignatureUrl?: string;

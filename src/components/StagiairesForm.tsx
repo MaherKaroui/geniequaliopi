@@ -1,4 +1,7 @@
 import { useRef, useState } from "react";
+import type { OrganismeInfo } from "@/types/qualiopi";
+import BesoinsFiche from "@/components/BesoinsFiche";
+import { questionsFicheKassiopee } from "@/lib/kassiopeeBesoins";
 import { StagiaireInfo, FormationInfo, type MotifAbandon } from "@/types/qualiopi";
 import { MOTIFS_ABANDON } from "@/lib/abandon";
 import FakeStagiairesToolbar from "@/components/FakeStagiairesToolbar";
@@ -46,6 +49,8 @@ interface StagiairesFormProps {
   formation?: FormationInfo;
   /** Types d'actions de l'organisme : la saisie des expériences s'affiche pour la VAE et le BC. */
   typesActions?: string[];
+  /** Organisme : affiche les cases de l'évaluation des besoins quand il a son propre questionnaire. */
+  organisme?: OrganismeInfo;
 }
 
 const emptyStagiaire: StagiaireInfo = {
@@ -53,7 +58,8 @@ const emptyStagiaire: StagiaireInfo = {
   adresse: "", codePostal: "", commune: "", nationalite: "", nir: "", departementNaissance: "", communeNaissance: "", diplome: "", rqth: "", formateur: "", formateurSignatureUrl: "", adresseEntreprise: "", siretEntreprise: "", dateNaissanceResponsable: "", emailResponsable: "",
 };
 
-const StagiairesForm = ({ data, onChange, formation, typesActions }: StagiairesFormProps) => {
+const StagiairesForm = ({ data, onChange, formation, typesActions, organisme }: StagiairesFormProps) => {
+  const questionsBesoins = organisme && formation ? questionsFicheKassiopee(organisme, formation) : [];
   const avecExperiences = !!typesActions?.some((t) => t === "vae" || t === "bilans-competences");
   const estVAE = !!typesActions?.includes("vae");
   const estCFA = !!typesActions?.includes("apprentissage");
@@ -345,6 +351,15 @@ const StagiairesForm = ({ data, onChange, formation, typesActions }: StagiairesF
               <Label>Commune de naissance</Label>
               <Input value={stagiaire.communeNaissance || ""} onChange={e => updateStagiaire(index, 'communeNaissance', e.target.value)} placeholder="Paris" />
             </div>
+            {questionsBesoins.length > 0 && (
+              <BesoinsFiche
+                questions={questionsBesoins}
+                reponses={stagiaire.besoinsReponses || {}}
+                nbStagiaires={data.length}
+                onChange={(besoinsReponses) => { const updated = [...data]; updated[index] = { ...updated[index], besoinsReponses }; onChange(updated); }}
+                onAppliquerATous={(cle, valeurs) => onChange(data.map(x => ({ ...x, besoinsReponses: { ...(x.besoinsReponses || {}), [cle]: valeurs } })))}
+              />
+            )}
             <div>
               <Label>Diplôme le plus élevé</Label>
               <Input value={stagiaire.diplome || ""} onChange={e => updateStagiaire(index, 'diplome', e.target.value)} placeholder="Baccalauréat, BTS..." />

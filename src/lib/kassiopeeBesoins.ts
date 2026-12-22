@@ -93,19 +93,38 @@ function sessionEnSemaine(debut: string, fin: string): boolean {
   return true;
 }
 
+const MULTI = /plusieurs choix|reseaux sociaux|outils deja|disponibilites|equipement|type de vente/;
+/** Key under which a learner's ticked answers are stored in the fiche (StagiaireInfo.besoinsReponses). */
+export const cleQuestionKassiopee = (titre: string) => norm(titre);
+function questionsKassiopee(parcours: Parcours, f: FormationInfo): Question[] {
+  return [...commun, ...specifiques[parcours], financement, handicap, disponibilites, ...(hasDistanciel(f) ? [equipement, numerique] : [])];
+}
+/** Questions the owner ticks in the learner's fiche: those with no dedicated field elsewhere in the fiche. */
+export function questionsFicheKassiopee(o: OrganismeInfo, f: FormationInfo): { cle: string; titre: string; choix: string[]; multi: boolean }[] {
+  const parcours = parcoursKassiopee(o, f);
+  if (!parcours) return [];
+  return questionsKassiopee(parcours, f)
+    .filter(q => !q.proposition && !["diplome", "financement", "metier", "dureeFrance"].includes(q.champ || ""))
+    .map(q => ({ cle: norm(q.titre), titre: q.titre, choix: q.choix, multi: MULTI.test(norm(q.titre)) }));
+}
+
 export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: StagiaireInfo, rang: number, reponses: ReponseKassiopee[] = []): string | null {
   const parcours = parcoursKassiopee(o, f);
   if (!parcours || !s) return null;
-  const questions = [...commun, ...specifiques[parcours], financement, handicap, disponibilites, ...(hasDistanciel(f) ? [equipement, numerique] : [])];
+  const questions = questionsKassiopee(parcours, f);
   let propositions = false;
   const blocs = questions.map((q, i) => {
     const enregistree = reponses.find(r => norm(r.question).replace(/^\d+ /, "") === norm(q.titre) && !!r.reponse?.trim() && !/^(non renseign|[-–—]+$)/i.test(r.reponse.trim()));
     let texte = enregistree?.reponse?.trim() || "";
     let selections: string[] = [];
+    // Answers ticked in the learner's fiche: declared data, second only to answers recorded by the LMS.
+    const fiche = (s.besoinsReponses?.[norm(q.titre)] || []).filter(v => q.choix.includes(v));
     if (texte) {
       selections = q.choix.filter(c => norm(texte) === norm(c) || texte.split(/[;\n|]+/).some(v => norm(v.replace(/^[☒☐]\s*/, "")) === norm(c)));
       // Diploma declarations can be detailed (e.g. BTS), not only checkbox labels.
       if (q.champ === "diplome" && !selections.length) selections = [categorieDiplome(texte)].filter(Boolean);
+    } else if (fiche.length) {
+      selections = fiche;
     } else if (parcours === "fle" && q.champ === "niveauFrancais") {
       // A2 declared by the owner for KASSIOPEE FLE; recorded learner answers still win above.
       selections = ["A2"];
@@ -132,9 +151,11 @@ export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: Stagi
       // Standing owner rule for distance training: connection and computer are verified before entry (memory needs-assessment).
       selections = ["Ordinateur", "Connexion Internet stable"];
     } else if (q.proposition) {
-      selections = objectifsProposesKassiopee(parcours, rang); propositions = true;
+      // Proposals stored on the fiche (e.g. imported from the owner's own proposal files) replace the rank-based ones; still labelled as proposals.
+      const stockes = (s.objectifsProposes || []).filter(v => q.choix.includes(v));
+      selections = stockes.length ? stockes : objectifsProposesKassiopee(parcours, rang); propositions = true;
     }
-    const propose = q.proposition && !enregistree;
+    const propose = q.proposition && !enregistree && !fiche.length;
     return `<div style="page-break-inside:avoid;margin:14px 0"><p style="margin:0 0 6px;color:#252457"><strong>${i + 1}. ${esc(q.titre)}</strong></p>${propose ? '<p style="margin:4px 0;font-size:11px"><em>Objectifs proposés.</em></p>' : ""}${q.choix.map(c => `<p style="margin:3px 0 3px 18px">${selections.includes(c) ? "☒" : "☐"} ${esc(c)}</p>`).join("")}${texte && !q.choix.some(c => norm(c) === norm(texte)) ? `<p style="margin:6px 0 0 18px">${esc(texte)}</p>` : ""}</div>`;
   });
   const debut = getStagiaireDateDebut(s, f), fin = getStagiaireDateFin(s, f);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { genBesoinsKassiopee, objectifsProposesKassiopee, parcoursKassiopee } from "@/lib/kassiopeeBesoins";
+import { genBesoinsKassiopee, objectifsProposesKassiopee, parcoursKassiopee, questionsFicheKassiopee } from "@/lib/kassiopeeBesoins";
 import { generateDocumentById } from "@/lib/documentGenerator";
 import { ORG_TEST, FORMATIONS_TEST, STAGIAIRES_TEST } from "./dossierAudit.harness";
 
@@ -102,5 +102,18 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     expect(bloc(html, "Votre niveau en marketing digital")).not.toContain("☒");
     const weekend = genBesoinsKassiopee(o, f, { ...s, dateDebutFormation: "2026-10-10", dateFinFormation: "2026-10-11" }, 0)!;
     expect(weekend).not.toContain("☒ En journée en semaine");
+  });
+  it("reprend les cases cochées dans la fiche et les objectifs proposés enregistrés, sans rien cocher d'autre", () => {
+    const q = questionsFicheKassiopee(o, f);
+    const situation = q.find(x => x.titre === "Votre situation actuelle")!;
+    expect(situation.multi).toBe(false);
+    expect(q.some(x => /objectifs/i.test(x.titre))).toBe(false);
+    const html = genBesoinsKassiopee(o, f, { ...s, besoinsReponses: { [situation.cle]: ["Demandeur(se) d'emploi"] }, objectifsProposes: ["Mesurer mes résultats (KPI)"] }, 0)!;
+    expect(bloc(html, "Votre situation actuelle")).toContain("☒ Demandeur(se) d'emploi");
+    expect(bloc(html, "Votre situation actuelle")).toContain("☐ Salarié(e)");
+    expect(bloc(html, "Vos objectifs prioritaires")).toContain("☒ Mesurer mes résultats (KPI)");
+    expect(bloc(html, "Vos objectifs prioritaires")).toContain("☐ Construire mon image de marque");
+    expect(bloc(html, "Vos objectifs prioritaires")).toContain("Objectifs proposés.");
+    expect(bloc(genBesoinsKassiopee(o, f, s, 0)!, "Votre niveau en marketing digital")).not.toContain("☒");
   });
 });
