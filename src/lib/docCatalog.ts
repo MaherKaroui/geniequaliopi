@@ -25,6 +25,7 @@ import { isLRBFormation } from "./robertRS7013Humanized";
 import { StagiaireInfo } from "@/types/qualiopi";
 import { FormateurInfo, getFormationDays, parseDuree } from "./sampleData";
 import { ecsrTypeExercice, isTPECSR } from "./ecsr/ecsrType";
+import { cfaMixTypeExercice, isCFAQcmMixFormation } from "./cfaQcm/cfaQcmMixType";
 import { abandonDe } from "./abandon";
 import { getRNCPByCode } from "./rncpData";
 import { estJourFormation, estFormationHebdo } from "./joursFeries";
@@ -845,6 +846,8 @@ export function buildFullCatalog(
         // Exercices pratiques : 5 par matière par bloc RNCP
         if (rncp && rncp.blocsCompetences.length > 0) {
           const ecsr = isTPECSR(f.intitule, f.codeRNCP);
+          // BAC PRO logistique et CAP Déménageur : même alternance mises en situation / QCM.
+          const mixQcm = isCFAQcmMixFormation(f.intitule, f.codeRNCP);
           let globalExIdx = 0;
           rncp.blocsCompetences.forEach((bloc, bi) => {
             bloc.matieres.forEach((mat, mi) => {
@@ -853,7 +856,7 @@ export function buildFullCatalog(
                 const matLabel = mat.competence.length > 40 ? mat.competence.substring(0, 40) + '…' : mat.competence;
                 const label = ` (${blocLabel} – ${matLabel} – Ex. ${exNum + 1}/5)`;
                 // TP ECSR : exercices 2 et 4 de chaque matière = QCM.
-                const typeEx = ecsr && ecsrTypeExercice(exNum) === "qcm" ? "QCM" : "EXERCICE PRATIQUE";
+                const typeEx = (ecsr && ecsrTypeExercice(exNum) === "qcm") || (mixQcm && cfaMixTypeExercice(exNum) === "qcm") ? "QCM" : "EXERCICE PRATIQUE";
                 add(
                   `cfa_c3i11_exercices_${fi}_${si}_b${bi}_m${mi}_ex${exNum}`,
                   `CT3 - IND 11 ${typeEx}${label} – ${s.prenom} ${s.nom}`,

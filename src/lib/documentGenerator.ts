@@ -89,6 +89,7 @@ import { isMDL40687Formation, getMDL40687Besoin, getMDL40687EvalBesoins, mdl4068
 import { getMDL40687ExerciceCFA } from "./mdl40687Preset";
 import { getECSRExerciceCFA } from "./ecsr/ecsrCfaExercices";
 import { isTPECSR } from "./ecsr/ecsrType";
+import { getCFAQcmMixExercice, isCFAQcmMixFormation, cfaMixTypeExercice } from "./cfaQcm/cfaQcmMix";
 import { dateMailDiffusionMission } from "./mailsDiffusionMissionsCFA";
 import { stagiairesEffectifs, TEMPLATES_DATES_CONTRAT, genFicheAbandon, genCompteRenduEntretienAbandon, genSuiteAbandon, abandonDe, libelleMotifAbandon } from "./abandon";
 import { getCourseChapters, getYoutubeVideos } from "./courseContent";
@@ -13564,6 +13565,27 @@ const FALLBACK_STAGIAIRE: StagiaireInfo = { prenom: "Martin", nom: "Dupont", civ
     return buildDocument({ org: o, title: `${typeLib} – ${lib}`, subtitle: `${f.intitule} – ${s.prenom} ${s.nom}`, formation: f, showFormationInfo: true, stagiaires, extraHtml: html });
   }
 
+  // BAC PRO logistique (RNCP40687) et CAP Déménageur (RNCP37895) : exercices 2 et 4 de chaque matière = QCM de
+  // 10 questions, ordre des propositions et cases cochées propres à chaque apprenti ; 1, 3 et 5 = mises en situation.
+  const mixQcm = exInMatiere !== undefined && cfaMixTypeExercice(exInMatiere) === 'qcm' && isCFAQcmMixFormation(f.intitule, f.codeRNCP)
+    ? getCFAQcmMixExercice(f.intitule, f.codeRNCP, matiereTitle, exInMatiere, s, termine)
+    : null;
+  if (mixQcm) {
+    const blocLib = blocIdx !== undefined ? `Bloc ${blocIdx + 1} – ` : '';
+    const lib = `${blocLib}${matiereTitle} – Ex. ${exInMatiere + 1}/5`;
+    const html = `<h2>QCM – ${lib}</h2>${bandeauSortie}
+      <p><strong>Formation :</strong> ${f.intitule}</p>
+      ${moduleTitle ? `<p><strong>Bloc de compétences :</strong> ${moduleTitle}</p>` : ''}
+      <p><strong>Module / Compétence :</strong> ${matiereTitle}</p>
+      ${matiereContenu ? `<p><strong>Contenu abordé :</strong> ${matiereContenu}</p>` : ''}
+      <p><strong>Modalité d'évaluation :</strong> QCM de 10 questions, une seule bonne réponse, corrigé collectif</p>
+      <p><strong>Nom et prénom :</strong> ${s.prenom} ${s.nom}</p>
+      ${f.formateur ? `<p><strong>Formateur :</strong> ${f.formateur}</p>` : ''}
+      <p><strong>Semaine CFA :</strong> ${periodeStr || `Semaine ${weekNum}`} — <strong>Date :</strong> ${dateStr}</p>
+      ${mixQcm.html}`;
+    return buildDocument({ org: o, title: `QCM – ${lib}`, subtitle: `${f.intitule} – ${s.prenom} ${s.nom}`, formation: f, showFormationInfo: true, stagiaires, extraHtml: html });
+  }
+
   const studentText = termine ? (arhCFA ? arhCFA.reponse : buildStudentResponse()) : '';
 
   const responseBlock = termine
@@ -13578,6 +13600,12 @@ const FALLBACK_STAGIAIRE: StagiaireInfo = { prenom: "Martin", nom: "Dupont", civ
   const exLabel = exInMatiere !== undefined
     ? `${blocLabel} – ${matiereTitle || 'Module'} – Ex. ${exInMatiere + 1}/5`
     : `Semaine CFA ${weekNum} / Exercice ${exInWeek}`;
+
+  // Mise en situation du BAC PRO logistique ou du CAP Déménageur : corrigé type de la situation (réservé au formateur).
+  const corrigeTexte = (arhCFA as { corrige?: string } | null)?.corrige;
+  const corrigeMES = corrigeTexte
+    ? `<h3>Corrigé type de la mise en situation (réservé au formateur)</h3><div style="border:1px solid #ccc;padding:8px;background:#f9f9f9"><p>${corrigeTexte.replace(/</g, '&lt;').replace(/\n/g, '</p><p>')}</p></div>`
+    : '';
 
   let extra = `<h2>EXERCICE PRATIQUE – ${exLabel}</h2>${bandeauSortie}
     <p><strong>Formation :</strong> ${f.intitule}</p>
@@ -13597,7 +13625,7 @@ const FALLBACK_STAGIAIRE: StagiaireInfo = { prenom: "Martin", nom: "Dupont", civ
     <p><strong>Note :</strong> ${termine ? String(note).replace('.', ',') : '_____'} / 5</p>
     <p><strong>Observations du formateur :</strong></p>
     ${observationBlock}
-    ${corrigeExerciceCFA(matiereTitle, matiereContenu, blocCompetences, termine ? note : null)}`;
+    ${corrigeMES}${corrigeExerciceCFA(matiereTitle, matiereContenu, blocCompetences, termine ? note : null)}`;
 
   return buildDocument({ org: o, title: `EXERCICE PRATIQUE – ${exLabel}`, subtitle: `${f.intitule} – ${s.prenom} ${s.nom}`, formation: f, showFormationInfo: true, stagiaires, extraHtml: extra });
 }

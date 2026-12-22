@@ -593,7 +593,7 @@ export function getMDL40687ExerciceCFA(
   exInMatiere: number,
   stagiaireIdx: number,
   s: { civilite?: string; prenom?: string; entreprise?: string },
-): { consigne: string; reponse: string; note: number } | null {
+): { consigne: string; reponse: string; note: number; corrige?: string } | null {
   const seance = mdl40687SeanceCFA(matiereTitre, exInMatiere);
   if (seance) {
     const ex = MDL40687_EXERCICES[seance.miseEnSituation];
@@ -601,6 +601,7 @@ export function getMDL40687ExerciceCFA(
       consigne: `${seance.seance}. ${ex.titre}\n\n${ex.consigne}`,
       reponse: mdl40687Production(seance.miseEnSituation, stagiaireIdx, s, seance.miseEnSituation + exInMatiere),
       note: mdl40687NoteExercice(stagiaireIdx, seance.miseEnSituation * 5 + exInMatiere, false),
+      corrige: ex.reponseAttendue,
     };
   }
   const gen = mdl40687ExerciceGeneral(matiereTitre, exInMatiere, stagiaireIdx, s);

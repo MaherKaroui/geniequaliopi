@@ -844,7 +844,11 @@ export function capdem37895SeanceCFA(matiereTitre: string, exInMatiere: number):
   const mes = capdem37895MisesEnSituationMatiere(matiereTitre);
   if (!mes) return null;
   const k = ((exInMatiere % 5) + 5) % 5;
-  return { miseEnSituation: mes[k % mes.length], seance: SEANCES_CFA[k] };
+  // Exercices 1, 3 et 5 = mises en situation (2 et 4 = QCM) : les trois séances pratiques prennent des
+  // mises en situation différentes quand la matière en a plusieurs.
+  const p = Math.floor(k / 2);
+  const idx = mes.length <= 3 ? p % mes.length : Math.round((p * (mes.length - 1)) / 2);
+  return { miseEnSituation: mes[idx], seance: SEANCES_CFA[k] };
 }
 
 // ---------------------------------------------------------------------------

@@ -592,7 +592,7 @@ export function getCAPDEM37895ExerciceCFA(
   exInMatiere: number,
   stagiaireIdx: number,
   s: { civilite?: string; prenom?: string; entreprise?: string },
-): { consigne: string; reponse: string; note: number } | null {
+): { consigne: string; reponse: string; note: number; corrige?: string } | null {
   const seance = capdem37895SeanceCFA(matiereTitre, exInMatiere);
   if (!seance) return null;
   const ex = CAPDEM37895_EXERCICES[seance.miseEnSituation];
@@ -600,6 +600,7 @@ export function getCAPDEM37895ExerciceCFA(
     consigne: `${seance.seance}. ${ex.titre}\n\n${ex.consigne}`,
     reponse: capdem37895Production(seance.miseEnSituation, stagiaireIdx, s, seance.miseEnSituation + exInMatiere),
     note: capdem37895NoteExercice(stagiaireIdx, seance.miseEnSituation * 5 + exInMatiere, false),
+    corrige: ex.reponseAttendue,
   };
 }
 
