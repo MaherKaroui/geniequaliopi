@@ -1175,6 +1175,7 @@ const GenerationRapide = () => {
                       <Field label="Département de naissance" value={s.departementNaissance || ""} onChange={(e) => setStag(i, { departementNaissance: e.target.value })} />
                       <Field label="Commune de naissance" value={s.communeNaissance || ""} onChange={(e) => setStag(i, { communeNaissance: e.target.value })} />
                       <Field label="Dernier diplôme" value={s.diplome || ""} onChange={(e) => setStag(i, { diplome: e.target.value })} />
+                      <Field label="Durée de résidence en France (FLE)" value={s.dureeEnFrance || ""} onChange={(e) => setStag(i, { dureeEnFrance: e.target.value })} placeholder="Moins d'1 an, 1 à 3 ans, 3 à 5 ans, Plus de 5 ans" />
                       <Field label="Entreprise" required value={s.entreprise} onChange={(e) => setStag(i, { entreprise: e.target.value })} />
                       <Field label="SIRET entreprise" required value={s.siretEntreprise || ""} onChange={(e) => setStag(i, { siretEntreprise: e.target.value })} />
                       <Field label="Adresse entreprise" value={s.adresseEntreprise || ""} onChange={(e) => setStag(i, { adresseEntreprise: e.target.value })} />

@@ -64,12 +64,12 @@ function buildFormationHtml(form: FormationInfo) {
 function buildStagiairesHtml(stagiaires: StagiaireInfo[]) {
   const headers = ["Civilité", "Nom", "Prénom", "Email", "Téléphone", "Entreprise", "Poste",
     "Date de naissance", "Début formation", "Fin formation", "Tarif", "Adresse", "Code postal",
-    "Commune", "Nationalité", "NIR", "Dép. naissance", "Commune naissance", "Diplôme", "RQTH", "Formateur"];
+    "Commune", "Nationalité", "NIR", "Dép. naissance", "Commune naissance", "Diplôme", "RQTH", "Formateur", "Durée en France"];
   const rows = stagiaires.map(s => [
     s.civilite, s.nom, s.prenom, s.email, s.telephone, s.entreprise, s.poste,
     s.dateNaissance, s.dateDebutFormation ?? "", s.dateFinFormation ?? "", s.tarifFormation ?? "",
     s.adresse ?? "", s.codePostal ?? "", s.commune ?? "", s.nationalite ?? "", s.nir ?? "",
-    s.departementNaissance ?? "", s.communeNaissance ?? "", s.diplome ?? "", s.rqth ?? "", s.formateur ?? "",
+    s.departementNaissance ?? "", s.communeNaissance ?? "", s.diplome ?? "", s.rqth ?? "", s.formateur ?? "", s.dureeEnFrance ?? "",
   ]);
   return sheet("Stagiaires", headers, rows);
 }
