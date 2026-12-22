@@ -203,6 +203,15 @@ const YOUTUBE_ARH41366: CourseData['youtubeVideos'] = [
   { title: "Le plan de développement des compétences", url: "https://www.youtube.com/results?search_query=plan+de+d%C3%A9veloppement+des+comp%C3%A9tences+entreprise", description: "Recherche YouTube : construction du plan, dispositifs et financement." },
 ];
 
+const YOUTUBE_CAPDEM37895: CourseData['youtubeVideos'] = [
+  { title: "Le métier de déménageur", url: "https://www.youtube.com/results?search_query=m%C3%A9tier+d%C3%A9m%C3%A9nageur", description: "Recherche YouTube : missions, conditions de travail et compétences du déménageur." },
+  { title: "Gestes et postures en manutention", url: "https://www.youtube.com/results?search_query=gestes+et+postures+manutention+INRS", description: "Recherche YouTube : principes de sécurité physique et d'économie d'effort." },
+  { title: "Emballer la vaisselle et le fragile", url: "https://www.youtube.com/results?search_query=emballer+vaisselle+d%C3%A9m%C3%A9nagement+technique", description: "Recherche YouTube : techniques de conditionnement." },
+  { title: "Charger et arrimer un utilitaire", url: "https://www.youtube.com/results?search_query=arrimage+charge+v%C3%A9hicule+utilitaire", description: "Recherche YouTube : plan de chargement, sangles et calage." },
+  { title: "Conduire un utilitaire en sécurité", url: "https://www.youtube.com/results?search_query=conduite+v%C3%A9hicule+utilitaire+s%C3%A9curit%C3%A9", description: "Recherche YouTube : gabarit, angles morts et conduite en charge." },
+  { title: "Chariot élévateur de catégorie 3", url: "https://www.youtube.com/results?search_query=chariot+%C3%A9l%C3%A9vateur+cat%C3%A9gorie+3+R489", description: "Recherche YouTube : stabilité, plaque de charge et règles de circulation." },
+];
+
 const YOUTUBE_RPMS: CourseData['youtubeVideos'] = [
   { title: "Responsable de petite et moyenne structure (RPMS) – Présentation", url: "https://www.youtube.com/watch?v=2yE6bzj3hFw", description: "Découverte du titre RPMS : missions, blocs de compétences et secteurs d'activité." },
   { title: "Pilotage d'une PME – Indicateurs et tableaux de bord", url: "https://www.youtube.com/watch?v=Y6YKb7BncwY", description: "Construire des tableaux de bord de pilotage : KPI commerciaux, financiers et RH." },
@@ -334,6 +343,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   const t = formationIntitule.toLowerCase();
   // TP ARH RNCP41366 : avant les règles paie / secrétariat / management
   if (isARH41366Formation(formationIntitule)) return YOUTUBE_ARH41366;
+  // CAP Déménageur sur VUL RNCP37895 : avant les règles « transport », « conduite » ou « logistique »
+  if (isCAPDEM37895Formation(formationIntitule)) return YOUTUBE_CAPDEM37895;
   // BAC PRO Métiers de la logistique RNCP40687 (détection par « 40687 »)
   if (isMDL40687Formation(formationIntitule)) return YOUTUBE_MDL40687;
   // Préparation à la Certification Le Robert (RS7013) : l'intitulé contient « française », jamais les vidéos FLE
@@ -575,6 +586,8 @@ import { isLRBFormation } from "./robertRS7013Humanized";
 import { LRB_VIDEOS } from "./robertRS7013Preset";
 import { getARH41366Chapters } from "./courseContentARH41366";
 import { isARH41366Formation } from "./arh41366Humanized";
+import { getCAPDEM37895Chapters } from "./courseContentCAPDEM37895";
+import { isCAPDEM37895Formation } from "./capDem37895Humanized";
 import { getMDL40687Chapters } from "./courseContentMDL40687";
 import { isMDL40687Formation } from "./mdl40687Humanized";
 import { getCRMChapters } from "./courseContentCRM";
@@ -668,6 +681,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (isFPA45Formation(formationIntitule)) return getFPA45hChapters();
   // TP ARH RNCP41366 : support de cours propre, avant toute règle « paie », « secrétariat » ou RH générique
   if (isARH41366Formation(formationIntitule)) return getARH41366Chapters();
+  // CAP Déménageur sur VUL RNCP37895 : support de cours propre, avant les règles « transport », « logistique » ou « conduite »
+  if (isCAPDEM37895Formation(formationIntitule)) return getCAPDEM37895Chapters();
   // BAC PRO Métiers de la logistique RNCP40687 : support de cours propre (60 pages au plus)
   if (isMDL40687Formation(formationIntitule)) return getMDL40687Chapters();
   const ai = tryAIChapters(formationIntitule);

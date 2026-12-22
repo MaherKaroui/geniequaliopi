@@ -24,6 +24,8 @@ import { isMSP21Formation, getMSP21AutoAnswers, MSP21_QUESTIONS_OUVERTES } from 
 import { isLilateFormation, lilateLangue, getLilateAutoAnswers } from "./lilateHumanized";
 import { ARH41366_EXERCICES_COMPLETS, ARH41366_QCM_DEBUT, ARH41366_QCM_FIN, ARH41366_QCM_COMPETENCES } from "./arh41366Preset";
 import { isARH41366Formation, getARH41366AutoAnswers, ARH41366_QUESTIONS_OUVERTES } from "./arh41366Humanized";
+import { CAPDEM37895_EXERCICES_COMPLETS, CAPDEM37895_QCM_DEBUT, CAPDEM37895_QCM_FIN, CAPDEM37895_QCM_COMPETENCES } from "./capDem37895Preset";
+import { isCAPDEM37895Formation, getCAPDEM37895AutoAnswers, CAPDEM37895_QUESTIONS_OUVERTES } from "./capDem37895Humanized";
 import { MDL40687_EXERCICES_COMPLETS, MDL40687_QCM_DEBUT, MDL40687_QCM_FIN, MDL40687_QCM_COMPETENCES } from "./mdl40687Preset";
 import { isMDL40687Formation, getMDL40687AutoAnswers, MDL40687_QUESTIONS_OUVERTES } from "./mdl40687Humanized";
 import { isECSRPositionnement, getECSRAutoAnswers, ECSR_QUESTIONS_OUVERTES } from "./ecsrPositionnementHumanized";
@@ -1329,6 +1331,22 @@ EVAL_CONTENT["MDL40687"] = {
   ],
 };
 
+// ===== CAP Déménageur sur véhicule utilitaire léger – RNCP37895 (apprentissage 800 h, BC01 à BC07) =====
+EVAL_CONTENT["CAPDEM37895"] = {
+  qcmPositionnement: CAPDEM37895_QCM_DEBUT,
+  qcmFinal: CAPDEM37895_QCM_FIN,
+  exercices: CAPDEM37895_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: CAPDEM37895_QCM_COMPETENCES.map(q => q.titre.replace(/^QCM /, "")),
+  appreciations: [
+    "Dossier de mission bien analysé et calculs de charge utile exacts. Doit systématiquement vérifier la masse, pas seulement le volume.",
+    "Conditionnement soigné et marquage rigoureux ; doit gagner en rapidité sur l'emballage de la vaisselle.",
+    "Principes de sécurité physique bien appliqués et aides mécaniques utilisées à bon escient. Continuer à annoncer les mouvements lors des portages à plusieurs.",
+    "Plan de chargement cohérent et arrimage efficace ; penser au contrôle des sangles au premier arrêt.",
+    "Bonne communication avec le client ; les réserves doivent être plus précises et toujours datées.",
+    "Prise en charge du véhicule complète et conduite prudente ; poursuivre l'entraînement aux manœuvres avec remorque avant les situations d'évaluation EP3.",
+  ],
+};
+
 // ===== Titre Professionnel Assistant Ressources Humaines (TP ARH) – RNCP41366 (2 CCP, CP1 à CP6) =====
 EVAL_CONTENT["ARH41366"] = {
   qcmPositionnement: ARH41366_QCM_DEBUT,
@@ -1990,6 +2008,8 @@ function getContentKey(intitule: string): string {
   // Formation de formateur professionnel pour adultes (TP FPA – RNCP37275) — avant toute règle « formateur », « formation », « enseignement »
   if (isFPA45Formation(lower)) return "FPA45";
   // TP ARH RNCP41366 — avant toute règle « assistant », « paie », « secrétariat » ou « social »
+  // CAP Déménageur sur VUL RNCP37895 — avant toute règle « transport », « conduite », « logistique » ou « manutention »
+  if (isCAPDEM37895Formation(lower)) return "CAPDEM37895";
   if (isARH41366Formation(lower)) return "ARH41366";
   // BAC PRO Métiers de la logistique RNCP40687 — avant toute règle « logistique », « transport » ou « magasinier »
   if (isMDL40687Formation(lower)) return "MDL40687";
@@ -2867,6 +2887,9 @@ QUESTIONS_OUVERTES["LRB"] = LRB_QUESTIONS_OUVERTES;
 // TP ARH RNCP41366 — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["ARH41366"] = ARH41366_QUESTIONS_OUVERTES;
 
+// CAP Déménageur sur VUL RNCP37895 — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["CAPDEM37895"] = CAPDEM37895_QUESTIONS_OUVERTES;
+
 // BAC PRO Métiers de la logistique RNCP40687 — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["MDL40687"] = MDL40687_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["ECSR"] = ECSR_QUESTIONS_OUVERTES;
@@ -3299,6 +3322,19 @@ export function generateStagiaireOpenAnswers(
   // Tous les autres stagiaires du CQP vitrage : moteur humanisé déterministe
   // (une copie différente par stagiaire, accords selon la civilité du formulaire).
   // IA – intégrer les outils d'IA 21 h : moteur humanisé (une copie différente par stagiaire).
+  // CAP Déménageur sur VUL RNCP37895 : moteur humanisé (une copie différente par apprenti, rang dans la session).
+  if (isCAPDEM37895Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoDem = getCAPDEM37895AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+      stagiaireIndex,
+    );
+    return toAnswers(autoDem.reponses, autoDem.scores);
+  }
+
   // TP ARH RNCP41366 : moteur humanisé (une copie différente par apprenti, rang dans la session).
   // TP ECSR : moteur humanisé (une copie différente par apprenti, rang dans la session).
   if (isECSRPositionnement(formationInfo?.intitule, formationInfo?.codeRNCP)) {

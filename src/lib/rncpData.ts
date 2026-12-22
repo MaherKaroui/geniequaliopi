@@ -2484,6 +2484,134 @@ export const RNCP_FICHES: RNCPFiche[] = [
     ],
     dureeIndicative: "Parcours par apprentissage de 1 350 h sur 2 ans (2 semaines en formation / 3 semaines en entreprise). Examen (règlement d'examen de l'arrêté du 8 janvier 2025, coefficient total 29) : E1 (E11 économie-droit, E12 mathématiques), E2 (E21 pratique 1 h 40, E22 écrit 3 h), E3 (E31, E32, E33 PSE), E4 langues vivantes A et B, E5 français et histoire-géographie-EMC, E6 arts appliqués, E7 EPS, évaluation du projet ; CCF ou épreuves ponctuelles selon l'habilitation du CFA ; première session 2028.",
   },
+  {
+    code: "RNCP37895",
+    intitule: "CAP - Déménageur sur véhicule utilitaire léger",
+    niveau: "Niveau 3 (CAP/BEP)",
+    certificateur: "MINISTÈRE DE L'ÉDUCATION NATIONALE ET DE LA JEUNESSE",
+    dateEnregistrement: "01/09/2023",
+    dateEcheance: "31/08/2028",
+    codeNSF: "311 – Transports, manutention, magasinage",
+    formacodes: "31809 – Déménagement / 31754 – Manutention",
+    resume: "Le titulaire du CAP exerce au sein d'entreprises de déménagement en utilisant un véhicule utilitaire léger (VUL), de type fourgon capitonné, éventuellement attelé d'une remorque ou d'un monte-meubles. Il prépare sa mission, assure les activités de préparation et de chargement, réalise le transport lié au déménagement, assure les activités de livraison et d'emménagement et termine sa mission. CAP de niveau 3 (code diplôme 50031119) défini par l'arrêté du 10 juin 2010 ; il reprend en correspondance totale la fiche RNCP31455.",
+    activitesVisees: "Préparer sa mission ; assurer les activités de préparation et de chargement ; réaliser le transport lié au déménagement ; assurer les activités de livraison et d'emménagement ; terminer sa mission. Le déménageur collecte et s'approprie les informations de la mission, vérifie la compatibilité entre le véhicule, l'attelage et le chargement, détermine son itinéraire, communique avec le client et les tiers, conditionne, démonte et remonte le mobilier, porte et manutentionne, gère le chargement du véhicule, organise les activités sur site, restitue le véhicule et les matériels, conduit le véhicule et utilise un chariot élévateur, en maîtrisant les risques professionnels.",
+    blocsCompetences: [
+      {
+        titre: "Bloc 1 – RNCP37895BC01 – Analyse d'une situation professionnelle",
+        competences: [
+          "Collecter et s'approprier les informations et les documents",
+          "Communiquer avec l'entreprise",
+          "S'assurer de la validité des documents et de la compatibilité véhicule / attelage / chargement",
+          "Préparer le conditionnement, le démontage et le remontage, la manutention et le portage",
+          "Déterminer l'itinéraire",
+          "Modifier l'itinéraire",
+          "Respecter les temps de service",
+          "Gérer les situations d'incident ou d'accident",
+          "Identifier et localiser un dysfonctionnement",
+        ],
+        matieres: [
+          { competence: "Accueil, intégration, méthodologie de l'alternance et positionnement", contenu: "Accueil au CFA EVOLUTECH (Corbas), règlement intérieur, référent handicap et médiateur de l'apprentissage, prise en main de la plateforme à distance, positionnement, présentation du CAP (blocs, épreuves EP1, EP2, EP3, enseignements généraux, CCF), livret d'apprentissage, fil rouge MÉRIDIA DÉMÉNAGEMENTS", volume: "21h" },
+          { competence: "BC01 – Analyse d'une situation professionnelle", contenu: "Étapes d'un déménagement (visite technique, inventaire et cubage, devis, lettre de voiture, déclaration de valeur, conditions générales), communication avec l'exploitation, documents du conducteur et du véhicule, compatibilité véhicule / attelage / chargement (PTAC, charge utile, volume, permis B, B96, BE), préparation du conditionnement, du démontage, de la manutention et du portage, itinéraire et stationnement, zones à faibles émissions, durée du travail et temps de service, incidents, accidents, réserves, dysfonctionnements", volume: "105h" },
+        ],
+        modalitesEval: "Épreuve EP1 « Analyse d'une situation professionnelle » (unité UP1, coefficient 3) : contrôle en cours de formation pour les apprentis des CFA habilités ; épreuve écrite ponctuelle de 2 h pour les autres candidats.",
+      },
+      {
+        titre: "Bloc 2 – RNCP37895BC02 – Réalisation du déménagement",
+        competences: [
+          "Communiquer avec le client et les tiers",
+          "Préparer le chargement",
+          "Respecter les temps impartis",
+          "Remettre en conformité",
+          "Rassembler les matériels, l'outillage et les matériaux",
+          "Prendre en charge les objets, le mobilier et les équipements",
+          "Porter-manutentionner",
+          "Gérer le chargement du véhicule",
+          "Organiser les activités sur site",
+          "Restituer le véhicule, la caisse mobile, le conteneur, les matériels et matériaux",
+          "Maîtriser les risques professionnels",
+        ],
+        matieres: [
+          { competence: "BC02 – Réalisation du déménagement : préparation, conditionnement, chargement, livraison et emménagement", contenu: "Préparation du chantier et protection des locaux, matériels et matériaux d'emballage, conditionnement par type d'objet, démontage et remontage, inventaire, plan de chargement, calage et arrimage (norme NF EN 12195-1), déchargement, livraison et emménagement, remise en conformité, restitution du véhicule et des matériels, fin de mission (lettre de voiture, réserves, déclaration de fin de travail), garde-meubles", volume: "224h" },
+          { competence: "BC02 – Maîtrise des risques professionnels : gestes et postures, PRAP, sauveteur secouriste du travail", contenu: "TMS et lombalgies, réglementation de la manutention manuelle (articles R4541-1 et suivants du Code du travail), principes généraux de prévention, prévention des risques liés à l'activité physique, principes de sécurité physique et d'économie d'effort, portage à plusieurs et dans les escaliers, aides mécaniques, monte-meubles, EPI, sauveteur secouriste du travail", volume: "35h" },
+          { competence: "BC02 – Relation client, qualité de service et RSE", contenu: "Accueil et posture professionnelle, écoute et reformulation, information du client, réclamations, relations avec les tiers, satisfaction client, cartons réutilisables, tri des déchets d'emballage, réemploi et dons de meubles, éco-conduite", volume: "30h" },
+        ],
+        modalitesEval: "Épreuve EP2 « Réalisation du déménagement » (unité UP2, coefficient 10 dont 1 pour la prévention-santé-environnement) : contrôle en cours de formation pour les apprentis des CFA habilités ; épreuve pratique ponctuelle de 6 h, dont 1 h de prévention-santé-environnement, pour les autres candidats.",
+      },
+      {
+        titre: "Bloc 3 – RNCP37895BC03 – Conduite d'un véhicule et utilisation d'un chariot automoteur de catégorie 3",
+        competences: [
+          "Prendre en charge un véhicule, une caisse mobile, un conteneur",
+          "Conduire le véhicule",
+          "Utiliser un chariot élévateur",
+        ],
+        matieres: [
+          { competence: "BC03 – Conduite d'un véhicule et utilisation d'un chariot automoteur de catégorie 3", contenu: "Prise en charge du véhicule, de la caisse mobile ou du conteneur, documents de bord, caractéristiques du fourgon capitonné, attelage et conduite avec remorque, conduite préventive et économique en charge, manœuvres, risque routier professionnel, chariot élévateur en porte-à-faux de catégorie 3 (recommandation R489) : stabilité, plaque de charge, vérifications, circulation, prise et dépose en hauteur, autorisation de conduite", volume: "84h" },
+        ],
+        modalitesEval: "Épreuve EP3 « Réalisation d'activités spécifiques » — utilisation d'un chariot automoteur de catégorie 3 et conduite d'un véhicule (unité UP3, coefficient 4) : contrôle en cours de formation pour les apprentis des CFA habilités ; épreuve pratique ponctuelle de 1 h 25 pour les autres candidats.",
+      },
+      {
+        titre: "Bloc 4 – RNCP37895BC04 – Français et Histoire-géographie-enseignement moral et civique",
+        competences: [
+          "Communiquer à l'oral et à l'écrit, rendre compte d'une expérience liée au métier",
+          "Lire et comprendre des textes documentaires et fictionnels",
+          "Maîtriser des repères historiques et géographiques, construire une argumentation, s'engager en citoyen",
+        ],
+        matieres: [
+          { competence: "BC04 – Français et histoire-géographie-enseignement moral et civique", contenu: "Communication orale avec le client, compte rendu d'intervention, lettre de réserves, lecture de documents, rendre compte d'une expérience professionnelle, repères historiques et géographiques (territoires, mobilités et réseaux de transport, Auvergne-Rhône-Alpes), enseignement moral et civique", volume: "105h" },
+        ],
+        modalitesEval: "Épreuve EG1 « Français et histoire-géographie-enseignement moral et civique » (coefficient 3) : contrôle en cours de formation pour les apprentis des CFA habilités ; épreuve ponctuelle écrite et orale pour les autres candidats.",
+      },
+      {
+        titre: "Bloc 5 – RNCP37895BC05 – Mathématiques et physique-chimie",
+        competences: [
+          "Rechercher, extraire et organiser l'information",
+          "Proposer et exécuter une méthode de résolution, critiquer un résultat",
+          "Expérimenter et rendre compte à l'oral et à l'écrit",
+        ],
+        matieres: [
+          { competence: "BC05 – Mathématiques et physique-chimie", contenu: "Proportionnalité, pourcentages, conversions, aires et volumes (cubage), masses et charge utile, vitesse moyenne et durée de trajet, coûts, statistiques ; masse et poids, centre de gravité et stabilité, leviers, frottements, énergie cinétique et distance de freinage", volume: "84h" },
+        ],
+        modalitesEval: "Épreuve EG2 « Mathématiques-physique-chimie » (coefficient 2) : contrôle en cours de formation pour les apprentis des CFA habilités ; épreuve ponctuelle écrite pour les autres candidats.",
+      },
+      {
+        titre: "Bloc 6 – RNCP37895BC06 – Éducation physique et sportive",
+        competences: [
+          "Développer sa motricité et s'organiser pour apprendre et s'entraîner",
+          "Exercer sa responsabilité dans un engagement personnel et solidaire",
+          "Construire durablement sa santé",
+        ],
+        matieres: [
+          { competence: "BC06 – Éducation physique et sportive", contenu: "Préparation physique du déménageur, échauffement, endurance, renforcement musculaire, récupération, activités physiques et sportives évaluées en CCF", volume: "35h" },
+        ],
+        modalitesEval: "Épreuve EG3 « Éducation physique et sportive » (coefficient 1) : contrôle en cours de formation pour les apprentis des CFA habilités ; épreuve ponctuelle pour les autres candidats.",
+      },
+      {
+        titre: "Bloc 7 – RNCP37895BC07 – Prévention-santé-environnement",
+        competences: [
+          "Appliquer une méthode d'analyse d'une situation professionnelle ou de la vie quotidienne",
+          "Mettre en relation un phénomène, un enjeu environnemental ou une disposition réglementaire avec une mesure de prévention",
+          "Agir face à une situation d'urgence",
+        ],
+        matieres: [
+          { competence: "BC07 – Prévention-santé-environnement", contenu: "Démarches d'analyse (approche par le risque, par le travail, par l'accident), santé, sommeil, alimentation, addictions et conduite, bruit et ambiances thermiques, acteurs de la prévention, conduite à tenir face à une situation d'urgence, consommation, environnement et développement durable", volume: "42h" },
+          { competence: "Préparation à l'examen : CCF, épreuves blanches EP1, EP2 et EP3", contenu: "Situations d'évaluation en contrôle en cours de formation, épreuve blanche EP1 (écrit de 2 h), épreuves blanches EP2 et EP3, révisions des enseignements généraux, bilan de parcours", volume: "35h" },
+        ],
+        modalitesEval: "Prévention-santé-environnement (coefficient 1) : contrôle en cours de formation pour les apprentis des CFA habilités ; épreuve écrite ponctuelle pour les autres candidats. Blocs facultatifs : BC08 langue vivante (oral de 20 min, niveau A2) et BC09 mobilité.",
+      },
+    ],
+    secteursActivite: "Entreprises pratiquant le déménagement de particuliers et/ou d'entreprises ; entreprises pratiquant la conservation des biens (garde-meubles et self-stockage).",
+    typesEmplois: ["Déménageur", "Déménageur conducteur de véhicule utilitaire léger", "Déménageur emballeur"],
+    codesROME: ["N1102 – Déménagement"],
+    voiesAcces: [
+      "Après un parcours de formation sous statut d'élève ou d'étudiant",
+      "En contrat d'apprentissage",
+      "Après un parcours de formation continue",
+      "En contrat de professionnalisation",
+      "Par candidature individuelle",
+      "Par expérience (VAE)",
+    ],
+    dureeIndicative: "Parcours par apprentissage de 800 h sur 2 ans : 500 h au CFA en présentiel (Corbas) et 300 h à distance, au rythme d'une semaine de formation pour trois semaines en entreprise. Diplôme évalué en contrôle en cours de formation (EP1 coef. 3, EP2 coef. 10, EP3 coef. 4, EG1 coef. 3, EG2 coef. 2, EG3 coef. 1) ; obtenu avec une moyenne au moins égale à 10/20.",
+  },
 ];
 
 const isoToFr =(d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split("-").reverse().join("/") : d);

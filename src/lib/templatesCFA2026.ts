@@ -12,6 +12,7 @@ import { entreesVeille, libelleParution, orgVeille } from "./veilleExploitee";
 import { semainesEcole, cycleAlternance } from "./calendrierMissionsCFA";
 import { isARH41366Formation, arh41366MissionEntreprise } from "./arh41366Humanized";
 import { isMDL40687Formation, mdl40687MissionEntreprise } from "./mdl40687Humanized";
+import { isCAPDEM37895Formation, capdem37895MissionEntreprise } from "./capDem37895Humanized";
 import { clePersonnelCFA } from "./cfaPersonnel";
 
 function dateSysteme(o: OrganismeInfo): string {
@@ -70,6 +71,7 @@ export function genTableauMissionsBlocsCFA(o: OrganismeInfo, f: FormationInfo, s
       // TP ARH RNCP41366 : mission concrète du service RH reliée à la compétence.
       const missionARH = isARH41366Formation(f.intitule, f.codeRNCP) ? arh41366MissionEntreprise(c)
         : isMDL40687Formation(f.intitule, f.codeRNCP) ? mdl40687MissionEntreprise(c)
+        : isCAPDEM37895Formation(f.intitule, f.codeRNCP) ? capdem37895MissionEntreprise(c)
         : null;
       rows.push([b.titre, c, missionARH ? `${missionARH}, sous la responsabilité du maître d'apprentissage` : `Réaliser en entreprise, sous la responsabilité du maître d'apprentissage : ${c.charAt(0).toLowerCase() + c.slice(1)}`, h]);
     });

@@ -7,6 +7,8 @@ import { isMSP21Formation } from "@/lib/msp21Humanized";
 import { seedMSP21AICaches } from "@/lib/msp21Preset";
 import { isARH41366Formation } from "@/lib/arh41366Humanized";
 import { seedARH41366AICaches } from "@/lib/arh41366Preset";
+import { isCAPDEM37895Formation } from "@/lib/capDem37895Humanized";
+import { seedCAPDEM37895AICaches } from "@/lib/capDem37895Preset";
 import { isMDL40687Formation } from "@/lib/mdl40687Humanized";
 import { seedMDL40687AICaches } from "@/lib/mdl40687Preset";
 import { isGSC35Formation } from "@/lib/gererCentre35hHumanized";
@@ -227,6 +229,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
     // TP ARH RNCP41366 : même rechargement des packs du preset.
     if (d.formation && isARH41366Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedARH41366AICaches(d.formation);
+    }
+    // CAP Déménageur sur VUL RNCP37895 : même rechargement des packs du preset.
+    if (d.formation && isCAPDEM37895Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedCAPDEM37895AICaches(d.formation);
     }
     // BAC PRO Métiers de la logistique RNCP40687 : même rechargement des packs du preset.
     if (d.formation && isMDL40687Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
