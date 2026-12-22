@@ -368,7 +368,7 @@ const ControleEY = () => {
                     stagiaires={stagiaires}
                   />
                 )}
-                {key === "stagiaires" && <StagiairesForm data={stagiaires} onChange={handleStagChange} formation={formation} />}
+                {key === "stagiaires" && <StagiairesForm data={stagiaires} onChange={handleStagChange} formation={formation} organisme={organisme} />}
                 {key === "signature" && (
                   <div className="space-y-4">
                     {signature ? (

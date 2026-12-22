@@ -970,7 +970,7 @@ export default function OPCOMobilites() {
             <FormationForm data={formation} onChange={setFormation} onImportStagiaires={setStagiaires} stagiaires={stagiaires} />
           </Card>
           <Card className="p-6">
-            <StagiairesForm data={stagiaires} onChange={setStagiaires} formation={formation} />
+            <StagiairesForm data={stagiaires} onChange={setStagiaires} formation={formation} organisme={organisme} />
           </Card>
 
           <Card className="p-6 space-y-4">

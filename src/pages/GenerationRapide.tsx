@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import BesoinsFiche from "@/components/BesoinsFiche";
+import { questionsFicheKassiopee } from "@/lib/kassiopeeBesoins";
 import { useNavigate } from "react-router-dom";
 import JSZip from "jszip";
 import { toast } from "sonner";
@@ -1155,6 +1157,15 @@ const GenerationRapide = () => {
 
 
 
+                {questionsFicheKassiopee(organisme, formation).length > 0 && (
+                  <BesoinsFiche
+                    questions={questionsFicheKassiopee(organisme, formation)}
+                    reponses={s.besoinsReponses || {}}
+                    nbStagiaires={stagiaires.length}
+                    onChange={(besoinsReponses) => setStag(i, { besoinsReponses })}
+                    onAppliquerATous={(cle, valeurs) => stagiaires.forEach((x, k) => setStag(k, { besoinsReponses: { ...(x.besoinsReponses || {}), [cle]: valeurs } }))}
+                  />
+                )}
                 {cerfaActif && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
