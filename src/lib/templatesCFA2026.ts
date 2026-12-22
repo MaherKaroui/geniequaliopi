@@ -11,6 +11,7 @@ import { getRNCPByCode } from "./rncpData";
 import { entreesVeille, libelleParution, orgVeille } from "./veilleExploitee";
 import { semainesEcole, cycleAlternance } from "./calendrierMissionsCFA";
 import { isARH41366Formation, arh41366MissionEntreprise } from "./arh41366Humanized";
+import { isMDL40687Formation, mdl40687MissionEntreprise } from "./mdl40687Humanized";
 import { clePersonnelCFA } from "./cfaPersonnel";
 
 function dateSysteme(o: OrganismeInfo): string {
@@ -67,7 +68,9 @@ export function genTableauMissionsBlocsCFA(o: OrganismeInfo, f: FormationInfo, s
     comps.slice(0, 4).forEach((c, ci) => {
       const h = horizons[Math.min(2, Math.floor(((bi * 4 + ci) * 3) / Math.max(1, blocs.length * 4)))];
       // TP ARH RNCP41366 : mission concrète du service RH reliée à la compétence.
-      const missionARH = isARH41366Formation(f.intitule, f.codeRNCP) ? arh41366MissionEntreprise(c) : null;
+      const missionARH = isARH41366Formation(f.intitule, f.codeRNCP) ? arh41366MissionEntreprise(c)
+        : isMDL40687Formation(f.intitule, f.codeRNCP) ? mdl40687MissionEntreprise(c)
+        : null;
       rows.push([b.titre, c, missionARH ? `${missionARH}, sous la responsabilité du maître d'apprentissage` : `Réaliser en entreprise, sous la responsabilité du maître d'apprentissage : ${c.charAt(0).toLowerCase() + c.slice(1)}`, h]);
     });
   });

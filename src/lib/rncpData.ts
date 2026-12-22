@@ -2287,9 +2287,206 @@ export const RNCP_FICHES: RNCPFiche[] = [
     ],
     dureeIndicative: "Formation de 45 h préparant aux compétences des 4 CCP (elle ne remplace ni le parcours complet ni la période en entreprise). Session de validation devant un jury de professionnels habilité par le représentant territorial du ministère chargé de l'emploi (DREETS), sur la base du dossier professionnel et des résultats des évaluations passées en cours de formation ; épreuves : CCP 1 35 min, CCP 2 30 min, CCP 3 45 min, CCP 4 1 h 20 ; titre obtenu en totalité ou par CCP (arrêté du 22 décembre 2015 modifié relatif aux conditions de délivrance des titres professionnels).",
   },
+  {
+    code: "RNCP40687",
+    intitule: "BAC PRO - Métiers de la logistique",
+    niveau: "Niveau 4 (Bac)",
+    certificateur: "MINISTERE DE L'EDUCATION NATIONALE ET DE LA JEUNESSE",
+    dateEnregistrement: "01/09/2025",
+    dateEcheance: "31/08/2030",
+    codeNSF: "311 – Transports, manutention, magasinage",
+    formacodes: "31845 – Logistique / 31663 – Gestion stock / 31734 – Magasinage",
+    resume: "Le titulaire du baccalauréat professionnel Métiers de la logistique exerce dans les entreprises du domaine de la logistique (entreposage, prestation de service logistique), dans les entreprises de secteurs très divers (industrie, transport, grande distribution, agriculture…) et dans les organisations publiques ou non marchandes (associations, secteur public hospitalier, armée…). Il prend en charge la gestion physique des flux logistiques (réception, stockage, préparation de commandes, expédition) et peut, après quelques mois, animer une petite équipe de 4 à 10 personnes. Spécialité créée par l'arrêté du 8 janvier 2025 (NOR MENE2500780A) ; la fiche remplace le Bac pro Logistique (RNCP38302) ; première session d'examen en 2028.",
+    activitesVisees: "Réception de produits ; mise en stock ; vérification de la concordance entre les flux physiques et les données ; préparation de commandes ; organisation de la mise à disposition et/ou de l'expédition ; contribution au processus de traçabilité des produits ; prévention des risques ; mise en sécurité des hommes et des produits ; analyse de situations d'aléas et proposition d'adaptation des tâches ; respect des délais ; écoute, accompagnement et fidélisation des membres de l'équipe ; conduite en sécurité d'engins de manutention.",
+    blocsCompetences: [
+      {
+        titre: "Bloc 1 – Réalisation des opérations logistiques dans un environnement sécurisé",
+        competences: [
+          "Positionner des activités logistiques dans la supply chain",
+          "Mettre en œuvre les règles de sécurité dans le cadre de la prévention des risques et des dangers",
+          "Préparer l'action de réception",
+          "Traiter les opérations de réception des produits selon les procédures",
+          "Mettre en stock les produits",
+          "Gérer le suivi des stocks",
+        ],
+        matieres: [
+          { competence: "Accueil, intégration et méthodologie de l'alternance", contenu: "Accueil au CFA, règlement intérieur, référent handicap et médiateur de l'apprentissage, positionnement, présentation du baccalauréat professionnel (blocs, règlement d'examen, CCF et épreuves ponctuelles, première session 2028), livret d'apprentissage et livret de compétences, sécurité, fil rouge ALPIDIS LOGISTIQUE", volume: "35h" },
+          { competence: "BC01 – Réalisation des opérations logistiques dans un environnement sécurisé", contenu: "Supply chain et flux, organisation de l'entrepôt, prévention des risques (principes généraux de prévention, document unique, plan de circulation, protocole de sécurité, manutention et TMS, incendie, EPI), préparation et traitement de la réception (contrôles, réserves sur la lettre de voiture et confirmation sous 3 jours, litiges, WMS, quarantaine), mise en stock (adressage, charges admissibles, FIFO / FEFO, ABC), suivi des stocks (inventaires, écarts, CMUP, stock de sécurité, point de commande, rotation, couverture), dossier prévention de l'E31", volume: "210h" },
+        ],
+        modalitesEval: "Sous-épreuve E31 « Réalisation des opérations logistiques dans un environnement sécurisé » (unité U31, coefficient 4) : contrôle en cours de formation pour les apprentis d'un CFA habilité (note = 0,7 × situation 1 de suivi des pratiques professionnelles sur la base du livret de compétences + 0,3 × situation 2, dossier prévention des risques et dangers de 10 pages au plus) ; épreuve ponctuelle orale de 40 min pour les apprentis d'un CFA non habilité au CCF.",
+      },
+      {
+        titre: "Bloc 2 – Mise en œuvre coordonnée des activités logistiques pour la satisfaction du client",
+        competences: [
+          "Répondre à la demande des clients internes et/ou externes",
+          "Optimiser les préparations de commandes en fonction des demandes des clients internes et/ou externes",
+          "Contribuer au processus de logistique industrielle",
+          "Organiser une tournée de livraison",
+          "Traiter les retours des supports de charge et/ou des contenants",
+          "Confier l'expédition à un prestataire de transport externe",
+        ],
+        matieres: [
+          { competence: "BC02 – Mise en œuvre coordonnée des activités logistiques pour la satisfaction du client", contenu: "Clients internes et externes, niveau de service, demandes et réclamations, préparation de commandes (méthodes, outils, optimisation, contrôle, emballage), logistique industrielle (bord de ligne, kanban, juste-à-temps, kitting, milk run), tournée de livraison (ordre de tournée et de chargement, charge utile, taux de remplissage, temps de conduite, coût), retours des supports et contenants (palettes, échange, logistique inverse), expédition par un prestataire (choix, lettre de voiture, CMR, Incoterms 2020, suivi, litiges)", volume: "190h" },
+        ],
+        modalitesEval: "Sous-épreuve E21 « Mise en œuvre coordonnée des activités logistiques pour la satisfaction du client » (unité U21, coefficient 4) : épreuve ponctuelle pratique de 1 h 40 sur un plateau technique logistique ; critères : indicateurs de réussite du bloc 2.",
+      },
+      {
+        titre: "Bloc 3 – Contribution responsable à l'efficacité des activités logistiques d'une organisation",
+        competences: [
+          "Adapter le processus logistique selon le type de produit ou de flux",
+          "Mettre en œuvre le processus de traçabilité dans la chaîne logistique",
+          "Proposer des axes d'amélioration de l'activité logistique dans le cadre d'une démarche de responsabilité sociétale des entreprises (RSE)",
+          "Coordonner une petite équipe logistique",
+        ],
+        matieres: [
+          { competence: "BC03 – Contribution responsable à l'efficacité des activités logistiques d'une organisation", contenu: "Produits dangereux (ADR, CLP, FDS, stockage séparé), produits alimentaires (DLC, DDM, lots), produits fragiles et lourds, flux (e-commerce, cross-docking, saisonnalité), traçabilité (GS1, GTIN, SSCC, GS1-128, RFID, rappel de lot, RappelConso), indicateurs et amélioration continue (PDCA, 5S, lean, Ishikawa, Pareto), démarche RSE (ISO 26000, emballages et loi AGEC, déchets, énergie, transport), coordination d'une petite équipe (planning, calcul d'effectif, briefing, aléas, accueil des intérimaires)", volume: "170h" },
+          { competence: "Projet et préparation aux épreuves", contenu: "Évaluation du projet, finalisation du livret de compétences et du dossier prévention de l'E31, entraînements aux épreuves E21 (pratique 1 h 40) et E22 (écrit 3 h), sujets blancs corrigés, bilan de parcours", volume: "35h" },
+        ],
+        modalitesEval: "Sous-épreuve E22 « Contribution responsable à l'efficacité des activités logistiques d'une organisation » (unité U22, coefficient 5) : épreuve ponctuelle écrite de 3 h sur sujet national (plusieurs dossiers indépendants et une base documentaire) ; critères : indicateurs de réussite du bloc 3.",
+      },
+      {
+        titre: "Bloc 4 – Conduite en sécurité d'engins de manutention",
+        competences: [
+          "Mettre en service, en sécurité, un engin de manutention adapté à la situation professionnelle",
+          "Conduire un engin de manutention",
+          "Manœuvrer un engin de manutention (1B – 3 – 5 / R489 CNAM TS)",
+          "Effectuer les opérations de fin de poste",
+        ],
+        matieres: [
+          { competence: "BC04 – Conduite en sécurité d'engins de manutention (R489 catégories 1B, 3 et 5)", contenu: "Réglementation (formation, autorisation de conduite, aptitude médicale, recommandation R489, CACES, vérifications générales périodiques), technologie et stabilité des chariots, plaque et abaque de charge, vérifications de prise de poste, conduite et manœuvres des chariots de catégories 1B, 3 et 5, opérations de fin de poste et charge des batteries, QCM de 100 questions", volume: "70h" },
+        ],
+        modalitesEval: "Sous-épreuve E32 « Conduite en sécurité d'engins de manutention » (unité U32, coefficient 2) : partie théorique (QCM de 100 questions en deux parties de 1 h 15) et conduite des chariots des catégories 1B, 3 et 5 de la R489 ; contrôle en cours de formation pour les apprentis d'un CFA habilité, épreuve ponctuelle écrite et pratique de 4 h 40 sinon ; dispense médicale possible de la conduite, jamais de la partie théorique.",
+      },
+      {
+        titre: "Bloc 5 – Économie – Droit",
+        competences: [
+          "Exploiter et analyser des documents de nature économique et juridique",
+          "Sélectionner des informations pour construire une réponse argumentée",
+          "Rédiger une réponse structurée à une problématique donnée en mobilisant les savoirs associés et le vocabulaire spécifique adéquat",
+        ],
+        matieres: [{ competence: "BC05 – Économie-droit", contenu: "Entreprise et formes juridiques, marché et concurrence, secteur de la logistique, contrat et responsabilité, contrat de travail et d'apprentissage, durée du travail, représentation du personnel, données personnelles, méthodologie de l'épreuve E11", volume: "60h" }],
+        modalitesEval: "Sous-épreuve E11 économie-droit (unité U11, coefficient 1) : épreuve ponctuelle écrite de 2 h.",
+      },
+      {
+        titre: "Bloc 6 – Mathématiques",
+        competences: [
+          "S'approprier : rechercher, extraire et organiser l'information",
+          "Analyser/raisonner : émettre des conjectures ; proposer, choisir une méthode de résolution ; élaborer un algorithme",
+          "Réaliser : mettre en œuvre une méthode de résolution, des algorithmes ; utiliser un modèle ; représenter ; calculer ; expérimenter ; faire une simulation",
+          "Valider : critiquer un résultat, argumenter ; contrôler la vraisemblance d'une conjecture ; mener un raisonnement logique et établir une conclusion",
+          "Communiquer : rendre compte d'une démarche, d'un résultat, à l'oral ou à l'écrit à l'aide d'outils et d'un langage approprié, expliquer une démarche",
+        ],
+        matieres: [{ competence: "BC06 – Mathématiques", contenu: "Proportionnalité, pourcentages, conversions, aires et volumes appliqués à la palettisation et au remplissage, statistiques, fonctions affines (comparaison de tarifs), probabilités, tableur", volume: "100h" }],
+        modalitesEval: "Sous-épreuve E12 mathématiques (unité U12, coefficient 1) : contrôle en cours de formation pour les apprentis d'un CFA habilité, épreuve ponctuelle écrite et pratique de 1 h sinon.",
+      },
+      {
+        titre: "Bloc 7 – Prévention – santé – environnement",
+        competences: [
+          "Mettre en œuvre une démarche d'analyse dans une situation donnée",
+          "Expliquer un phénomène physiologique, un enjeu environnemental, une disposition réglementaire, en lien avec la démarche de prévention",
+          "Proposer une solution pour résoudre un problème",
+          "Argumenter un choix",
+          "Communiquer à l'écrit avec une syntaxe claire et un vocabulaire adapté",
+        ],
+        matieres: [{ competence: "BC07 – Prévention-santé-environnement", contenu: "Démarche d'analyse, santé et rythmes de travail, environnement (eau, énergie, déchets), prévention des risques professionnels (TMS, bruit, risque chimique), accident du travail et maladie professionnelle, secours, méthodologie de l'épreuve E33", volume: "50h" }],
+        modalitesEval: "Sous-épreuve E33 prévention-santé-environnement (unité U33, coefficient 1) : épreuve ponctuelle écrite de 2 h.",
+      },
+      {
+        titre: "Bloc 8 – Langue vivante A",
+        competences: [
+          "Comprendre la langue orale",
+          "Comprendre un document écrit",
+          "S'exprimer à l'écrit",
+          "S'exprimer à l'oral en continu",
+          "Interagir à l'oral (niveau B1+ du CECRL)",
+        ],
+        matieres: [{ competence: "BC08 – Langue vivante A : anglais", contenu: "Anglais professionnel de la logistique (quai, téléphone, documents de transport, courriels), compréhension et expression écrites et orales au niveau B1+ du CECRL", volume: "90h" }],
+        modalitesEval: "Sous-épreuve E41 langue vivante A (unité U41, coefficient 2) : contrôle en cours de formation pour les apprentis d'un CFA habilité, épreuve ponctuelle écrite et orale (1 h + 10 min) sinon.",
+      },
+      {
+        titre: "Bloc 9 – Langue vivante B",
+        competences: [
+          "Comprendre la langue orale",
+          "Comprendre un document écrit",
+          "S'exprimer à l'écrit",
+          "S'exprimer à l'oral en continu",
+          "Interagir à l'oral (niveau A2+ du CECRL)",
+        ],
+        matieres: [{ competence: "BC09 – Langue vivante B : espagnol", contenu: "Situations de la vie quotidienne, sociale et professionnelle au niveau A2+ du CECRL : présentation de l'entreprise et du poste, consignes de quai, messages de transporteurs", volume: "60h" }],
+        modalitesEval: "Sous-épreuve E42 langue vivante B (unité U42, coefficient 2) : contrôle en cours de formation pour les apprentis d'un CFA habilité, épreuve ponctuelle écrite et orale (1 h + 10 min) sinon.",
+      },
+      {
+        titre: "Bloc 10 – Français",
+        competences: [
+          "Maîtriser l'échange écrit : lire, analyser, écrire",
+          "Adapter son expression écrite selon les situations et les destinataires",
+          "Maîtriser la lecture et exercer son esprit critique",
+          "Adapter sa lecture à la diversité des textes",
+          "Mettre en perspective des connaissances et des expériences",
+        ],
+        matieres: [{ competence: "BC10 – Français", contenu: "Lecture et analyse de textes, argumentation, écrits professionnels (courriel, compte rendu, note, consigne), méthodologie de l'épreuve E51", volume: "110h" }],
+        modalitesEval: "Sous-épreuve E51 français (unité U51, coefficient 2,5) : épreuve ponctuelle écrite de 3 h.",
+      },
+      {
+        titre: "Bloc 11 – Histoire-Géographie – Enseignement moral et civique",
+        competences: [
+          "Maîtriser et utiliser des repères chronologiques et spatiaux",
+          "S'approprier les démarches historiques et géographiques",
+          "Construire et exprimer une argumentation cohérente et étayée en s'appuyant sur les repères et les notions du programme (EMC)",
+          "Mettre à distance ses opinions personnelles pour construire son jugement",
+          "Mobiliser ses connaissances pour penser et s'engager dans le monde en s'appropriant les principes et les valeurs de la République",
+        ],
+        matieres: [{ competence: "BC11 – Histoire-géographie et enseignement moral et civique", contenu: "Mondialisation et géographie des flux, axes et plateformes logistiques, repères historiques du programme, valeurs de la République et égalité au travail, méthodologie de l'épreuve E52", volume: "80h" }],
+        modalitesEval: "Sous-épreuve E52 histoire-géographie et EMC (unité U52, coefficient 2,5) : épreuve ponctuelle écrite de 2 h 30.",
+      },
+      {
+        titre: "Bloc 12 – Arts appliqués et cultures artistiques",
+        competences: [
+          "Rechercher, identifier et collecter des ressources documentaires",
+          "Respecter une demande et mettre en œuvre un cahier des charges simple",
+          "Opérer un choix raisonné parmi des propositions et finaliser la proposition choisie",
+          "Justifier en argumentant, structurer et présenter une communication graphique, écrite et/ou orale",
+        ],
+        matieres: [{ competence: "BC12 – Arts appliqués et cultures artistiques", contenu: "Communication visuelle, signalétique d'entrepôt, ergonomie et design des postes de travail, culture artistique", volume: "40h" }],
+        modalitesEval: "Épreuve E6 arts appliqués et cultures artistiques (unité U6, coefficient 1) : contrôle en cours de formation pour les apprentis d'un CFA habilité, épreuve ponctuelle écrite de 2 h sinon.",
+      },
+      {
+        titre: "Bloc 13 – Éducation physique et sportive",
+        competences: [
+          "Développer sa motricité",
+          "S'organiser pour apprendre et s'entraîner",
+          "Exercer sa responsabilité dans un engagement personnel et solidaire",
+          "Construire durablement sa santé",
+        ],
+        matieres: [{ competence: "BC13 – Éducation physique et sportive", contenu: "Activités physiques et sportives, échauffement et prévention des TMS, santé et récupération", volume: "50h" }],
+        modalitesEval: "Épreuve E7 éducation physique et sportive (unité U7, coefficient 1) : contrôle en cours de formation pour les apprentis d'un CFA habilité, épreuve ponctuelle pratique sinon.",
+      },
+    ],
+    secteursActivite: "Tous les secteurs économiques : entreposage et prestation logistique, opérations intégrées dans l'industrie et la distribution, prestataires de transport et messagerie, organisations de service public ou à but non lucratif ; de la TPE au groupe.",
+    typesEmplois: [
+      "Opérateur polyvalent en logistique",
+      "Agent logisticien",
+      "Magasinier",
+      "Magasinier cariste",
+      "Préparateur de commandes",
+      "Réceptionnaire",
+      "Chef d'équipe (réception, stockage, préparation de commandes, expédition) après expérience",
+      "Gestionnaire de stocks après expérience",
+    ],
+    codesROME: ["N1103 – Magasinage et préparation de commandes", "N1303 – Intervention technique d'exploitation logistique"],
+    voiesAcces: [
+      "Après un parcours de formation sous statut d'élève ou d'étudiant",
+      "En contrat d'apprentissage",
+      "Après un parcours de formation continue",
+      "En contrat de professionnalisation",
+      "Par candidature individuelle",
+      "Par expérience (VAE)",
+    ],
+    dureeIndicative: "Parcours par apprentissage de 1 350 h sur 2 ans (2 semaines en formation / 3 semaines en entreprise). Examen (règlement d'examen de l'arrêté du 8 janvier 2025, coefficient total 29) : E1 (E11 économie-droit, E12 mathématiques), E2 (E21 pratique 1 h 40, E22 écrit 3 h), E3 (E31, E32, E33 PSE), E4 langues vivantes A et B, E5 français et histoire-géographie-EMC, E6 arts appliqués, E7 EPS, évaluation du projet ; CCF ou épreuves ponctuelles selon l'habilitation du CFA ; première session 2028.",
+  },
 ];
 
-const isoToFr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split("-").reverse().join("/") : d);
+const isoToFr =(d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split("-").reverse().join("/") : d);
 
 /**
  * Fusionne une fiche locale (contenus pédagogiques rédigés : matières, volumes)

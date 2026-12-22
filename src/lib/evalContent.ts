@@ -24,6 +24,8 @@ import { isMSP21Formation, getMSP21AutoAnswers, MSP21_QUESTIONS_OUVERTES } from 
 import { isLilateFormation, lilateLangue, getLilateAutoAnswers } from "./lilateHumanized";
 import { ARH41366_EXERCICES_COMPLETS, ARH41366_QCM_DEBUT, ARH41366_QCM_FIN, ARH41366_QCM_COMPETENCES } from "./arh41366Preset";
 import { isARH41366Formation, getARH41366AutoAnswers, ARH41366_QUESTIONS_OUVERTES } from "./arh41366Humanized";
+import { MDL40687_EXERCICES_COMPLETS, MDL40687_QCM_DEBUT, MDL40687_QCM_FIN, MDL40687_QCM_COMPETENCES } from "./mdl40687Preset";
+import { isMDL40687Formation, getMDL40687AutoAnswers, MDL40687_QUESTIONS_OUVERTES } from "./mdl40687Humanized";
 import { isECSRPositionnement, getECSRAutoAnswers, ECSR_QUESTIONS_OUVERTES } from "./ecsrPositionnementHumanized";
 import { GSC35_EXERCICES_COMPLETS, GSC35_QCM_DEBUT, GSC35_QCM_FIN } from "./gererCentre35hPreset";
 import { isGSC35Formation, getGSC35AutoAnswers, GSC35_QUESTIONS_OUVERTES } from "./gererCentre35hHumanized";
@@ -1311,6 +1313,22 @@ EVAL_CONTENT["EXC21"] = {
   ],
 };
 
+// ===== BAC PRO Métiers de la logistique (RNCP40687) – apprentissage 1350 h (BC01 à BC04 + enseignements généraux) =====
+EVAL_CONTENT["MDL40687"] = {
+  qcmPositionnement: MDL40687_QCM_DEBUT,
+  qcmFinal: MDL40687_QCM_FIN,
+  exercices: MDL40687_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: MDL40687_QCM_COMPETENCES.map(q => q.titre.replace(/^QCM /, "")),
+  appreciations: [
+    "Réceptions rigoureuses et réserves bien rédigées. La confirmation au transporteur doit devenir un réflexe systématique.",
+    "Fiches de stock et calculs de seuils justes ; l'analyse des écarts d'inventaire gagnera à être plus argumentée.",
+    "Préparation fiable et productive ; l'organisation des vagues et le calcul des effectifs sont à consolider.",
+    "Tournées et choix des transporteurs bien justifiés par le calcul. Documents de transport complets.",
+    "Bonne maîtrise de la traçabilité et des règles de stockage des produits dangereux ; propositions RSE pertinentes et chiffrées.",
+    "Conduite sûre et vérifications de prise de poste complètes. Poursuivre l'entraînement au QCM R489 et aux épreuves en temps limité.",
+  ],
+};
+
 // ===== Titre Professionnel Assistant Ressources Humaines (TP ARH) – RNCP41366 (2 CCP, CP1 à CP6) =====
 EVAL_CONTENT["ARH41366"] = {
   qcmPositionnement: ARH41366_QCM_DEBUT,
@@ -1973,6 +1991,8 @@ function getContentKey(intitule: string): string {
   if (isFPA45Formation(lower)) return "FPA45";
   // TP ARH RNCP41366 — avant toute règle « assistant », « paie », « secrétariat » ou « social »
   if (isARH41366Formation(lower)) return "ARH41366";
+  // BAC PRO Métiers de la logistique RNCP40687 — avant toute règle « logistique », « transport » ou « magasinier »
+  if (isMDL40687Formation(lower)) return "MDL40687";
   // CQP Opérateur vitrage — avant tout autre test (contient "cqp", "automobile", "réparation")
   if (mot(lower, "ongulaire") || mot(lower, "rs7302")) return "Ongulaire";
   if (mot(lower, "vitrage") || mot(lower, "rncp36223") || mot(lower, "pare-brise") || mot(lower, "pare brise")) return "Vitrage";
@@ -2846,6 +2866,9 @@ QUESTIONS_OUVERTES["LRB"] = LRB_QUESTIONS_OUVERTES;
 
 // TP ARH RNCP41366 — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["ARH41366"] = ARH41366_QUESTIONS_OUVERTES;
+
+// BAC PRO Métiers de la logistique RNCP40687 — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["MDL40687"] = MDL40687_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["ECSR"] = ECSR_QUESTIONS_OUVERTES;
 
 QUESTIONS_OUVERTES["Assistant de Direction"] = {
@@ -3281,6 +3304,19 @@ export function generateStagiaireOpenAnswers(
   if (isECSRPositionnement(formationInfo?.intitule, formationInfo?.codeRNCP)) {
     const autoEcsr = getECSRAutoAnswers(stagiaireInfo?.nom, stagiaireInfo?.prenom, stagiaireInfo?.civilite, isDebut, Math.max(1, questions.length), stagiaireIndex);
     return toAnswers(autoEcsr.reponses, autoEcsr.scores);
+  }
+
+  // BAC PRO Métiers de la logistique RNCP40687 : moteur humanisé (une copie différente par apprenti).
+  if (isMDL40687Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoMdl = getMDL40687AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+      stagiaireIndex,
+    );
+    return toAnswers(autoMdl.reponses, autoMdl.scores);
   }
 
   if (isARH41366Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {

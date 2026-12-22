@@ -51,6 +51,7 @@ import { pickEXC21ExerciceAnswer, isEXC21Formation, exc21NoteExercice } from "./
 import { pickMSP21ExerciceAnswer, isMSP21Formation, msp21NoteExercice } from "./msp21Humanized";
 import { pickLilateExerciceAnswer, isLilateFormation, lilateNoteExercice } from "./lilateHumanized";
 import { pickARH41366ExerciceAnswer, isARH41366Formation, arh41366NoteExercice } from "./arh41366Humanized";
+import { pickMDL40687ExerciceAnswer, isMDL40687Formation, mdl40687NoteExercice } from "./mdl40687Humanized";
 import { pickGSC35ExerciceAnswer, isGSC35Formation, gsc35NoteExercice } from "./gererCentre35hHumanized";
 import { pickANG40ExerciceAnswer, isANG40Formation, ang40NoteExercice } from "./anglaisPro40hHumanized";
 import { pickCOH21ExerciceAnswer, isCOH21Formation, coh21NoteExercice } from "./cohesionEquipe21hHumanized";
@@ -1335,6 +1336,8 @@ D) Drive faster to finish the ride.`,
         ? Math.min(qcm.questions.length, msp21NoteExercice(stagiaireIdx, ei, true))
         : isARH41366Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, arh41366NoteExercice(stagiaireIdx, ei, true))
+        : isMDL40687Formation(f.intitule, f.codeRNCP)
+        ? Math.min(qcm.questions.length, mdl40687NoteExercice(stagiaireIdx, ei, true))
         : isGSC35Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, gsc35NoteExercice(stagiaireIdx, ei, true))
         : isANG40Formation(f.intitule, f.codeRNCP)
@@ -1440,6 +1443,8 @@ D) Drive faster to finish the ride.`,
       ? msp21NoteExercice(stagiaireIdx, ei, false)
       : isARH41366Formation(f.intitule, f.codeRNCP)
       ? arh41366NoteExercice(stagiaireIdx, ei, false)
+      : isMDL40687Formation(f.intitule, f.codeRNCP)
+      ? mdl40687NoteExercice(stagiaireIdx, ei, false)
       : isGSC35Formation(f.intitule, f.codeRNCP)
       ? gsc35NoteExercice(stagiaireIdx, ei, false)
       : isANG40Formation(f.intitule, f.codeRNCP)
@@ -1526,6 +1531,7 @@ D) Drive faster to finish the ride.`,
 
     // Output the student response as a single flowing block — no extra filler paragraphs
     const creaRep = pickARH41366ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
+      || pickMDL40687ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickVitrageExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, `${ex.titre} ${ex.consigne}`)
       || pickOngulaireExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, `${ex.titre} ${ex.consigne}`)
       || pickRPMSExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)

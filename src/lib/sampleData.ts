@@ -201,6 +201,8 @@ import { FORMATION_MSP21 } from "./msp21Preset";
 export { FORMATION_MSP21, seedMSP21AICaches } from "./msp21Preset";
 import { FORMATION_ARH41366 } from "./arh41366Preset";
 export { FORMATION_ARH41366, seedARH41366AICaches } from "./arh41366Preset";
+import { FORMATION_MDL40687 } from "./mdl40687Preset";
+export { FORMATION_MDL40687, seedMDL40687AICaches } from "./mdl40687Preset";
 import { FORMATION_GSC35 } from "./gererCentre35hPreset";
 export { FORMATION_GSC35, seedGSC35AICaches } from "./gererCentre35hPreset";
 import { FORMATION_ANG40 } from "./anglaisPro40hPreset";
@@ -597,6 +599,8 @@ export const SAMPLE_FORMATIONS: FormationInfo[] = [
   FORMATION_MSP21,
   // Titre Professionnel Assistant Ressources Humaines (TP ARH) – RNCP41366 (apprentissage, 420 h, CP1 à CP6) : contenus pré-remplis (arh41366Preset), aucun organisme ni apprenti importé
   FORMATION_ARH41366,
+  // BAC PRO Métiers de la logistique (RNCP40687) – apprentissage 1350 h (BC01 à BC13) : contenus pré-remplis (mdl40687Preset), aucun organisme ni apprenti importé
+  FORMATION_MDL40687,
   // Gérer son centre de formation – 35 h (non certifiante, C1 à C6) : contenus pré-remplis (gererCentre35hPreset), aucun stagiaire importé
   FORMATION_GSC35,
   // Anglais Professionnel – 40 h (non certifiante, C1 à C6) : contenus pré-remplis (anglaisPro40hPreset), aucun stagiaire importé.

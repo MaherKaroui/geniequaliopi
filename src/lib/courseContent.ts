@@ -185,6 +185,15 @@ const YOUTUBE_CIP: CourseData['youtubeVideos'] = [
   { title: "France Travail (Pôle emploi) – Outils et dispositifs", url: "https://www.youtube.com/watch?v=8oH6YXQs2eU", description: "Les principaux dispositifs et outils mobilisables par un CIP pour accompagner vers l'emploi." },
 ];
 
+const YOUTUBE_MDL40687: CourseData['youtubeVideos'] = [
+  { title: "Les métiers de la logistique", url: "https://www.youtube.com/results?search_query=m%C3%A9tiers+de+la+logistique+entrep%C3%B4t", description: "Recherche YouTube : agent logisticien, magasinier, préparateur de commandes, chef d'équipe." },
+  { title: "La réception des marchandises et les réserves", url: "https://www.youtube.com/results?search_query=r%C3%A9ception+marchandises+r%C3%A9serves+lettre+de+voiture", description: "Recherche YouTube : contrôles et réserves sur la lettre de voiture." },
+  { title: "La gestion des stocks", url: "https://www.youtube.com/results?search_query=gestion+des+stocks+point+de+commande+stock+de+s%C3%A9curit%C3%A9", description: "Recherche YouTube : inventaire, stock de sécurité, point de commande." },
+  { title: "Les méthodes de préparation de commandes", url: "https://www.youtube.com/results?search_query=pr%C3%A9paration+de+commandes+picking+m%C3%A9thodes", description: "Recherche YouTube : picking, voice picking, pick-to-light." },
+  { title: "Chariots élévateurs : la R489", url: "https://www.youtube.com/results?search_query=R489+CACES+cat%C3%A9gories+chariots", description: "Recherche YouTube : catégories, CACES, autorisation de conduite." },
+  { title: "Prévention des risques en entrepôt", url: "https://www.youtube.com/results?search_query=pr%C3%A9vention+risques+entrep%C3%B4t+logistique+INRS", description: "Recherche YouTube : circulation, manutention, TMS." },
+];
+
 const YOUTUBE_ARH41366: CourseData['youtubeVideos'] = [
   { title: "Le métier d'assistant ressources humaines", url: "https://www.youtube.com/results?search_query=m%C3%A9tier+assistant+ressources+humaines", description: "Recherche YouTube : missions, environnement et compétences de l'assistant RH." },
   { title: "DPAE et formalités d'embauche", url: "https://www.youtube.com/results?search_query=DPAE+formalit%C3%A9s+embauche+employeur", description: "Recherche YouTube : déclaration préalable à l'embauche, registre unique du personnel." },
@@ -325,6 +334,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   const t = formationIntitule.toLowerCase();
   // TP ARH RNCP41366 : avant les règles paie / secrétariat / management
   if (isARH41366Formation(formationIntitule)) return YOUTUBE_ARH41366;
+  // BAC PRO Métiers de la logistique RNCP40687 (détection par « 40687 »)
+  if (isMDL40687Formation(formationIntitule)) return YOUTUBE_MDL40687;
   // Préparation à la Certification Le Robert (RS7013) : l'intitulé contient « française », jamais les vidéos FLE
   if (isLRBFormation(formationIntitule)) return LRB_VIDEOS;
   // Cohésion d'équipe en entreprise – 21 h : vidéos du preset, jamais les banques « management » ou « entreprise »
@@ -564,6 +575,8 @@ import { isLRBFormation } from "./robertRS7013Humanized";
 import { LRB_VIDEOS } from "./robertRS7013Preset";
 import { getARH41366Chapters } from "./courseContentARH41366";
 import { isARH41366Formation } from "./arh41366Humanized";
+import { getMDL40687Chapters } from "./courseContentMDL40687";
+import { isMDL40687Formation } from "./mdl40687Humanized";
 import { getCRMChapters } from "./courseContentCRM";
 import { getMassagePrenatalChapters } from "./courseContentMassagePrenatal";
 import { getMassagePostpartumChapters } from "./courseContentMassagePostpartum";
@@ -655,6 +668,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (isFPA45Formation(formationIntitule)) return getFPA45hChapters();
   // TP ARH RNCP41366 : support de cours propre, avant toute règle « paie », « secrétariat » ou RH générique
   if (isARH41366Formation(formationIntitule)) return getARH41366Chapters();
+  // BAC PRO Métiers de la logistique RNCP40687 : support de cours propre (60 pages au plus)
+  if (isMDL40687Formation(formationIntitule)) return getMDL40687Chapters();
   const ai = tryAIChapters(formationIntitule);
   if (ai) return ai;
   const t = formationIntitule.toLowerCase();
