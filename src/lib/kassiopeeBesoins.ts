@@ -4,7 +4,7 @@ import { normaliserFinanceur } from "./financement";
 
 type Parcours = "marketing" | "ntc" | "fle";
 export interface ReponseKassiopee { question?: string; reponse?: string | null }
-interface Question { titre: string; choix: string[]; champ?: "diplome" | "financement" | "handicap" | "metier" | "niveauFrancais" | "dureeFrance"; proposition?: boolean }
+interface Question { titre: string; choix: string[]; champ?: "diplome" | "financement" | "handicap" | "metier" | "niveauFrancais" | "dureeFrance" | "disponibilites" | "equipement"; proposition?: boolean }
 const norm = (s = "") => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 const dateLongue = (iso: string) => {
   const valeur = formatDate(iso);
@@ -32,8 +32,8 @@ const commun: Question[] = [
 ];
 const financement: Question = { titre: "Financement de la formation", choix: ["CPF (Mon Compte Formation)", "Employeur / OPCO", "France Travail", "Financement personnel", "Autre"], champ: "financement" };
 const handicap: Question = { titre: "Êtes-vous en situation de handicap ?", choix: ["Non", "Oui, sans besoin d'adaptation", "Oui, j'ai besoin d'adaptations (à préciser avec la référente handicap)"], champ: "handicap" };
-const disponibilites: Question = { titre: "Vos disponibilités", choix: ["En journée en semaine", "En soirée", "Le samedi", "Contrainte particulière / aménagement horaire"] };
-const equipement: Question = { titre: "Votre équipement pour suivre la formation à distance", choix: ["Ordinateur", "Tablette", "Smartphone uniquement", "Connexion Internet stable", "Micro et caméra", "Je n'ai pas d'équipement adapté (prêt ou solution à étudier)"] };
+const disponibilites: Question = { titre: "Vos disponibilités", choix: ["En journée en semaine", "En soirée", "Le samedi", "Contrainte particulière / aménagement horaire"], champ: "disponibilites" };
+const equipement: Question = { titre: "Votre équipement pour suivre la formation à distance", choix: ["Ordinateur", "Tablette", "Smartphone uniquement", "Connexion Internet stable", "Micro et caméra", "Je n'ai pas d'équipement adapté (prêt ou solution à étudier)"], champ: "equipement" };
 const numerique: Question = { titre: "Votre aisance avec les outils numériques (visio, plateforme en ligne)", choix: ["Débutant(e)", "J'utilise les bases", "À l'aise", "Très à l'aise"] };
 
 const specifiques: Record<Parcours, Question[]> = {
@@ -82,6 +82,17 @@ export function objectifsProposesKassiopee(parcours: Parcours, rang: number): st
   return elegibles.filter((_, i) => (masque & (1 << i)) !== 0);
 }
 
+/** True when every day of the learner's session falls on a weekday (the session itself, not a guess about the person). */
+function sessionEnSemaine(debut: string, fin: string): boolean {
+  const lire = (v: string) => { const m = formatDate(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null; };
+  const d = lire(debut), f = lire(fin || debut);
+  if (!d || !f || f < d) return false;
+  // Long sessions necessarily span weekends: only the two ends are checked then.
+  if ((f.getTime() - d.getTime()) / 864e5 > 6) return d.getDay() % 6 !== 0 && f.getDay() % 6 !== 0;
+  for (const j = new Date(d); j <= f; j.setDate(j.getDate() + 1)) if (j.getDay() % 6 === 0) return false;
+  return true;
+}
+
 export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: StagiaireInfo, rang: number, reponses: ReponseKassiopee[] = []): string | null {
   const parcours = parcoursKassiopee(o, f);
   if (!parcours || !s) return null;
@@ -114,6 +125,12 @@ export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: Stagi
       if (!selections.length) selections = ["Autre"];
     } else if (q.champ === "dureeFrance" && s.dureeEnFrance?.trim()) {
       selections = q.choix.filter(c => norm(c) === norm(s.dureeEnFrance));
+    } else if (q.champ === "disponibilites" && sessionEnSemaine(getStagiaireDateDebut(s, f), getStagiaireDateFin(s, f))) {
+      // The learner is enrolled in a weekday daytime session: this is the session's schedule, not a personal guess.
+      selections = ["En journée en semaine"];
+    } else if (q.champ === "equipement") {
+      // Standing owner rule for distance training: connection and computer are verified before entry (memory needs-assessment).
+      selections = ["Ordinateur", "Connexion Internet stable"];
     } else if (q.proposition) {
       selections = objectifsProposesKassiopee(parcours, rang); propositions = true;
     }

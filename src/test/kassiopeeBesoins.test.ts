@@ -93,4 +93,14 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     expect(bloc(vide, "Votre métier actuel ou visé")).not.toContain("☒");
     expect(bloc(vide, "Depuis combien de temps")).not.toContain("☒");
   });
+  it("coche les disponibilités de la session en semaine et l'équipement vérifié à distance, pas les réponses personnelles", () => {
+    const html = genBesoinsKassiopee(o, { ...f, modalites: "distanciel" }, { ...s, diplome: "" }, 0)!;
+    expect(html).toContain("☒ En journée en semaine");
+    expect(html).toContain("☒ Ordinateur");
+    expect(html).toContain("☒ Connexion Internet stable");
+    expect(bloc(html, "Votre aisance avec les outils")).not.toContain("☒");
+    expect(bloc(html, "Votre niveau en marketing digital")).not.toContain("☒");
+    const weekend = genBesoinsKassiopee(o, f, { ...s, dateDebutFormation: "2026-10-10", dateFinFormation: "2026-10-11" }, 0)!;
+    expect(weekend).not.toContain("☒ En journée en semaine");
+  });
 });
