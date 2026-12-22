@@ -1,4 +1,5 @@
 import { presetBlankDocument, presetExerciceQcm } from "./formationPresets/blankDocuments";
+import { genBesoinsKassiopee } from "./kassiopeeBesoins";
 import { genPbncEvaluationBloc, genPbncSyntheseTitre } from "./pbncEvaluations";
 import { genPbncLivrables } from "./pbncLivrables";
 import { genAgendaFormation } from "./agendaFormation";
@@ -8887,6 +8888,8 @@ const QUESTION_FINANCEMENT_ALTERNANCE = "Quel dispositif de financement est mobi
 
 function genTrameEvalBesoinsStagiaire(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean = false) {
   const s = stagiaires[si] || stagiaires[0];
+  const kassiopee = genBesoinsKassiopee(o, f, s, si);
+  if (kassiopee) return kassiopee;
   const answers = generateEvalBesoinsAnswers(s, f, o, si);
   const hasEntreprise = !!(s.entreprise && s.entreprise.trim() && s.entreprise.trim().toLowerCase() !== "entreprise");
   if (isAlternanceOPCO) {
@@ -9093,6 +9096,8 @@ const REPONSE_HANDICAP_NON = `Non, je ne suis pas en situation de handicap. Aucu
 
 function genTrameEvalBesoinsCombine(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean = false, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }, opts?: { handicapNon?: boolean }) {
   const s = stagiaires[si] || stagiaires[0];
+  const kassiopee = genBesoinsKassiopee(o, f, s, si, releves?.apprenant);
+  if (kassiopee) return kassiopee;
   const answers = generateEvalBesoinsAnswers(s, f, o, si);
   appliquerRelevesBesoins(answers as unknown as Record<string, string>, releves?.apprenant, MAPPING_BESOINS_APPRENANT);
   appliquerRelevesBesoins(answers as unknown as Record<string, string>, releves?.entreprise, MAPPING_BESOINS_ENTREPRISE);
