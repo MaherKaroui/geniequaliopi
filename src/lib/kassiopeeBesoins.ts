@@ -4,7 +4,7 @@ import { normaliserFinanceur } from "./financement";
 
 type Parcours = "marketing" | "ntc" | "fle";
 export interface ReponseKassiopee { question?: string; reponse?: string | null }
-interface Question { titre: string; choix: string[]; champ?: "diplome" | "financement" | "handicap" | "metier" | "niveauFrancais"; proposition?: boolean }
+interface Question { titre: string; choix: string[]; champ?: "diplome" | "financement" | "handicap" | "metier" | "niveauFrancais" | "dureeFrance"; proposition?: boolean }
 const norm = (s = "") => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 const dateLongue = (iso: string) => {
   const valeur = formatDate(iso);
@@ -55,7 +55,7 @@ const specifiques: Record<Parcours, Question[]> = {
   ],
   fle: [
     { titre: "Votre métier actuel ou visé", choix: ["Secrétaire médical(e)", "Assistant(e) médico-administratif(ve)", "Auxiliaire / assistant(e) de vie", "Agent(e) à domicile", "Garde d'enfants", "Autre"], champ: "metier" },
-    { titre: "Depuis combien de temps vivez-vous en France ?", choix: ["Moins d'1 an", "1 à 3 ans", "3 à 5 ans", "Plus de 5 ans"] },
+    { titre: "Depuis combien de temps vivez-vous en France ?", choix: ["Moins d'1 an", "1 à 3 ans", "3 à 5 ans", "Plus de 5 ans"], champ: "dureeFrance" },
     { titre: "Votre niveau de français estimé (le test de positionnement le confirmera)", choix: ["A1", "A2", "B1", "Je ne sais pas"], champ: "niveauFrancais" },
     { titre: "Ce qui vous est le plus difficile en français au travail (plusieurs choix possibles)", choix: ["Lire un planning, un protocole, une fiche de liaison", "Écrire une transmission ou un compte rendu", "Grammaire et vocabulaire", "Comprendre au téléphone ou en visio", "Parler, expliquer, rendre compte"] },
     { titre: "Vos objectifs prioritaires (plusieurs choix possibles)", choix: ["Être plus autonome au travail", "Trouver un emploi dans le secteur", "Évoluer dans mon poste", "Obtenir la certification RS6674", "Démarches personnelles (titre de séjour, naturalisation)"], proposition: true },
@@ -109,7 +109,11 @@ export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: Stagi
     } else if (q.champ === "handicap" && s.rqth === "oui") {
       texte = "RQTH déclarée ; besoin d'adaptation à préciser avec la référente handicap.";
     } else if (q.champ === "metier" && s.poste?.trim()) {
-      texte = s.poste; selections = q.choix.filter(c => norm(c) === norm(texte));
+      texte = s.poste.trim(); selections = q.choix.filter(c => norm(c) === norm(texte) || norm(c).replace(/ e /g, " ").replace(/ ve /g, " ").replace(/ e$| ve$/g, "").trim() === norm(texte).replace(/e$/, ""));
+      // A declared job outside the list is the learner's « Autre », written out below.
+      if (!selections.length) selections = ["Autre"];
+    } else if (q.champ === "dureeFrance" && s.dureeEnFrance?.trim()) {
+      selections = q.choix.filter(c => norm(c) === norm(s.dureeEnFrance));
     } else if (q.proposition) {
       selections = objectifsProposesKassiopee(parcours, rang); propositions = true;
     }

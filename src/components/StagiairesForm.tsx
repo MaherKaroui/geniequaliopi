@@ -350,6 +350,13 @@ const StagiairesForm = ({ data, onChange, formation, typesActions }: StagiairesF
               <Input value={stagiaire.diplome || ""} onChange={e => updateStagiaire(index, 'diplome', e.target.value)} placeholder="Baccalauréat, BTS..." />
             </div>
             <div>
+              <Label>Durée de résidence en France (FLE)</Label>
+              <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={stagiaire.dureeEnFrance || ""} onChange={e => updateStagiaire(index, 'dureeEnFrance', e.target.value)}>
+                <option value="">Non renseignée</option>
+                {["Moins d'1 an", "1 à 3 ans", "3 à 5 ans", "Plus de 5 ans"].map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </div>
+            <div>
               <Label>RQTH</Label>
               <select
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"

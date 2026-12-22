@@ -81,4 +81,16 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     const entreprise = generateDocumentById("test", "trame_eval_besoins_entreprise", { stagiaireIdx: 0 }, o, f, [s]);
     expect(entreprise).not.toContain("Votre niveau en marketing digital");
   });
+  it("reprend le métier et la durée en France de la fiche, sans rien cocher si la fiche est vide", () => {
+    const fle = { ...f, intitule: "Communiquer en français", codeRNCP: "RS6674" };
+    const html = genBesoinsKassiopee(o, fle, { ...s, poste: "Garde d'enfants", dureeEnFrance: "3 à 5 ans" }, 0)!;
+    expect(html).toContain("☒ Garde d'enfants");
+    expect(html).toContain("☒ 3 à 5 ans");
+    const autre = genBesoinsKassiopee(o, fle, { ...s, poste: "Aide-soignante" }, 0)!;
+    expect(bloc(autre, "Votre métier actuel ou visé")).toContain("☒ Autre");
+    expect(autre).toContain("Aide-soignante");
+    const vide = genBesoinsKassiopee(o, fle, { ...s, poste: "" }, 0)!;
+    expect(bloc(vide, "Votre métier actuel ou visé")).not.toContain("☒");
+    expect(bloc(vide, "Depuis combien de temps")).not.toContain("☒");
+  });
 });

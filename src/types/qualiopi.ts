@@ -136,6 +136,8 @@ export interface StagiaireInfo {
   departementNaissance?: string;
   communeNaissance?: string;
   diplome?: string;
+  /** Durée de résidence en France déclarée (évaluation des besoins FLE). */
+  dureeEnFrance?: string;
   rqth?: "oui" | "non" | "";
   formateur?: string;
   formateurSignatureUrl?: string;
