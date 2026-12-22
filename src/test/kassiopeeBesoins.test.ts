@@ -50,6 +50,26 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     expect(html).not.toContain("☒ Bac +2");
     expect(html).not.toContain("Objectifs proposés.");
   });
+  it("coche le niveau A2 déclaré pour chaque stagiaire FLE sans remplir la durée de résidence", () => {
+    const fle = { ...f, codeRNCP: "RS6674" };
+    for (let rang = 0; rang < 3; rang++) {
+      for (const template of ["trame_eval_besoins_stagiaire", "trame_eval_besoins_combine"]) {
+        const html = generateDocumentById("test", template, { stagiaireIdx: rang }, o, fle, [s, s, s]);
+        const niveau = bloc(html, "Votre niveau de français estimé");
+        expect(niveau).toContain("☒ A2");
+        expect(niveau).not.toContain("☒ A1");
+        expect(bloc(html, "Depuis combien de temps vivez-vous en France")).not.toContain("☒");
+      }
+    }
+  });
+  it("conserve une réponse individuelle de niveau de français plutôt que le niveau A2 déclaré", () => {
+    const html = genBesoinsKassiopee(o, { ...f, codeRNCP: "RS6674" }, s, 0, [
+      { question: "5. Votre niveau de français estimé (le test de positionnement le confirmera)", reponse: "B1" },
+    ])!;
+    const niveau = bloc(html, "Votre niveau de français estimé");
+    expect(niveau).toContain("☒ B1");
+    expect(niveau).not.toContain("☒ A2");
+  });
   it("les deux chemins individuels utilisent le modèle, les autres documents restent inchangés", () => {
     for (const template of ["trame_eval_besoins_stagiaire", "trame_eval_besoins_combine"]) {
       const html = generateDocumentById("test", template, { stagiaireIdx: 0 }, o, f, [s]);

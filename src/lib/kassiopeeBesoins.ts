@@ -4,7 +4,7 @@ import { normaliserFinanceur } from "./financement";
 
 type Parcours = "marketing" | "ntc" | "fle";
 export interface ReponseKassiopee { question?: string; reponse?: string | null }
-interface Question { titre: string; choix: string[]; champ?: "diplome" | "financement" | "handicap" | "metier"; proposition?: boolean }
+interface Question { titre: string; choix: string[]; champ?: "diplome" | "financement" | "handicap" | "metier" | "niveauFrancais"; proposition?: boolean }
 const norm = (s = "") => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 const dateLongue = (iso: string) => {
   const valeur = formatDate(iso);
@@ -56,7 +56,7 @@ const specifiques: Record<Parcours, Question[]> = {
   fle: [
     { titre: "Votre métier actuel ou visé", choix: ["Secrétaire médical(e)", "Assistant(e) médico-administratif(ve)", "Auxiliaire / assistant(e) de vie", "Agent(e) à domicile", "Garde d'enfants", "Autre"], champ: "metier" },
     { titre: "Depuis combien de temps vivez-vous en France ?", choix: ["Moins d'1 an", "1 à 3 ans", "3 à 5 ans", "Plus de 5 ans"] },
-    { titre: "Votre niveau de français estimé (le test de positionnement le confirmera)", choix: ["A1", "A2", "B1", "Je ne sais pas"] },
+    { titre: "Votre niveau de français estimé (le test de positionnement le confirmera)", choix: ["A1", "A2", "B1", "Je ne sais pas"], champ: "niveauFrancais" },
     { titre: "Ce qui vous est le plus difficile en français au travail (plusieurs choix possibles)", choix: ["Lire un planning, un protocole, une fiche de liaison", "Écrire une transmission ou un compte rendu", "Grammaire et vocabulaire", "Comprendre au téléphone ou en visio", "Parler, expliquer, rendre compte"] },
     { titre: "Vos objectifs prioritaires (plusieurs choix possibles)", choix: ["Être plus autonome au travail", "Trouver un emploi dans le secteur", "Évoluer dans mon poste", "Obtenir la certification RS6674", "Démarches personnelles (titre de séjour, naturalisation)"], proposition: true },
   ],
@@ -95,6 +95,9 @@ export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: Stagi
       selections = q.choix.filter(c => norm(texte) === norm(c) || texte.split(/[;\n|]+/).some(v => norm(v.replace(/^[☒☐]\s*/, "")) === norm(c)));
       // Diploma declarations can be detailed (e.g. BTS), not only checkbox labels.
       if (q.champ === "diplome" && !selections.length) selections = [categorieDiplome(texte)].filter(Boolean);
+    } else if (parcours === "fle" && q.champ === "niveauFrancais") {
+      // A2 declared by the owner for KASSIOPEE FLE; recorded learner answers still win above.
+      selections = ["A2"];
     } else if (q.champ === "diplome" && s.diplome?.trim()) {
       texte = s.diplome.trim(); selections = [categorieDiplome(texte)].filter(Boolean);
     } else if (q.champ === "financement" && s.financeur?.trim()) {
