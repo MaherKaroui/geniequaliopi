@@ -365,6 +365,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   if (isREC30Formation(formationIntitule)) return REC30_VIDEOS;
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : vidéos du preset, avant les banques « esthétique » / « beauté »
   if (isCIL21Formation(formationIntitule)) return CIL21_VIDEOS;
+  // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 : vidéos du preset, avant la banque « FLE »
+  if (isFLE6674Formation(formationIntitule)) return FLE6674_VIDEOS;
   if (isCIL30Formation(formationIntitule)) return CIL30_VIDEOS;
   if (isCIL45Formation(formationIntitule)) return CIL45_VIDEOS;
   // Intelligence artificielle en entreprise – 67 h : vidéos du preset, avant les banques « intelligence artificielle » / « IA générative »
@@ -568,6 +570,9 @@ import { getRecrutement30hChapters } from "./courseContentRecrutement30h";
 import { isREC30Formation } from "./recrutement30hHumanized";
 import { REC30_VIDEOS } from "./recrutement30hPreset";
 import { getCils21hChapters } from "./courseContentCils21h";
+import { getFLE6674Chapters } from "./courseContentFLE6674";
+import { isFLE6674Formation } from "./fle6674Humanized";
+import { FLE6674_VIDEOS } from "./fle6674Preset";
 import { getCils30hChapters } from "./courseContentCils30h";
 import { isCIL21Formation } from "./cils21hHumanized";
 import { isCIL30Formation } from "./cils30hHumanized";
@@ -678,6 +683,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (isREC30Formation(formationIntitule)) return getRecrutement30hChapters();
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h (présentiel) : support propre, avant les règles « esthétique » / « maquillage » / « beauté »
   if (isCIL21Formation(formationIntitule)) return getCils21hChapters();
+  // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674, 21 h : support propre (5 chapitres), avant la règle « français » / « médico-social »
+  if (isFLE6674Formation(formationIntitule)) return getFLE6674Chapters();
   if (isCIL30Formation(formationIntitule)) return getCils30hChapters();
   if (isCIL45Formation(formationIntitule)) return getCils45hChapters();
   // Intelligence artificielle en entreprise – 67 h (non certifiante) : support propre, avant les règles IA 21 h / « intelligence artificielle » / « IA générative »

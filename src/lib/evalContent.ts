@@ -52,6 +52,8 @@ import { isECO21Formation, getECO21AutoAnswers, ECO21_QUESTIONS_OUVERTES } from 
 import { REC30_EXERCICES_COMPLETS, REC30_QCM_DEBUT, REC30_QCM_FIN } from "./recrutement30hPreset";
 import { isREC30Formation, getREC30AutoAnswers, REC30_QUESTIONS_OUVERTES } from "./recrutement30hHumanized";
 import { CIL21_EXERCICES_COMPLETS, CIL21_QCM_DEBUT, CIL21_QCM_FIN } from "./cils21hPreset";
+import { FLE6674_EXERCICES_COMPLETS, FLE6674_QCM_DEBUT, FLE6674_QCM_FIN } from "./fle6674Preset";
+import { isFLE6674Formation, getFLE6674AutoAnswers, FLE6674_QUESTIONS_OUVERTES } from "./fle6674Humanized";
 import { CIL30_EXERCICES_COMPLETS, CIL30_QCM_DEBUT, CIL30_QCM_FIN } from "./cils30hPreset";
 import { isCIL21Formation, getCIL21AutoAnswers, CIL21_QUESTIONS_OUVERTES } from "./cils21hHumanized";
 import { isCIL30Formation, getCIL30AutoAnswers, CIL30_QUESTIONS_OUVERTES } from "./cils30hHumanized";
@@ -1754,6 +1756,28 @@ EVAL_CONTENT["CIL21"] = {
   ],
 };
 
+// ===== Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674, 21 h à distance =====
+// Mises en situation et QCM EN ALTERNANCE (voir FLE6674_EXERCICES_COMPLETS).
+EVAL_CONTENT["FLE6674"] = {
+  qcmPositionnement: FLE6674_QCM_DEBUT,
+  qcmFinal: FLE6674_QCM_FIN,
+  exercices: FLE6674_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Compréhension écrite : lire les documents du secteur social et médico-social et y trouver l'information utile (épreuve E1)",
+    "C2 – Expression écrite : rédiger transmissions, comptes rendus et messages, planifier un rendez-vous, retranscrire une information à caractère social (épreuve E2)",
+    "C2 – Champ lexical et grammaire du quotidien professionnel (épreuve E3)",
+    "C3 – Compréhension orale : comprendre en direct, au téléphone et en visio, selon les niveaux de langage et les accents (épreuve E4)",
+    "C4 – Expression orale : obtenir des renseignements, expliquer, rendre compte et argumenter pour convaincre (épreuve E5)",
+  ],
+  appreciations: [
+    "Repère bien les horaires et les tâches dans les documents ; les abréviations moins courantes sont encore à revoir.",
+    "Transmissions factuelles et datées ; la relecture des accords et des homophones est à systématiser.",
+    "Passé composé et imparfait mieux maîtrisés ; les pronoms le / lui demandent encore de l'attention.",
+    "Bonne prise de notes pendant la relève ; faire répéter les chiffres au téléphone reste à automatiser.",
+    "Questions variées et ton respectueux ; l'argumentation gagnerait à proposer deux solutions à l'usager.",
+  ],
+};
+
 // ===== Extension de cils et rehaussement de cils et de sourcils – 30 h (non certifiante, présentiel, C1 à C7) =====
 EVAL_CONTENT["CIL30"] = {
   qcmPositionnement: CIL30_QCM_DEBUT,
@@ -2046,6 +2070,8 @@ function getContentKey(intitule: string): string {
   if (isREC30Formation(lower)) return "REC30";
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h — avant toute règle « esthétique », « maquillage », « beauté »
   if (isCIL21Formation(lower)) return "CIL21";
+  // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 — avant la règle « français » / « médico-social »
+  if (isFLE6674Formation(lower)) return "FLE6674";
   if (isCIL30Formation(lower)) return "CIL30";
   if (isCIL45Formation(lower)) return "CIL45";
   // Intelligence artificielle en entreprise – 67 h (non certifiante) — avant les règles IA 21 h / « intelligence artificielle » / « IA générative »
@@ -2273,6 +2299,7 @@ export function hasEvalContentDedie(formationIntitule: string): boolean {
   if (isREC30Formation(formationIntitule)) return true;
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé (« RS7814 »)
   if (isCIL21Formation(formationIntitule)) return true;
+  if (isFLE6674Formation(formationIntitule)) return true;
   if (isCIL30Formation(formationIntitule)) return true;
   if (isCIL45Formation(formationIntitule)) return true;
   // Intelligence artificielle en entreprise – 67 h : reconnue aussi sous ses variantes d'intitulé (« IA en entreprise … 67 h »)
@@ -2305,6 +2332,7 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   if (isREC30Formation(formationIntitule)) return EVAL_CONTENT["REC30"];
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé
   if (isCIL21Formation(formationIntitule)) return EVAL_CONTENT["CIL21"];
+  if (isFLE6674Formation(formationIntitule)) return EVAL_CONTENT["FLE6674"];
   if (isCIL30Formation(formationIntitule)) return EVAL_CONTENT["CIL30"];
   if (isCIL45Formation(formationIntitule)) return EVAL_CONTENT["CIL45"];
   // Intelligence artificielle en entreprise – 67 h : reconnue aussi sous ses variantes d'intitulé
@@ -2922,6 +2950,8 @@ QUESTIONS_OUVERTES["REC30"] = REC30_QUESTIONS_OUVERTES;
 
 // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["CIL21"] = CIL21_QUESTIONS_OUVERTES;
+// Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["FLE6674"] = FLE6674_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["CIL30"] = CIL30_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["CIL45"] = CIL45_QUESTIONS_OUVERTES;
 
@@ -3540,6 +3570,17 @@ export function generateStagiaireOpenAnswers(
       Math.max(1, questions.length),
     );
     return toAnswers(autoCil.reponses, autoCil.scores);
+  }
+  // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 : copies A2 au début, B1 à la fin, une par stagiaire.
+  if (isFLE6674Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoFle = getFLE6674AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoFle.reponses, autoFle.scores);
   }
   if (isCIL30Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
     const autoCil = getCIL30AutoAnswers(

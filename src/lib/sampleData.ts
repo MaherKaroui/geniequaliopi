@@ -229,6 +229,8 @@ import { FORMATION_REC30 } from "./recrutement30hPreset";
 export { FORMATION_REC30, seedREC30AICaches } from "./recrutement30hPreset";
 import { FORMATION_CIL21 } from "./cils21hPreset";
 export { FORMATION_CIL21, seedCIL21AICaches } from "./cils21hPreset";
+import { FORMATION_FLE6674 } from "./fle6674Preset";
+export { FORMATION_FLE6674, seedFLE6674AICaches } from "./fle6674Preset";
 import { FORMATION_CIL30 } from "./cils30hPreset";
 export { FORMATION_CIL30, seedCIL30AICaches } from "./cils30hPreset";
 import { FORMATION_CIL45 } from "./cils45hPreset";
@@ -423,25 +425,9 @@ export const SAMPLE_FORMATIONS: FormationInfo[] = [
     nombreParticipants: "10",
     formateur: "Alexandre Petit",
   },
-  {
-    intitule: "Communiquer en français dans les secteurs du social et du médico-social (niveau B1)",
-    objectifs: "Développer les compétences de communication orale et écrite en français à un niveau B1 dans le contexte professionnel du social et du médico-social : accueil des usagers, rédaction de transmissions, participation aux réunions d'équipe, compréhension des protocoles.",
-    prerequis: "Niveau A2 en français (élémentaire), être en poste ou en projet d'insertion dans le secteur social ou médico-social",
-    duree: "70 heures (10 jours)",
-    modalites: "présentiel",
-    tarif: "3 500 € HT par stagiaire",
-    programme: "Jour 1-2 : Communication orale professionnelle (accueil, écoute active, reformulation)\nJour 3-4 : Vocabulaire spécifique du secteur médico-social (soins, accompagnement, handicap)\nJour 5-6 : Rédaction professionnelle (transmissions, comptes rendus, cahier de liaison)\nJour 7-8 : Compréhension des documents institutionnels (protocoles, projets personnalisés, chartes)\nJour 9 : Participation aux réunions d'équipe et communication avec les familles\nJour 10 : Évaluation finale et bilan de compétences linguistiques",
-    methodesEvaluation: "Test de positionnement initial, mises en situation professionnelles, évaluation continue, examen final écrit et oral de niveau B1",
-    moyensPedagogiques: "Salle de formation équipée, supports authentiques du secteur médico-social, jeux de rôle, fiches méthodologiques, plateforme e-learning complémentaire",
-    publicVise: "Professionnels du secteur social et médico-social (aides-soignants, AES, auxiliaires de vie, agents de service) dont le français n'est pas la langue maternelle",
-    delaiAcces: "21 jours avant le début de la session",
-    dateDebut: "2024-05-06",
-    dateFin: "2024-05-21",
-    lieu: "25 avenue de la Formation Professionnelle, 75008 Paris – Salle D1",
-    nombreParticipants: "10",
-    formateur: "Catherine Dubois",
-    codeRNCP: "RS6674",
-  },
+  // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) (RS6674) – 21 h à distance (3 jours de 7 h, 2 000 €) :
+  // contenus pré-remplis (fle6674Preset), aucun stagiaire importé ; remplace l'ancien exemple de 70 h en présentiel.
+  FORMATION_FLE6674,
   {
     intitule: "Création de contenus rédactionnels et visuels par l'usage responsable de l'intelligence artificielle générative",
     objectifs: "Maîtriser les outils d'IA générative (ChatGPT, Midjourney, DALL-E, Canva IA) pour créer des contenus rédactionnels et visuels professionnels de qualité, dans le respect de l'éthique, du droit d'auteur et des bonnes pratiques RGPD.",

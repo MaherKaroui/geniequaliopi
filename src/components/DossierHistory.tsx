@@ -34,6 +34,8 @@ import { seedECO21AICaches } from "@/lib/ecommerce21hPreset";
 import { isREC30Formation } from "@/lib/recrutement30hHumanized";
 import { seedREC30AICaches } from "@/lib/recrutement30hPreset";
 import { isCIL21Formation } from "@/lib/cils21hHumanized";
+import { isFLE6674Formation } from "@/lib/fle6674Humanized";
+import { seedFLE6674AICaches } from "@/lib/fle6674Preset";
 import { isCIL30Formation } from "@/lib/cils30hHumanized";
 import { seedCIL21AICaches } from "@/lib/cils21hPreset";
 import { seedCIL30AICaches } from "@/lib/cils30hPreset";
@@ -285,6 +287,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
     // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : même rechargement des packs du preset.
     if (d.formation && isCIL21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedCIL21AICaches(d.formation);
+    }
+    // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674, 21 h : même rechargement des packs du preset.
+    if (d.formation && isFLE6674Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedFLE6674AICaches(d.formation);
     }
     if (d.formation && isCIL30Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedCIL30AICaches(d.formation);
