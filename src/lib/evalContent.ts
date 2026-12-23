@@ -19,6 +19,8 @@ import { IAP21_EXERCICES_COMPLETS, IAP21_QCM_DEBUT, IAP21_QCM_FIN } from "./iaPr
 import { isIAP21Formation, getIAP21AutoAnswers, IAP21_QUESTIONS_OUVERTES } from "./iaPro21hHumanized";
 import { EXC21_EXERCICES_COMPLETS, EXC21_QCM_DEBUT, EXC21_QCM_FIN } from "./excelPerf21hPreset";
 import { isEXC21Formation, getEXC21AutoAnswers, EXC21_QUESTIONS_OUVERTES } from "./excelPerf21hHumanized";
+import { NTCB2_EXERCICES_COMPLETS, NTCB2_QCM_DEBUT, NTCB2_QCM_FIN, NTCB2_COMPETENCES } from "./ntcBloc2Preset";
+import { isNTCB2Formation, getNTCB2AutoAnswers, NTCB2_QUESTIONS_OUVERTES } from "./ntcBloc2Humanized";
 import { MSP21_EXERCICES_COMPLETS, MSP21_QCM_DEBUT, MSP21_QCM_FIN, MSP21_QCM_COMPETENCES } from "./msp21Preset";
 import { isMSP21Formation, getMSP21AutoAnswers, MSP21_QUESTIONS_OUVERTES } from "./msp21Humanized";
 import { isLilateFormation, lilateLangue, getLilateAutoAnswers } from "./lilateHumanized";
@@ -1317,6 +1319,23 @@ EVAL_CONTENT["EXC21"] = {
   ],
 };
 
+// ===== Bloc 2 du TP Négociateur technico-commercial (RNCP39063BC02) – 35 h à distance (BC02-1 à BC02-5) =====
+// Clé distincte de « NTC » (TP complet, inchangé) : mises en situation et QCM alternés.
+EVAL_CONTENT["NTCB2"] = {
+  qcmPositionnement: NTCB2_QCM_DEBUT,
+  qcmFinal: NTCB2_QCM_FIN,
+  exercices: NTCB2_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: NTCB2_COMPETENCES,
+  appreciations: [
+    "Présentation de l'entreprise claire et crédible, preuves bien choisies. Doit encore adapter son discours à chaque interlocuteur.",
+    "Découverte structurée, centre de décision bien identifié, cahier des charges complet. Calculs de marge justes et vérifiés.",
+    "Négociation bien préparée : prix plancher respecté, aucune concession sans contrepartie. Conclusion à rendre plus directe.",
+    "Objections traitées avec méthode et preuves, délais de paiement conformes. Gagnerait à utiliser davantage le silence après l'annonce du prix.",
+    "Bilan chiffré et matrice SWOT pertinente, plan d'actions mesurable. Présentation orale à rendre plus synthétique.",
+    "Très bonne approche de la relation client : NPS interprété, actions chiffrées, règles RGPD maîtrisées.",
+  ],
+};
+
 // ===== BAC PRO Métiers de la logistique (RNCP40687) – apprentissage 1350 h (BC01 à BC04 + enseignements généraux) =====
 EVAL_CONTENT["MDL40687"] = {
   qcmPositionnement: MDL40687_QCM_DEBUT,
@@ -2006,6 +2025,9 @@ EVAL_CONTENT["Restauration"] = {
 // Map formation intitulé to content key
 function getContentKey(intitule: string): string {
   const lower = intitule.toLowerCase();
+  // Bloc 2 du TP Négociateur technico-commercial (RNCP39063BC02) — par l'intitulé, AVANT la règle
+  // « ntc » / « rncp39063 » du TP complet et toute règle « commercial » / « client »
+  if (isNTCB2Formation(intitule)) return "NTCB2";
   // Anglais Professionnel – 40 h (non certifiante) — avant toute règle « anglais » (TOEIC, VTest, A1)
   if (isANG40Formation(lower)) return "ANG40";
   // Cohésion d'équipe en entreprise – 21 h (non certifiante) — avant toute règle « management », « entreprise », « communication »
@@ -2865,6 +2887,9 @@ QUESTIONS_OUVERTES["IAP21"] = IAP21_QUESTIONS_OUVERTES;
 // Excel perfectionnement – 21 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["EXC21"] = EXC21_QUESTIONS_OUVERTES;
 
+// Bloc 2 du TP NTC (RNCP39063BC02) — 10 questions début / fin dans l'ordre des exercices 1 à 10.
+QUESTIONS_OUVERTES["NTCB2"] = NTCB2_QUESTIONS_OUVERTES;
+
 // Maquillage semi-permanent (RS6459) — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["MSP21"] = MSP21_QUESTIONS_OUVERTES;
 
@@ -3344,6 +3369,18 @@ export function generateStagiaireOpenAnswers(
         feedback: score >= 1 ? "Bonne réponse" : score >= 0.5 ? "Réponse partielle" : "Réponse incomplète",
       };
     });
+
+  // Bloc 2 du TP Négociateur technico-commercial (RNCP39063BC02) : moteur humanisé, avant toute règle NTC.
+  if (isNTCB2Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoNtcb2 = getNTCB2AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoNtcb2.reponses, autoNtcb2.scores);
+  }
 
   // Réponses écrites à la main (CQP Opérateur vitrage) : une copie différente par stagiaire.
   const manualVitrage = getVitrageManualAnswers(stagiaireInfo?.nom, isDebut, stagiaireInfo?.prenom);

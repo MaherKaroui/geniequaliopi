@@ -48,6 +48,7 @@ import { pickWM14ExerciceAnswer, isWM14Formation, wm14NoteExercice } from "./web
 import { pickTVTEExerciceAnswer, isTVTEFormation, tvteNoteExercice } from "./ventesEnergie35hHumanized";
 import { pickIAP21ExerciceAnswer, isIAP21Formation, iap21NoteExercice } from "./iaPro21hHumanized";
 import { pickEXC21ExerciceAnswer, isEXC21Formation, exc21NoteExercice } from "./excelPerf21hHumanized";
+import { pickNTCB2ExerciceAnswer, isNTCB2Formation, ntcb2NoteExercice } from "./ntcBloc2Humanized";
 import { pickMSP21ExerciceAnswer, isMSP21Formation, msp21NoteExercice } from "./msp21Humanized";
 import { pickLilateExerciceAnswer, isLilateFormation, lilateNoteExercice } from "./lilateHumanized";
 import { pickARH41366ExerciceAnswer, isARH41366Formation, arh41366NoteExercice } from "./arh41366Humanized";
@@ -1322,7 +1323,9 @@ D) Drive faster to finish the ride.`,
     const qcm = parseQCM(ex.consigne, ex.reponseAttendue);
     if (qcm) {
       // Génère les réponses du stagiaire avec un score réaliste (7-10/10)
-      const targetScore = isRPMSFormation(f.intitule, f.codeRNCP)
+      const targetScore = isNTCB2Formation(f.intitule, f.codeRNCP)
+        ? Math.min(qcm.questions.length, ntcb2NoteExercice(stagiaireIdx, ei, true))
+        : isRPMSFormation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, rpmsNoteExercice(stagiaireIdx, ei, true))
         : isWM14Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, wm14NoteExercice(stagiaireIdx, ei, true))
@@ -1433,7 +1436,9 @@ D) Drive faster to finish the ride.`,
     let noteBase = profile.baseNote;
     const variation = ((exSeed % 10) - 3) / 10;
     const rawNote = noteBase + variation;
-    const noteRound = isRPMSFormation(f.intitule, f.codeRNCP)
+    const noteRound = isNTCB2Formation(f.intitule, f.codeRNCP)
+      ? ntcb2NoteExercice(stagiaireIdx, ei, false)
+      : isRPMSFormation(f.intitule, f.codeRNCP)
       ? rpmsNoteExercice(stagiaireIdx, ei, false)
       : isWM14Formation(f.intitule, f.codeRNCP)
       ? wm14NoteExercice(stagiaireIdx, ei, false)
@@ -1540,7 +1545,8 @@ D) Drive faster to finish the ride.`,
       .replace(/\[.*?\]/g, '');
 
     // Output the student response as a single flowing block — no extra filler paragraphs
-    const creaRep = pickARH41366ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
+    const creaRep = pickNTCB2ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
+      || pickARH41366ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickCAPDEM37895ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickMDL40687ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickVitrageExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, `${ex.titre} ${ex.consigne}`)

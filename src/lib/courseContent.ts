@@ -532,6 +532,8 @@ import { getVentesEnergie35hChapters } from "./courseContentVentesEnergie35h";
 import { getIAPro21hChapters } from "./courseContentIAPro21h";
 import { isIAP21Formation } from "./iaPro21hHumanized";
 import { getExcelPerf21hChapters } from "./courseContentExcelPerf21h";
+import { getNTCBloc2Chapters } from "./courseContentNTCBloc2";
+import { isNTCB2Formation } from "./ntcBloc2Humanized";
 import { isEXC21Formation } from "./excelPerf21hHumanized";
 import { getMSP21Chapters } from "./courseContentMSP21";
 import { isMSP21Formation } from "./msp21Humanized";
@@ -652,6 +654,9 @@ function chapitresSelonModalite(chapitres: CourseChapter[], modalites?: string):
 export function getCourseChapters(formationIntitule: string, modalites?: string): CourseChapter[] {
   const preset = presetContentPack({ intitule: formationIntitule });
   if (preset?.chapters.length) return preset.chapters.map(ch => ({ title: ch.title, description: ch.description, sections: ch.sections.map(s => ({ title: s.title, content: s.contentHtml })) }));
+  // Bloc 2 du TP Négociateur technico-commercial (RNCP39063BC02) : support propre, choisi par l'intitulé
+  // AVANT toute règle « négociateur » / « rncp39063 » du TP NTC complet (getNTCChapters, inchangé).
+  if (isNTCB2Formation(formationIntitule)) return getNTCBloc2Chapters();
   const t0 = formationIntitule.toLowerCase();
   if (mot(t0, 'ongulaire') || mot(t0, 'rs7302')) return getOngulaireChapters();
   if (mot(t0, 'vitrage') || mot(t0, 'rncp36223') || mot(t0, 'pare-brise') || mot(t0, 'pare brise')) return getVitrageChapters();
