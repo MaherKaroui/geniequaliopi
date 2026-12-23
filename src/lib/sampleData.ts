@@ -199,6 +199,8 @@ import { FORMATION_EXC21 } from "./excelPerf21hPreset";
 export { FORMATION_EXC21, seedEXC21AICaches } from "./excelPerf21hPreset";
 import { FORMATION_NTCB2 } from "./ntcBloc2Preset";
 export { FORMATION_NTCB2, seedNTCB2AICaches } from "./ntcBloc2Preset";
+import { FORMATION_NTCB1 } from "./ntcBloc1Preset";
+export { FORMATION_NTCB1, seedNTCB1AICaches } from "./ntcBloc1Preset";
 import { FORMATION_MSP21 } from "./msp21Preset";
 export { FORMATION_MSP21, seedMSP21AICaches } from "./msp21Preset";
 import { FORMATION_ARH41366 } from "./arh41366Preset";
@@ -589,6 +591,9 @@ export const SAMPLE_FORMATIONS: FormationInfo[] = [
   FORMATION_EXC21,
   // Bloc 2 du TP Négociateur technico-commercial (RNCP39063BC02) – 35 h à distance : contenus pré-remplis (ntcBloc2Preset), aucun stagiaire importé ; le TP NTC complet reste inchangé
   FORMATION_NTCB2,
+  // Bloc 1 du TP Négociateur technico-commercial (RNCP39063BC01) – 35 h à distance, AF : contenus pré-remplis (ntcBloc1Preset), aucun stagiaire importé.
+  // Choisi par l'intitulé, distinct du TP NTC complet (gabarit CFA) et du bloc 2.
+  FORMATION_NTCB1,
   // Techniques de maquillage semi-permanent (RS6459) – 21 h (certifiante RS, C1 à C11) : contenus pré-remplis (msp21Preset), aucun stagiaire importé
   FORMATION_MSP21,
   // Titre Professionnel Assistant Ressources Humaines (TP ARH) – RNCP41366 (apprentissage, 420 h, CP1 à CP6) : contenus pré-remplis (arh41366Preset), aucun organisme ni apprenti importé

@@ -5,6 +5,8 @@ import { isEXC21Formation } from "@/lib/excelPerf21hHumanized";
 import { seedEXC21AICaches } from "@/lib/excelPerf21hPreset";
 import { isNTCB2Formation } from "@/lib/ntcBloc2Humanized";
 import { seedNTCB2AICaches } from "@/lib/ntcBloc2Preset";
+import { isNTCB1Formation } from "@/lib/ntcBloc1Humanized";
+import { seedNTCB1AICaches } from "@/lib/ntcBloc1Preset";
 import { isMSP21Formation } from "@/lib/msp21Humanized";
 import { seedMSP21AICaches } from "@/lib/msp21Preset";
 import { isARH41366Formation } from "@/lib/arh41366Humanized";
@@ -231,6 +233,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
     // Bloc 2 du TP NTC (RNCP39063BC02) : même rechargement des packs du preset (le TP complet n'est pas concerné).
     if (d.formation && isNTCB2Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedNTCB2AICaches(d.formation);
+    }
+    // Bloc 1 NTC (RNCP39063BC01) : même rechargement des packs du preset (aiguillage par intitulé).
+    if (d.formation && isNTCB1Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedNTCB1AICaches(d.formation);
     }
     // Maquillage semi-permanent RS6459 : même rechargement des packs du preset.
     if (d.formation && isMSP21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {

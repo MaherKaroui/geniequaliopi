@@ -49,6 +49,7 @@ import { pickTVTEExerciceAnswer, isTVTEFormation, tvteNoteExercice } from "./ven
 import { pickIAP21ExerciceAnswer, isIAP21Formation, iap21NoteExercice } from "./iaPro21hHumanized";
 import { pickEXC21ExerciceAnswer, isEXC21Formation, exc21NoteExercice } from "./excelPerf21hHumanized";
 import { pickNTCB2ExerciceAnswer, isNTCB2Formation, ntcb2NoteExercice } from "./ntcBloc2Humanized";
+import { pickNTCB1ExerciceAnswer, isNTCB1Formation, ntcb1NoteExercice } from "./ntcBloc1Humanized";
 import { pickMSP21ExerciceAnswer, isMSP21Formation, msp21NoteExercice } from "./msp21Humanized";
 import { pickLilateExerciceAnswer, isLilateFormation, lilateNoteExercice } from "./lilateHumanized";
 import { pickARH41366ExerciceAnswer, isARH41366Formation, arh41366NoteExercice } from "./arh41366Humanized";
@@ -1336,6 +1337,8 @@ D) Drive faster to finish the ride.`,
         ? Math.min(qcm.questions.length, iap21NoteExercice(stagiaireIdx, ei, true))
         : isEXC21Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, exc21NoteExercice(stagiaireIdx, ei, true))
+        : isNTCB1Formation(f.intitule, f.codeRNCP)
+        ? Math.min(qcm.questions.length, ntcb1NoteExercice(stagiaireIdx, ei, true))
         : isLilateFormation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, lilateNoteExercice(stagiaireIdx, ei, true))
         : isMSP21Formation(f.intitule, f.codeRNCP)
@@ -1451,6 +1454,8 @@ D) Drive faster to finish the ride.`,
       ? iap21NoteExercice(stagiaireIdx, ei, false)
       : isEXC21Formation(f.intitule, f.codeRNCP)
       ? exc21NoteExercice(stagiaireIdx, ei, false)
+      : isNTCB1Formation(f.intitule, f.codeRNCP)
+      ? ntcb1NoteExercice(stagiaireIdx, ei, false)
       : isLilateFormation(f.intitule, f.codeRNCP)
       ? lilateNoteExercice(stagiaireIdx, ei, false)
       : isMSP21Formation(f.intitule, f.codeRNCP)
@@ -1561,6 +1566,7 @@ D) Drive faster to finish the ride.`,
       || pickTVTEExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickIAP21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickEXC21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
+      || pickNTCB1ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickLilateExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickMSP21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickGSC35ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)

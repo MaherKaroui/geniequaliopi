@@ -21,6 +21,8 @@ import { EXC21_EXERCICES_COMPLETS, EXC21_QCM_DEBUT, EXC21_QCM_FIN } from "./exce
 import { isEXC21Formation, getEXC21AutoAnswers, EXC21_QUESTIONS_OUVERTES } from "./excelPerf21hHumanized";
 import { NTCB2_EXERCICES_COMPLETS, NTCB2_QCM_DEBUT, NTCB2_QCM_FIN, NTCB2_COMPETENCES } from "./ntcBloc2Preset";
 import { isNTCB2Formation, getNTCB2AutoAnswers, NTCB2_QUESTIONS_OUVERTES } from "./ntcBloc2Humanized";
+import { NTCB1_EXERCICES_COMPLETS, NTCB1_QCM_DEBUT, NTCB1_QCM_FIN } from "./ntcBloc1Preset";
+import { isNTCB1Formation, getNTCB1AutoAnswers, NTCB1_QUESTIONS_OUVERTES } from "./ntcBloc1Humanized";
 import { MSP21_EXERCICES_COMPLETS, MSP21_QCM_DEBUT, MSP21_QCM_FIN, MSP21_QCM_COMPETENCES } from "./msp21Preset";
 import { isMSP21Formation, getMSP21AutoAnswers, MSP21_QUESTIONS_OUVERTES } from "./msp21Humanized";
 import { isLilateFormation, lilateLangue, getLilateAutoAnswers } from "./lilateHumanized";
@@ -1299,6 +1301,28 @@ EVAL_CONTENT["IAP21"] = {
   ],
 };
 
+// ===== Bloc 1 du TP Négociateur technico-commercial (RNCP39063BC01) – 35 h à distance (C1 à C4) =====
+// Exercices pratiques et QCM alternés ; distinct du contenu « NTC » du TP complet (gabarit CFA).
+EVAL_CONTENT["NTCB1"] = {
+  qcmPositionnement: NTCB1_QCM_DEBUT,
+  qcmFinal: NTCB1_QCM_FIN,
+  exercices: NTCB1_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 (BC01-1) – Assurer une veille commerciale",
+    "C2 (BC01-2) – Concevoir et organiser un plan d'actions commerciales",
+    "C3 (BC01-3) – Prospecter un secteur défini",
+    "C4 (BC01-4) – Analyser ses performances, élaborer et mettre en œuvre des actions correctives",
+  ],
+  appreciations: [
+    "Veille organisée et matrice SWOT juste, bien argumentée. Doit encore relier chaque menace à une action du plan.",
+    "Plan d'actions chiffré et cohérent, entonnoir inversé maîtrisé. Le diaporama gagnerait à être plus synthétique.",
+    "Appel de prospection structuré, objections traitées avec calme et rendez-vous obtenu. L'accroche peut être raccourcie.",
+    "Fichier de prospection qualifié et conforme au RGPD, CRM bien renseigné. Bonne connaissance des règles de prospection B2B.",
+    "Tableau de bord juste et lisible, écarts analysés avec méthode. Actions correctives pertinentes et réalistes.",
+    "Très bonne progression depuis le positionnement. Doit gagner en aisance à l'oral face aux questions sur la SWOT.",
+  ],
+};
+
 // ===== Excel perfectionnement : fonctions avancées, tableaux croisés dynamiques et tableaux de bord – 21 h (non certifiante, C1 à C5) =====
 EVAL_CONTENT["EXC21"] = {
   qcmPositionnement: EXC21_QCM_DEBUT,
@@ -2052,6 +2076,8 @@ function getContentKey(intitule: string): string {
   // Bloc 2 du TP Négociateur technico-commercial (RNCP39063BC02) — par l'intitulé, AVANT la règle
   // « ntc » / « rncp39063 » du TP complet et toute règle « commercial » / « client »
   if (isNTCB2Formation(intitule)) return "NTCB2";
+  // Bloc 1 du TP NTC (RNCP39063BC01) — par l'intitulé, AVANT la règle « ntc / rncp39063 / négociateur » du TP complet
+  if (isNTCB1Formation(intitule)) return "NTCB1";
   // Anglais Professionnel – 40 h (non certifiante) — avant toute règle « anglais » (TOEIC, VTest, A1)
   if (isANG40Formation(lower)) return "ANG40";
   // Cohésion d'équipe en entreprise – 21 h (non certifiante) — avant toute règle « management », « entreprise », « communication »
@@ -2917,6 +2943,8 @@ QUESTIONS_OUVERTES["EXC21"] = EXC21_QUESTIONS_OUVERTES;
 
 // Bloc 2 du TP NTC (RNCP39063BC02) — 10 questions début / fin dans l'ordre des exercices 1 à 10.
 QUESTIONS_OUVERTES["NTCB2"] = NTCB2_QUESTIONS_OUVERTES;
+// Bloc 1 NTC (RNCP39063BC01) — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["NTCB1"] = NTCB1_QUESTIONS_OUVERTES;
 
 // Maquillage semi-permanent (RS6459) — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["MSP21"] = MSP21_QUESTIONS_OUVERTES;
@@ -3714,6 +3742,18 @@ export function generateStagiaireOpenAnswers(
       Math.max(1, questions.length),
     );
     return toAnswers(autoIa.reponses, autoIa.scores);
+  }
+
+  // Bloc 1 NTC (RNCP39063BC01) : moteur humanisé (une copie différente par stagiaire), avant la branche NTC du TP complet.
+  if (isNTCB1Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoNb = getNTCB1AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoNb.reponses, autoNb.scores);
   }
 
   // Excel perfectionnement – 21 h : moteur humanisé (une copie différente par stagiaire).

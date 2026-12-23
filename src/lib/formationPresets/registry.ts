@@ -51,10 +51,13 @@ export function getFormationPreset(f: Pick<FormationInfo, 'intitule'> & { codeRN
  const all = [...entries.values(), ...BUILTIN_TP_PRESETS, ...BUILTIN_LILATE_PRESETS, ...BUILTIN_ORIENTA_PRESETS].filter(p => p.statut !== 'generation' && p.data.evaluations && p.data.plan);
  // Resolve by explicit code first; title-only consumers get aliases from loadFormationPreset.
  const rank = (a: FormationPreset, b: FormationPreset) => Number(b.statut === 'valide') - Number(a.statut === 'valide') || (b.updated_at ?? '').localeCompare(a.updated_at ?? '');
- // Un bloc de compétences (« Bloc 2 du titre professionnel… ») porte le code du titre complet : le code
- // seul ne doit jamais lui attribuer le preset du titre (ou d'un autre bloc) — titre exact exigé.
- const blocTitre = /\bbloc \d+\b/.test(title);
- return (code ? all.filter(p => normaliseCode(p.code_rncp) === code && (!blocTitre || p.intitule_normalise === title)).sort(rank)[0] : undefined) ?? all.filter(p => p.intitule_normalise === title).sort(rank)[0] ?? null;
+ // Un bloc de compétences (« Bloc 1 / Bloc 2 du titre professionnel… ») porte le code du titre complet : le code
+ // seul ne doit jamais lui attribuer le preset du titre (ou d'un autre bloc) — titre exact exigé ; à l'inverse,
+ // le titre complet ne reçoit jamais par son code le preset d'un de ses blocs (ex. TP NTC RNCP39063).
+ const blocDe = (t: string) => t.match(/\bbloc ?(\d+)\b/)?.[1];
+ const blocTitre = blocDe(title) !== undefined;
+ const parCode = (p: FormationPreset) => normaliseCode(p.code_rncp) === code && (blocTitre ? p.intitule_normalise === title : blocDe(p.intitule_normalise) === undefined);
+ return (code ? all.filter(parCode).sort(rank)[0] : undefined) ?? all.filter(p => p.intitule_normalise === title).sort(rank)[0] ?? null;
 }
 /** Preset enregistré (base / générateur), hors presets intégrés (TP, LILATE, Orienta) :
  *  ses corrigés ne doivent jamais devenir des réponses de stagiaire. */

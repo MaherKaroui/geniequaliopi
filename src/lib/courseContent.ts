@@ -537,6 +537,8 @@ import { getExcelPerf21hChapters } from "./courseContentExcelPerf21h";
 import { getNTCBloc2Chapters } from "./courseContentNTCBloc2";
 import { isNTCB2Formation } from "./ntcBloc2Humanized";
 import { isEXC21Formation } from "./excelPerf21hHumanized";
+import { getNTCBloc1Chapters } from "./courseContentNTCBloc1";
+import { isNTCB1Formation } from "./ntcBloc1Humanized";
 import { getMSP21Chapters } from "./courseContentMSP21";
 import { isMSP21Formation } from "./msp21Humanized";
 import { getGererCentre35hChapters } from "./courseContentGererCentre35h";
@@ -711,6 +713,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   if (isIAP21Formation(formationIntitule)) return getIAPro21hChapters();
   // Excel perfectionnement – 21 h (non certifiante) : avant la règle « excel » de l'ancien exemple « Excel Professionnel – Niveau Avancé »
   if (isEXC21Formation(formationIntitule)) return getExcelPerf21hChapters();
+  // Bloc 1 du TP NTC (RNCP39063BC01) : par l'intitulé, avant la règle « négociateur / ntc / rncp39063 » du TP complet
+  if (isNTCB1Formation(formationIntitule)) return getNTCBloc1Chapters();
   // Techniques de maquillage semi-permanent (RS6459) : avant la règle « maquilleur / maquillage professionnel »
   if (isMSP21Formation(formationIntitule)) return getMSP21Chapters();
   // Gérer son centre de formation – 35 h (non certifiante) : avant les règles « gestion » / « création d'entreprise » génériques
