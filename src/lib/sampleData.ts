@@ -225,6 +225,8 @@ import { FORMATION_ECO21 } from "./ecommerce21hPreset";
 export { FORMATION_ECO21, seedECO21AICaches } from "./ecommerce21hPreset";
 import { FORMATION_REC30 } from "./recrutement30hPreset";
 export { FORMATION_REC30, seedREC30AICaches } from "./recrutement30hPreset";
+import { FORMATION_CIL21 } from "./cils21hPreset";
+export { FORMATION_CIL21, seedCIL21AICaches } from "./cils21hPreset";
 import { FORMATION_CIL30 } from "./cils30hPreset";
 export { FORMATION_CIL30, seedCIL30AICaches } from "./cils30hPreset";
 import { FORMATION_CIL45 } from "./cils45hPreset";
@@ -628,6 +630,8 @@ export const SAMPLE_FORMATIONS: FormationInfo[] = [
   FORMATION_CIL45,
   // Extension de cils et rehaussement de cils et de sourcils – 30 h (NON certifiante, présentiel, 4 journées de 7 h 30, C1 à C7, BPF SM BEAUTY 2025) : contenus pré-remplis (cils30hPreset), aucun stagiaire importé
   FORMATION_CIL30,
+  // Mettre en valeur le regard par la pose d'extensions et le rehaussement de cils (RS7650) – 21 h (certifiante, présentiel, 3 jours de 7 h, C1 à C6, FORMA-SOUM) : contenus pré-remplis (cils21hPreset), aucun stagiaire importé
+  FORMATION_CIL21,
   // Intelligence artificielle en entreprise : déployer les usages de l'IA dans les métiers – 67 h (non certifiante, 100 % à distance, 10 jours : 9 × 7 h + 1 × 4 h, C1 à C6) : contenus pré-remplis (iaEntreprise67hPreset), aucun stagiaire importé
   FORMATION_IAE67,
   // Projecteurs automatiques et pupitre grandMA – 70 h (non certifiante, 10 jours, C1 à C6) : contenus pré-remplis (projecteursGrandMA70hPreset), aucun stagiaire importé

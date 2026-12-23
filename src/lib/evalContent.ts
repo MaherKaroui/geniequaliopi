@@ -49,7 +49,9 @@ import { ECO21_EXERCICES_COMPLETS, ECO21_QCM_DEBUT, ECO21_QCM_FIN } from "./ecom
 import { isECO21Formation, getECO21AutoAnswers, ECO21_QUESTIONS_OUVERTES } from "./ecommerce21hHumanized";
 import { REC30_EXERCICES_COMPLETS, REC30_QCM_DEBUT, REC30_QCM_FIN } from "./recrutement30hPreset";
 import { isREC30Formation, getREC30AutoAnswers, REC30_QUESTIONS_OUVERTES } from "./recrutement30hHumanized";
+import { CIL21_EXERCICES_COMPLETS, CIL21_QCM_DEBUT, CIL21_QCM_FIN } from "./cils21hPreset";
 import { CIL30_EXERCICES_COMPLETS, CIL30_QCM_DEBUT, CIL30_QCM_FIN } from "./cils30hPreset";
+import { isCIL21Formation, getCIL21AutoAnswers, CIL21_QUESTIONS_OUVERTES } from "./cils21hHumanized";
 import { isCIL30Formation, getCIL30AutoAnswers, CIL30_QUESTIONS_OUVERTES } from "./cils30hHumanized";
 import { CIL45_EXERCICES_COMPLETS, CIL45_QCM_DEBUT, CIL45_QCM_FIN } from "./cils45hPreset";
 import { isCIL45Formation, getCIL45AutoAnswers, CIL45_QUESTIONS_OUVERTES } from "./cils45hHumanized";
@@ -1709,6 +1711,30 @@ EVAL_CONTENT["CIL45"] = {
   ],
 };
 
+// ===== Mettre en valeur le regard par la pose d'extensions et le rehaussement de cils (RS7650) – 21 h (présentiel, C1 à C6) =====
+// Évaluations alternées : mise en situation, QCM, mise en situation… (jamais deux QCM à la suite).
+EVAL_CONTENT["CIL21"] = {
+  qcmPositionnement: CIL21_QCM_DEBUT,
+  qcmFinal: CIL21_QCM_FIN,
+  exercices: CIL21_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Analyser la demande et identifier les contre-indications pour sécuriser la prestation",
+    "C2 – Concevoir un protocole personnalisé selon la morphologie du visage et les caractéristiques des cils",
+    "C3 – Préparer l'environnement en respectant les normes d'hygiène et de désinfection",
+    "C4 – Réaliser une pose d'extensions de cils cil à cil conforme au protocole défini",
+    "C5 – Effectuer un rehaussement de cils sécurisé et adapté",
+    "C6 – Assurer le suivi et la traçabilité avec des conseils d'entretien personnalisés",
+  ],
+  appreciations: [
+    "Entretien complet et contre-indications bien vérifiées ; la décision de report est à tracer plus systématiquement sur la fiche.",
+    "Mapping adapté à la morphologie et bien présenté ; le choix de l'épaisseur selon le cil naturel est à justifier davantage.",
+    "Poste ordonné et protocole de désinfection respecté ; le contrôle de l'hygrométrie avant la pose est à systématiser.",
+    "Isolation précise et juste dose de colle ; la régularité de la densité entre les deux yeux reste à consolider.",
+    "Pad bien choisi et temps de pose respectés ; le positionnement des cils sur le pad gagnerait en rapidité.",
+    "Fiche cliente et traçabilité des lots complètes ; la vérification de la compréhension des conseils est à renforcer.",
+  ],
+};
+
 // ===== Extension de cils et rehaussement de cils et de sourcils – 30 h (non certifiante, présentiel, C1 à C7) =====
 EVAL_CONTENT["CIL30"] = {
   qcmPositionnement: CIL30_QCM_DEBUT,
@@ -1997,6 +2023,7 @@ function getContentKey(intitule: string): string {
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h — avant toute règle « recrutement », « RH », « management »
   if (isREC30Formation(lower)) return "REC30";
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h — avant toute règle « esthétique », « maquillage », « beauté »
+  if (isCIL21Formation(lower)) return "CIL21";
   if (isCIL30Formation(lower)) return "CIL30";
   if (isCIL45Formation(lower)) return "CIL45";
   // Intelligence artificielle en entreprise – 67 h (non certifiante) — avant les règles IA 21 h / « intelligence artificielle » / « IA générative »
@@ -2223,6 +2250,7 @@ export function hasEvalContentDedie(formationIntitule: string): boolean {
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : reconnue aussi sous ses variantes d'intitulé (« RS6168 », « … CP-FFP »)
   if (isREC30Formation(formationIntitule)) return true;
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé (« RS7814 »)
+  if (isCIL21Formation(formationIntitule)) return true;
   if (isCIL30Formation(formationIntitule)) return true;
   if (isCIL45Formation(formationIntitule)) return true;
   // Intelligence artificielle en entreprise – 67 h : reconnue aussi sous ses variantes d'intitulé (« IA en entreprise … 67 h »)
@@ -2254,6 +2282,7 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : reconnue aussi sous ses variantes d'intitulé
   if (isREC30Formation(formationIntitule)) return EVAL_CONTENT["REC30"];
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé
+  if (isCIL21Formation(formationIntitule)) return EVAL_CONTENT["CIL21"];
   if (isCIL30Formation(formationIntitule)) return EVAL_CONTENT["CIL30"];
   if (isCIL45Formation(formationIntitule)) return EVAL_CONTENT["CIL45"];
   // Intelligence artificielle en entreprise – 67 h : reconnue aussi sous ses variantes d'intitulé
@@ -2867,6 +2896,7 @@ QUESTIONS_OUVERTES["ECO21"] = ECO21_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["REC30"] = REC30_QUESTIONS_OUVERTES;
 
 // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["CIL21"] = CIL21_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["CIL30"] = CIL30_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["CIL45"] = CIL45_QUESTIONS_OUVERTES;
 
@@ -3464,6 +3494,16 @@ export function generateStagiaireOpenAnswers(
   }
 
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : moteur humanisé (une copie différente par stagiaire).
+  if (isCIL21Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoCil = getCIL21AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoCil.reponses, autoCil.scores);
+  }
   if (isCIL30Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
     const autoCil = getCIL30AutoAnswers(
       stagiaireInfo?.nom,
