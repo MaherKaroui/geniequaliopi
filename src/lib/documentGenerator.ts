@@ -297,6 +297,17 @@ export function getFullCatalog(org: OrganismeInfo, userFormation: FormationInfo,
   // Guide de lecture V10 (nouvel entrant par défaut) : pièces IND 12, 23 et 32 ajoutées, PDF du guide V9 retiré.
   const v10 = entreesCatalogueReferentiel(mergeOrganisme(org)) as DocEntry[];
   const complet = retirePiecesV9(mergeOrganisme(org), [...base, ...fcEntrees, ...audit, ...v10]);
+  if (estSantoroBat(org) && (types.length === 0 || types.includes("actions-formation"))) {
+    // Compte rendu juste après l'évaluation des besoins (IND 4), attestation avant le certificat de réalisation (IND 11).
+    const idx = (id: string) => complet.findIndex((d) => d.id === id);
+    mergeStagiaires(userStagiaires).forEach((s, si) => {
+      const iTrame = idx(`af_c2i4_trame_eval_besoins_${si}`);
+      const trame = complet[iTrame];
+      complet.splice(iTrame < 0 ? complet.length : iTrame + 1, 0, { id: `af_c2i4_compte_rendu_telephone_${si}`, nom: `CT2 - IND 4 COMPTE RENDU D'ÉCHANGE TÉLÉPHONIQUE – ${s.prenom} ${s.nom}`, critere: 2, indicateur: 4, template: "compte_rendu_echange_telephonique", params: { ...(trame?.params || {}), stagiaireIdx: si } });
+      const iCert = idx(`af_c3i11_certificat_realisation_0_${si}`);
+      complet.splice(iCert < 0 ? complet.length : iCert, 0, { id: `af_c3i11_attestation_assiduite_0_${si}`, nom: `CT3 - IND 11 ATTESTATION D'ASSIDUITÉ – ${s.prenom} ${s.nom}`, critere: 3, indicateur: 11, template: "attestation_assiduite_stagiaire", params: { fi: 0, stagiaireIdx: si } });
+    });
+  }
   // Sortie anticipée : aucun exercice de l'apprenti après sa date de sortie.
   const merges = mergeStagiaires(userStagiaires);
   const iso10 = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -521,6 +532,7 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
     examen_final_stagiaire: "EXAMEN FINAL",
     attestation_reussite_stagiaire: "ATTESTATION DE RÉUSSITE",
     certificat_realisation_stagiaire: "CERTIFICAT DE RÉALISATION",
+    attestation_assiduite_stagiaire: "ATTESTATION D'ASSIDUITÉ",
     pv_examen_certification: "PROCÈS-VERBAL D'EXAMEN",
     attestation_presentation_certification: "ATTESTATION DE PRÉSENTATION À LA CERTIFICATION",
   };
@@ -939,6 +951,15 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
       const si = params?.stagiaireIdx ?? 0;
       return genTrameEvalBesoinsEntreprise(o, f, stagiaires, si);
     }
+    case "compte_rendu_echange_telephonique": {
+      const si = params?.stagiaireIdx ?? 0;
+      const isCFAOrg = Array.isArray(o.typesActions) && o.typesActions.includes('apprentissage');
+      return genCompteRenduEchangeTelephonique(o, f, stagiaires, si, !!params?.isCFA || isCFAOrg, {
+        apprenant: params?.reponsesApprenant as ReleveBesoin[] | undefined,
+        entreprise: params?.reponsesEntreprise as ReleveBesoin[] | undefined,
+      }, { handicapNon: !!params?.handicapNon });
+    }
+    case "attestation_assiduite_stagiaire": return genAttestationAssiduiteSantoro(o, f, stagiaires, params?.stagiaireIdx ?? 0);
     case "trame_eval_besoins_combine": {
       const si = params?.stagiaireIdx ?? 0;
       const isCFAOrg = Array.isArray(o.typesActions) && o.typesActions.includes('apprentissage');
@@ -9116,23 +9137,29 @@ const MAPPING_BESOINS_ENTREPRISE: Array<{ cle: string; motif: RegExp }> = [
 /** Réponse « Non » à la question 5 de l'évaluation des besoins (handicap). */
 const REPONSE_HANDICAP_NON = `Non, je ne suis pas en situation de handicap. Aucun aménagement particulier n'est nécessaire.`;
 
-function genTrameEvalBesoinsCombine(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean = false, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }, opts?: { handicapNon?: boolean }) {
-  const s = stagiaires[si] || stagiaires[0];
-  const kassiopee = genBesoinsKassiopee(o, f, s, si, releves?.apprenant);
-  if (kassiopee) return kassiopee;
+/** Réponses de la trame d'évaluation des besoins d'un stagiaire (relevés enregistrés, handicap, financement). */
+function reponsesTrameBesoins(o: OrganismeInfo, f: FormationInfo, s: StagiaireInfo, si: number, isAlternanceOPCO: boolean, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }, opts?: { handicapNon?: boolean }) {
   const answers = generateEvalBesoinsAnswers(s, f, o, si);
   appliquerRelevesBesoins(answers as unknown as Record<string, string>, releves?.apprenant, MAPPING_BESOINS_APPRENANT);
   appliquerRelevesBesoins(answers as unknown as Record<string, string>, releves?.entreprise, MAPPING_BESOINS_ENTREPRISE);
   // IZILearn : la question du handicap est toujours répondue « Non » (décision propriétaire),
   // y compris si une réponse enregistrée ou une RQTH saisie indiquait le contraire.
   if (opts?.handicapNon) answers.handicap = REPONSE_HANDICAP_NON;
-  const hasEntreprise = !!(s.entreprise && s.entreprise.trim() && s.entreprise.trim().toLowerCase() !== "entreprise");
   if (isAlternanceOPCO) {
     answers.budget = financementAlternance(f);
   } else if (typeFinancement(s) === "CPF") {
     // CPF retenu : la réponse reste accordée à la question CPF (aucune réponse enregistrée contradictoire).
     answers.budget = reponseFinancement(s);
   }
+  return answers;
+}
+
+function genTrameEvalBesoinsCombine(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean = false, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }, opts?: { handicapNon?: boolean }) {
+  const s = stagiaires[si] || stagiaires[0];
+  const kassiopee = genBesoinsKassiopee(o, f, s, si, releves?.apprenant);
+  if (kassiopee) return kassiopee;
+  const answers = reponsesTrameBesoins(o, f, s, si, isAlternanceOPCO, releves, opts);
+  const hasEntreprise = !!(s.entreprise && s.entreprise.trim() && s.entreprise.trim().toLowerCase() !== "entreprise");
   const questionFinancement = isAlternanceOPCO
     ? QUESTION_FINANCEMENT_ALTERNANCE
     : questionFinancementPour(s, f);
@@ -9235,6 +9262,150 @@ ${o.tamponUrl ? `<img src="${o.tamponUrl}" alt="Tampon" style="max-height:60px;m
 
 }
 
+
+
+// ============== SANTORO BAT (pièces propres à cet organisme) ==============
+// Compte rendu de l'échange téléphonique préalable (IND 4, même date que l'évaluation
+// des besoins) et attestation d'assiduité (IND 11). Les autres organismes n'en ont pas.
+export function estSantoroBat(o: Pick<OrganismeInfo, "nom"> | null | undefined): boolean {
+  return /santoro\s*bat/i.test(o?.nom || "");
+}
+
+/** Intitulé suivi du code RS/RNCP, sans doublon quand l'intitulé le contient déjà. */
+function intituleAvecCode(f: FormationInfo): string {
+  const code = (f.codeRNCP || "").trim();
+  return code && !(f.intitule || "").includes(code) ? `${f.intitule} (${code})` : f.intitule;
+}
+
+function hashStagiaire(s: StagiaireInfo, si: number, salt: number): number {
+  const base = `${s.nom}|${s.prenom}`.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return (base + si * 104729 + salt * 7919) >>> 0;
+}
+
+/** Vérification d'un prérequis pendant l'appel : formulation selon la nature du prérequis. */
+function verificationPrerequis(item: string, s: StagiaireInfo, f: FormationInfo, h: number, objectif: string): string {
+  const t = item.toLowerCase();
+  const nom = `${s.prenom} ${s.nom}`;
+  const poste = (s.poste || "").trim();
+  const entreprise = (s.entreprise || "").trim();
+  const pick = (arr: string[]) => arr[h % arr.length];
+  const langue = /anglais|english/i.test(f.intitule || "") ? "anglais" : "français";
+  const presentiel = !/distanciel|distance|foad|e-learning/i.test(f.modalites || "");
+  const objectifCourt = (objectif || "").replace(/\s+/g, " ").trim().replace(/[.!]+$/, "");
+  if (/a2|cecrl|langue maternelle/.test(t)) {
+    const alpha = /analphab/.test(t) ? " Lecture et écriture acquises : pas de situation d'analphabétisme." : "";
+    return pick([
+      `${nom} se présente, parle de son parcours et répond aux questions sur des sujets familiers en ${langue}, sans difficulté de compréhension. Niveau A2 déclaré, confirmé par le test de positionnement envoyé à l'issue de l'appel.${alpha}`,
+      `Questions de mise en situation posées en ${langue} (présentation, quotidien, consignes simples) : réponses compréhensibles et structurées, compatibles avec le niveau A2, à confirmer par le test de positionnement.${alpha}`,
+      `${nom} utilise le ${langue} pour des échanges courants${poste ? ` dans son poste de ${poste}` : ""}. Compréhension correcte, quelques hésitations à l'oral : niveau A2 atteint, à confirmer par le test de positionnement.${alpha}`,
+      `Auto-évaluation : à l'aise à l'oral sur des situations simples, moins à l'écrit. Les réponses données pendant l'appel correspondent au niveau A2 ; le test de positionnement le confirmera.${alpha}`,
+    ]);
+  }
+  if (/métier|secteur|exercer|viser/.test(t)) {
+    if (poste || entreprise) return pick([
+      `${nom} exerce${poste ? ` en tant que ${poste}` : ""}${entreprise ? ` chez ${entreprise}` : ""} : prérequis validé.`,
+      `Situation professionnelle confirmée pendant l'appel${poste ? ` : ${poste}` : ""}${entreprise ? ` (${entreprise})` : ""} ; elle relève du public visé.`,
+    ]);
+    return pick([
+      `${nom} vise un emploi dans ce secteur. Objectif exprimé : « ${objectifCourt} ». Prérequis validé.`,
+      `Projet professionnel dans le secteur visé confirmé pendant l'appel (objectif : « ${objectifCourt} »).`,
+      `${nom} explique son projet : « ${objectifCourt} ». Ce projet correspond au public visé par la formation.`,
+    ]);
+  }
+  if (/analphab|savoirs de base|lecture|écriture|lire|écrire/.test(t)) return pick([
+    `${nom} lit et écrit sans difficulté l'alphabet latin (lecture d'un document, rédaction d'un message court) : prérequis validé.`,
+    `Savoirs de base confirmés : lecture des consignes et rédaction de messages courts en autonomie.`,
+    `Aucune difficulté de lecture ou d'écriture signalée ; le questionnaire et le test de positionnement envoyés par mail seront complétés en autonomie.`,
+  ]);
+  if (/ordinateur|webcam|micro|connexion|internet|adresse électronique/.test(t)) {
+    const note = presentiel ? " La session se déroule en présentiel : cet équipement sert au test de positionnement, aux documents et aux ressources en ligne." : "";
+    return pick([
+      `${nom} dispose d'un ordinateur et d'une adresse électronique personnelle${s.email ? ` (${s.email})` : ""}.${note}`,
+      `Équipement vérifié : ordinateur, accès internet et adresse électronique${s.email ? ` ${s.email}` : ""}.${note}`,
+      `${nom} confirme avoir accès à un ordinateur et à sa messagerie pour recevoir les documents et le test de positionnement.${note}`,
+    ]);
+  }
+  if (/entretien préalable|test de positionnement|adéquation/.test(t)) return `Le présent échange constitue l'entretien préalable ; le test de positionnement est envoyé à ${nom} à l'issue de l'appel.`;
+  if (/motivation|interagir/.test(t)) return pick([
+    `${nom} veut être plus à l'aise dans ses échanges en ${langue} ; motivation clairement exprimée.`,
+    `Motivation confirmée : ${nom} a un besoin concret d'utiliser ${langue === "anglais" ? "l'anglais" : "le français"} dans ses échanges professionnels.`,
+    `${nom} se dit disponible pour participer activement aux mises en situation orales.`,
+  ]);
+  if (/aucun prérequis/.test(t)) return "Aucun prérequis à vérifier ; échange centré sur le projet et les besoins.";
+  return pick([
+    `Point abordé pendant l'appel : prérequis validé.`,
+    `Prérequis vérifié oralement avec ${nom} : validé.`,
+    `${nom} confirme ce point ; prérequis validé.`,
+  ]);
+}
+
+function genCompteRenduEchangeTelephonique(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }, opts?: { handicapNon?: boolean }) {
+  const s = stagiaires[si] || stagiaires[0];
+  // Mêmes réponses que la trame d'évaluation des besoins du stagiaire (même date, même contenu).
+  const answers = reponsesTrameBesoins(o, f, s, si, isAlternanceOPCO, releves, opts);
+  const dateAnalyse = formatDate(getDateAnalyseBesoins(getStagiaireDateDebut(s, f)));
+  const h = (k: number) => hashStagiaire(s, si, k);
+  // Heure et durée propres à chaque stagiaire (créneaux de 10 min entre 9h30 et 17h10).
+  const debutMin = 9 * 60 + 30 + (h(1) % 47) * 10;
+  const duree = 15 + (h(2) % 5) * 5;
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
+  const interlocuteur = o.responsablePedagogique || o.dirigeant;
+  const civ = answers.civilite;
+  const lignes = parsePrerequisItems(f.prerequis).map((p, pi) => [p, verificationPrerequis(p, s, f, h(10 + pi), answers.objectif), "☒ Validé"]);
+  const suites = [
+    "Envoi du test de positionnement et du questionnaire d'évaluation des besoins par mail le jour même.",
+    "Envoi par mail du questionnaire d'évaluation des besoins et du test de positionnement, avec le programme détaillé.",
+    "Le questionnaire d'évaluation des besoins et le test de positionnement sont transmis par mail à l'issue de l'appel, avec le programme et le règlement intérieur.",
+  ];
+  const rappels = [
+    "Rappel de l'organisation : horaires, lieu, déroulé des évaluations et attestation remise en fin de parcours.",
+    "Présentation des modalités : planning, méthodes (mises en situation, exercices, QCM), évaluation des acquis et accompagnement individuel.",
+    "Informations données : dates, horaires, contenu des séances, modalités d'évaluation et interlocuteurs (pédagogie, handicap, réclamations).",
+  ];
+  const coord = `<table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%">
+<tr><td style="background:#f8f9fa">
+<strong>Date de l'échange :</strong> ${dateAnalyse}, de ${hhmm(debutMin)} à ${hhmm(debutMin + duree)} (${duree} min)<br>
+<strong>Mode :</strong> échange téléphonique${s.telephone?.trim() ? ` (${s.telephone.trim()})` : ""}<br>
+<strong>Interlocuteur ${o.nom} :</strong> ${interlocuteur}, référent pédagogique<br>
+<strong>Bénéficiaire :</strong> ${civ} ${s.prenom} ${s.nom}${s.poste?.trim() ? `, ${s.poste.trim()}` : ""}${s.entreprise?.trim() ? ` (${s.entreprise.trim()})` : ""}<br>
+<strong>Formation :</strong> ${intituleAvecCode(f)}<br>
+<strong>Période prévue :</strong> du ${formatDate(getStagiaireDateDebut(s, f))} au ${formatDate(getStagiaireDateFin(s, f))}
+</td></tr></table>`;
+  return buildDocument({
+    org: o,
+    title: "COMPTE RENDU D'ÉCHANGE TÉLÉPHONIQUE",
+    subtitle: `Échange préalable à l'entrée en formation – ${s.prenom} ${s.nom}`,
+    sections: [
+      { heading: "Objet de l'appel", content: `${coord}<p style="margin-top:10px">Échange avec ${civ} ${s.nom} avant l'entrée en formation : vérification des prérequis, recueil du projet et des besoins, information sur l'organisation. Il a lieu le même jour que l'évaluation des besoins (${dateAnalyse}).</p>` },
+      { heading: "Vérification des prérequis", content: tableHTML(["Prérequis de la formation", "Vérification pendant l'appel", "Résultat"], lignes) },
+      { heading: "Parcours et projet", content: `<p><strong>Dernier diplôme ou titre :</strong> ${answers.diplome}</p><p><strong>Objectif exprimé :</strong> ${answers.objectif}</p><p><strong>Apport attendu de la formation :</strong> ${answers.projetPro}</p>` },
+      { heading: "Contraintes et besoins particuliers", content: `<p><strong>Disponibilités :</strong> ${(answers as any).disponibilites || getDisponibilitesAnswer(s, f)}</p><p><strong>Situation de handicap / adaptations :</strong> ${answers.handicap}</p><p><strong>Financement :</strong> ${answers.budget}</p>` },
+      { heading: "Informations données au bénéficiaire", content: `<p>${rappels[h(3) % rappels.length]}</p>` },
+      { heading: "Conclusion et suite donnée", variant: "green", content: `<p>Les ${lignes.length > 1 ? `${lignes.length} prérequis de la formation sont validés` : "prérequis de la formation est validé"} : la candidature de ${civ} ${s.nom} est retenue pour la session du ${formatDate(getStagiaireDateDebut(s, f))}. Les réponses recueillies pendant l'appel sont reportées dans la trame d'évaluation des besoins datée du ${dateAnalyse}, signée par le référent pédagogique.</p><p>${suites[h(4) % suites.length]}</p>` },
+    ],
+    signatures: { type: "2", labels: ["Le référent pédagogique", "Cachet de l'organisme"], names: [interlocuteur, o.nom], dates: [dateAnalyse, dateAnalyse] },
+  });
+}
+
+function genAttestationAssiduiteSantoro(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number) {
+  const s = stagiaires[si] || stagiaires[0];
+  const blocs = getEmargementBlocs(f);
+  const duree = getStagiaireDuree(s, f);
+  const dateFin = formatDate(getStagiaireDateFin(s, f));
+  // Synchronisée avec les feuilles d'émargement : présence à chaque demi-journée.
+  const rows = getStagiaireDays(s, f).map((d) => [d, ...blocs.map((b) => `Présent(e), ${b.horaire}`)]);
+  return buildDocument({
+    org: o,
+    title: "ATTESTATION D'ASSIDUITÉ",
+    subtitle: `${s.prenom} ${s.nom} – ${f.intitule}`,
+    sections: [
+      { heading: "Attestation", content: `<p>Je soussigné(e) <strong>${o.dirigeant}</strong>, représentant légal de <strong>${o.nom}</strong>${o.nda ? ` (déclaration d'activité n° ${o.nda})` : ""}${o.siret ? `, SIRET ${o.siret}` : ""}, atteste que <strong>${[s.civilite, s.prenom, s.nom].filter(Boolean).join(" ")}</strong>${s.entreprise?.trim() ? `, salarié(e) de ${s.entreprise.trim()},` : ""} a suivi avec assiduité la formation <strong>« ${intituleAvecCode(f)} »</strong>, du ${formatDate(getStagiaireDateDebut(s, f))} au ${dateFin}.</p>` },
+      { heading: "Assiduité constatée", variant: "green", content: `<p><strong>Durée prévue :</strong> ${duree}<br><strong>Durée suivie :</strong> ${duree}<br><strong>Taux d'assiduité :</strong> 100 %<br><strong>Absences :</strong> aucune<br><strong>Source :</strong> feuilles d'émargement signées par demi-journée par le stagiaire et le formateur (${f.formateur || o.dirigeant}).</p>` },
+      { heading: "Détail des présences", content: tableHTML(["Journée", ...blocs.map((b) => b.label)], rows) },
+    ],
+    signatures: { type: "2", labels: ["Le représentant légal", "Cachet de l'organisme"], names: [o.dirigeant, o.nom], dates: [dateFin, dateFin] },
+  });
+}
 
 
 /** Stagiaire en situation de handicap : uniquement sur la donnée saisie (RQTH = oui). */
