@@ -9383,7 +9383,7 @@ function genCompteRenduEchangeTelephonique(o: OrganismeInfo, f: FormationInfo, s
       { heading: "Informations données au bénéficiaire", content: `<p>${rappels[h(3) % rappels.length]}</p>` },
       { heading: "Conclusion et suite donnée", variant: "green", content: `<p>Les ${lignes.length > 1 ? `${lignes.length} prérequis de la formation sont validés` : "prérequis de la formation est validé"} : la candidature de ${civ} ${s.nom} est retenue pour la session du ${formatDate(getStagiaireDateDebut(s, f))}. Les réponses recueillies pendant l'appel sont reportées dans la trame d'évaluation des besoins datée du ${dateAnalyse}, signée par le référent pédagogique.</p><p>${suites[h(4) % suites.length]}</p>` },
     ],
-    signatures: { type: "2", labels: ["Le référent pédagogique", "Cachet de l'organisme"], names: [interlocuteur, o.nom], dates: [dateAnalyse, dateAnalyse] },
+    signatures: { type: "1", labels: ["Cachet de l'organisme"], names: [o.nom], dates: [dateAnalyse] },
   });
 }
 
@@ -9399,11 +9399,11 @@ function genAttestationAssiduiteSantoro(o: OrganismeInfo, f: FormationInfo, stag
     title: "ATTESTATION D'ASSIDUITÉ",
     subtitle: `${s.prenom} ${s.nom} – ${f.intitule}`,
     sections: [
-      { heading: "Attestation", content: `<p>Je soussigné(e) <strong>${o.dirigeant}</strong>, représentant légal de <strong>${o.nom}</strong>${o.nda ? ` (déclaration d'activité n° ${o.nda})` : ""}${o.siret ? `, SIRET ${o.siret}` : ""}, atteste que <strong>${[s.civilite, s.prenom, s.nom].filter(Boolean).join(" ")}</strong>${s.entreprise?.trim() ? `, salarié(e) de ${s.entreprise.trim()},` : ""} a suivi avec assiduité la formation <strong>« ${intituleAvecCode(f)} »</strong>, du ${formatDate(getStagiaireDateDebut(s, f))} au ${dateFin}.</p>` },
+      { heading: "Attestation", content: `<p>L'organisme de formation <strong>${o.nom}</strong>${o.nda ? ` (déclaration d'activité n° ${o.nda})` : ""}${o.siret ? `, SIRET ${o.siret}` : ""} atteste que <strong>${[s.civilite, s.prenom, s.nom].filter(Boolean).join(" ")}</strong>${s.entreprise?.trim() ? `, salarié(e) de ${s.entreprise.trim()},` : ""} a suivi avec assiduité la formation <strong>« ${intituleAvecCode(f)} »</strong>, du ${formatDate(getStagiaireDateDebut(s, f))} au ${dateFin}.</p>` },
       { heading: "Assiduité constatée", variant: "green", content: `<p><strong>Durée prévue :</strong> ${duree}<br><strong>Durée suivie :</strong> ${duree}<br><strong>Taux d'assiduité :</strong> 100 %<br><strong>Absences :</strong> aucune<br><strong>Source :</strong> feuilles d'émargement signées par demi-journée par le stagiaire et le formateur (${f.formateur || o.dirigeant}).</p>` },
       { heading: "Détail des présences", content: tableHTML(["Journée", ...blocs.map((b) => b.label)], rows) },
     ],
-    signatures: { type: "2", labels: ["Le représentant légal", "Cachet de l'organisme"], names: [o.dirigeant, o.nom], dates: [dateFin, dateFin] },
+    signatures: { type: "1", labels: ["Cachet de l'organisme"], names: [o.nom], dates: [dateFin] },
   });
 }
 

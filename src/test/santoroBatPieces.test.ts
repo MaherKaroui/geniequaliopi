@@ -48,4 +48,14 @@ describe("SANTORO BAT : compte rendu d'échange téléphonique et attestation d'
     expect(html).toContain("100 %");
     expect(html).toContain("Lina ESSAI");
   });
+
+  it("une seule signature : le cachet de l'organisme", () => {
+    const o = org("SANTORO BAT");
+    for (const id of ["compte_rendu_echange_telephonique", "attestation_assiduite_stagiaire"]) {
+      const html = generateDocumentById("x", id, { stagiaireIdx: 0 }, o, formation, stagiaires);
+      expect(html.match(/class="sig-label"/g)).toHaveLength(1);
+      expect(html).toContain(`<p class="sig-label">Cachet de l'organisme</p>`);
+      expect(html).not.toMatch(/représentant légal|Je soussigné/);
+    }
+  });
 });
