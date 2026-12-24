@@ -43,6 +43,13 @@
       "when": 1794588401921,
       "tag": "0005_edof_centre_profils",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798109349066,
+      "tag": "0006_presets_read_validated_or_own",
+      "breakpoints": true
     }
   ]
 }
