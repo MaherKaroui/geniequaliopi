@@ -69,7 +69,7 @@ export function estJourFerie(date: Date): boolean {
  * Un jour est-il un jour de formation ?
  * - dimanche : jamais
  * - samedi : uniquement s'il est la date de début ou la date de fin
- * - jour férié : jamais
+ * - jour férié : uniquement s'il est la date de début ou la date de fin
  */
 export function estJourFormation(
   current: Date,
@@ -77,7 +77,9 @@ export function estJourFormation(
   end: Date,
   opts?: { includeSat?: boolean; hebdo?: boolean },
 ): boolean {
-  if (estJourFerie(current)) return false;
+  // A holiday chosen as the session's first or last day is a training day (the contract fixes those dates).
+  const borne = cleDate(current) === cleDate(start) || cleDate(current) === cleDate(end);
+  if (estJourFerie(current) && !borne) return false;
   const dow = current.getDay();
   if (dow === 0) return false;
   // Rythme hebdomadaire : une seule journée par semaine, le même jour que la date de début.

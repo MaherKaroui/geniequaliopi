@@ -1388,7 +1388,11 @@ function _generateDocumentByIdInner(docId: string, template: string, params: Rec
     case "abandon_cr_entretien": return genCompteRenduEntretienAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
     case "abandon_suite": return genSuiteAbandon(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
     case "abandon_releve_heures": return genReleveHeuresAbandonCFA(o, f, stagiaires[params?.stagiaireIdx ?? 0]);
-    case "certificat_realisation_cfa": return genCertificatRealisationCFA(o, f, stagiaires, typeof params?.stagiaireIdx === "number" ? params.stagiaireIdx : undefined);
+    case "certificat_realisation_cfa": {
+      const idx = typeof params?.stagiaireIdx === "number" ? params.stagiaireIdx : undefined;
+      const s = idx !== undefined ? stagiaires[idx] : undefined;
+      return genCertificatRealisationCFA(o, f, stagiaires, idx, s ? avancementCFA(s, f) : null);
+    }
     case "suivi_public_beneficiaire_excel": return generateExcelSuiviPublicBeneficiaire(o, f, stagiaires);
     case "suivi_pfmp_excel": return generateExcelSuiviPFMP(o, f, stagiaires);
     // === IND 13 CFA Excel ===
@@ -3754,6 +3758,29 @@ function parseFrLongDate(dayStr: string): Date | null {
   } catch { return null; }
 }
 
+/** Days on which the learner connects: distance days of a mixed course, CFA weeks of an apprenticeship. */
+function joursConnectesStagiaire(s: StagiaireInfo, f: FormationInfo): string[] {
+  const days = getStagiaireDays(s, f);
+  const mixte = isMixte(f);
+  const cfaWeeks = f.rythmeAlternance?.trim() ? getCFAWeekDates(f) : null;
+  return days.filter((day, di) => {
+    if (mixte && getDayModalite(f, di) === 'P') return false;
+    if (!cfaWeeks) return true;
+    const dt = parseFrLongDate(day);
+    return !!dt && cfaWeeks.some(w => dt >= w.weekStart && dt <= w.weekEnd);
+  });
+}
+
+/** Apprenticeship still running: hours delivered so far (pro rata of the CFA days already past) and today's date. */
+export function avancementCFA(s: StagiaireInfo, f: FormationInfo): { heures: number; auJour: string } | null {
+  if (isStagiaireFormationTerminee(s, f)) return null;
+  const jours = joursConnectesStagiaire(s, f);
+  const total = parseDuree(f.duree).totalHours;
+  if (!jours.length || !total) return null;
+  const passes = jours.filter(isFrLongDayPast).length;
+  return { heures: Math.round((total * passes) / jours.length), auJour: new Date().toISOString().slice(0, 10) };
+}
+
 function genTempsConnexionReel(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], stagiaireIdx?: number) {
   const mixte = isMixte(f);
   const { hoursPerDay, totalHours } = parseDuree(f.duree);
@@ -3784,7 +3811,8 @@ function genTempsConnexionReel(o: OrganismeInfo, f: FormationInfo, stagiaires: S
     : stagiaires;
   targetList.forEach((s, si) => {
     const days = getStagiaireDays(s, f);
-    const hpd = hpdPour(days.length);
+    // Hours are spread over the days actually connected (CFA weeks, distance days), not the whole contract period.
+    const hpd = hpdPour(joursConnectesStagiaire(s, f).length || days.length);
     if (si > 0) extra += '<div class="page-break"></div>';
     extra += `<h3>📋 ${s.prenom} ${s.nom}</h3>`;
     extra += `<p><strong>Période :</strong> ${formatDate(getStagiaireDateDebut(s, f))} au ${formatDate(getStagiaireDateFin(s, f))}<br><strong>Plateforme :</strong> ${o.outilsUtilises || 'Zoom / Teams / LMS Moodle'}</p>`;
@@ -3807,7 +3835,8 @@ function genTempsConnexionReel(o: OrganismeInfo, f: FormationInfo, stagiaires: S
         return;
       }
 
-      const seedBase = s.nom.charCodeAt(0) * 7 + (s.prenom?.charCodeAt(0) || 65) * 3 + di * 13 + si * 5;
+      // Non-linear in the day index so that one week's times never repeat the previous week's.
+      const seedBase = s.nom.charCodeAt(0) * 7 + (s.prenom?.charCodeAt(0) || 65) * 3 + di * 13 + ((di * di) % 89) + si * 5;
       const d = buildRealisticConnectionDay(seedBase, hpd);
       totalMinutes += d.dureeTotalMin;
       const hTotal = Math.floor(d.dureeTotalMin / 60);

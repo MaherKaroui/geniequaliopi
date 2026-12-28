@@ -726,16 +726,20 @@ export function genAnnuaireEntreprisesPartenairesCFA(o: OrganismeInfo, f: Format
 // IND 28 — CR coconstruction branche pro
 // ============================================================================
 export function genCRCoconstructionBrancheCFA(o: OrganismeInfo, f: FormationInfo) {
+  // Record of a meeting with the professional branch: the branch, its representative and the decisions are only known
+  // once the meeting has taken place, so they are blank lines to fill in — never placeholders, never pre-signed or stamped.
+  const ligne = '<span style="display:inline-block;min-width:240px;border-bottom:1px dotted #777">&nbsp;</span>';
+  const signature = (titre: string) => `<td style="width:50%;padding:8px;border:1px solid #ccc;vertical-align:top"><strong>${titre}</strong><br>Nom : ${ligne}<br>Date : ${ligne}<div style="height:60px"></div>Signature :</td>`;
   return buildDocument({
     org: o,
     title: `COMPTE-RENDU — ÉCHANGE AVEC LA BRANCHE PROFESSIONNELLE`,
     sections: [
-      { heading: "Identification", content: `<p><strong>Date :</strong> ${todayLong()}<br><strong>Branche :</strong> [Branche pro du secteur — à compléter]<br><strong>Participants :</strong> ${o.dirigeant}, ${o.responsablePedagogique}, [Représentant branche]</p>` },
+      { heading: "Identification", content: `<p><em>Trame à compléter et à signer à l'issue de la réunion avec la branche professionnelle.</em></p><p><strong>Date de la réunion :</strong> ${ligne}<br><strong>Branche professionnelle :</strong> ${ligne}<br><strong>Participants :</strong> ${[o.dirigeant, o.responsablePedagogique].filter((n, k, t) => n && t.indexOf(n) === k).join(", ")}, ${ligne}</p>` },
       { heading: "Objet", content: `<p>Coconstruction de l'ingénierie pédagogique de la formation <strong>${f.intitule || ""}</strong> avec les représentants de la branche professionnelle, conformément à l'indicateur 28 (mobilisation du réseau socio-économique).</p>` },
-      { heading: "Échanges", content: `<p>• Présentation des évolutions du métier et des compétences cibles<br>• Retour d'expérience des entreprises sur les profils sortants<br>• Identification des compétences à renforcer dans l'ingénierie<br>• Proposition d'intervention de professionnels en classe</p>` },
-      { heading: "Décisions & actions", content: `<p>• Mise à jour du module [X] pour intégrer [Y]<br>• Programmation de 2 interventions de professionnels par an<br>• Participation de la branche au conseil de perfectionnement<br>• Diffusion des offres d'apprentissage via le réseau de branche</p>` },
+      { heading: "Points à aborder", content: `<p>• Évolutions du métier et compétences cibles<br>• Retour d'expérience des entreprises sur les profils sortants<br>• Compétences à renforcer dans l'ingénierie<br>• Interventions de professionnels en formation</p>` },
+      { heading: "Décisions & actions", content: `<p>• Module concerné : ${ligne} — évolution décidée : ${ligne}<br>• ${ligne}<br>• ${ligne}</p>` },
     ],
-    signatures: { type: "2", labels: ["Pour le CFA", "Pour la branche"], names: [o.dirigeant, "[Représentant branche]"], dates: [todayLong(), todayLong()] },
+    extraHtml: `<table style="width:100%;border-collapse:collapse;margin-top:16px"><tr>${signature("Pour le CFA")}${signature("Pour la branche")}</tr></table>`,
   });
 }
 

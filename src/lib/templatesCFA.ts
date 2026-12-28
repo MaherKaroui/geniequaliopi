@@ -1253,7 +1253,7 @@ export function genListeAideSocialCFA(o: OrganismeInfo) {
   ` });
 }
 
-export function genCertificatRealisationCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], stagiaireIdx?: number) {
+export function genCertificatRealisationCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], stagiaireIdx?: number, enCours?: { heures: number; auJour: string } | null) {
   // Mode individuel si un stagiaireIdx est fourni : un certificat pour ce stagiaire uniquement.
   // Une seule page A4, lieu de réalisation si présentiel, seul le cachet de l'organisme.
   const target = typeof stagiaireIdx === "number" ? stagiaires[stagiaireIdx] : null;
@@ -1272,11 +1272,14 @@ export function genCertificatRealisationCFA(o: OrganismeInfo, f: FormationInfo, 
     <p style="font-size:13pt;font-weight:bold;text-align:center;margin:6px 0">${stagList}</p>
     <p>a suivi l'action <strong>${f.intitule}</strong></p>
     <p><strong>Nature de l'action :</strong><br>☐ action de formation &nbsp; ☐ bilan de compétences &nbsp; ☐ action de VAE &nbsp; ☒ action de formation par apprentissage</p>
-    <p>Qui s'est déroulée du <strong>${formatDate(dDeb)}</strong> au <strong>${formatDate(dFin)}</strong> pour une durée de <strong>${f.duree}</strong>${lieu ? `<br><strong>${/mixte|hybride/i.test(f.modalites || "") ? "Lieu des séances en présentiel" : "Lieu de réalisation"} :</strong> ${lieu}` : ""}</p>
+    <p>${enCours
+      // Contract still running: attest only the hours already delivered, never the whole planned duration.
+      ? `Qui se déroule du <strong>${formatDate(dDeb)}</strong> au <strong>${formatDate(dFin)}</strong> (durée prévue : ${f.duree}), et pour laquelle <strong>${enCours.heures} heures</strong> ont été réalisées au <strong>${formatDate(enCours.auJour)}</strong>`
+      : `Qui s'est déroulée du <strong>${formatDate(dDeb)}</strong> au <strong>${formatDate(dFin)}</strong> pour une durée de <strong>${f.duree}</strong>`}${lieu ? `<br><strong>${/mixte|hybride/i.test(f.modalites || "") ? "Lieu des séances en présentiel" : "Lieu de réalisation"} :</strong> ${lieu}` : ""}</p>
     ${formateurCertificatHtml(f)}
     <p>Sans préjudice des délais imposés par les règles fiscales, comptables ou commerciales, je m'engage à conserver l'ensemble des pièces justificatives qui ont permis d'établir le présent certificat pendant une durée de 3 ans à compter de la fin de l'année du dernier paiement.</p>
     <p>En cas de cofinancement des fonds européens, la durée de conservation est étendue conformément aux obligations conventionnelles spécifiques.</p>
-    <p>${faitALe(o, formatDate(dFin))}</p>
+    <p>${faitALe(o, formatDate(enCours ? enCours.auJour : dFin))}</p>
     ${signaturesCertificatHtml(o, f, target || undefined)}
     </div>
   `) });

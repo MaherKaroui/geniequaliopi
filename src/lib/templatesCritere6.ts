@@ -83,15 +83,14 @@ export function genContratSousTraitanceV2(o: OrganismeInfo, f: FormationInfo, st
       ? `Du ${formatDate(f.dateDebut)} au ${formatDate(f.dateFin)}`
       : "Sessions : Dates individuelles par stagiaire";
   const formationHours = (firstSession as any)?.horaires || (f as any).horaires || "De 9h00 à 12h30 et de 13h30 à 17h00";
-  // Modules : ceux du programme saisi (« Module N — Titre (… ) : … ») ; à défaut, la liste historique.
-  const modulesProgramme = [...new Set([...(f.programme || "").matchAll(/^Module \d+ — (.+?) \(/gm)].map(m => m[1].trim()))];
-  const modulesHtml = modulesProgramme.length
-    ? modulesProgramme.map(m => `<li>${m}</li>`).join("\n        ")
-    : `<li>Compréhension orale et écrite du français</li>
-        <li>Expression orale : communication en situation professionnelle et quotidienne</li>
-        <li>Expression écrite : rédaction de documents courants</li>
-        <li>Grammaire, conjugaison et vocabulaire en contexte</li>
-        <li>Préparation aux certifications (le cas échéant)</li>`;
+  // Modules : those of the programme entered (« Module 1 (35h) : Titre – … », « Module 1 — Titre (…) », « Jour 1 – Titre (7h) : »);
+  // modules take precedence over days. Never another formation's content: failing that, the annexed programme is referred to.
+  const titresProgramme = (re: RegExp) => [...new Set((f.programme || "").split(/\n+/).map(l => l.trim().match(re)?.[1]?.split(/\s+[–—]\s+|\s+\(|\s*:\s*$/)[0].trim()).filter((t): t is string => !!t && t.length > 2))];
+  const modulesProgramme = titresProgramme(/^Module\s*\d+[^:–—]*?(?:\)\s*:|:|[–—])\s*(.+)$/i);
+  const listeModules = modulesProgramme.length ? modulesProgramme : titresProgramme(/^(?:Jour|S[ée]quence|Partie)\s*\d+\s*[–—:-]\s*(.+)$/i);
+  const modulesHtml = listeModules.length
+    ? listeModules.map(m => `<li>${m}</li>`).join("\n        ")
+    : `<li>Contenus détaillés dans le programme de la formation « ${formationTitle} » annexé au présent contrat</li>`;
   // Find the matching stagiaire for this formateur to get their specific signature
   const matchingStagiaire = stagiaires.find(s => s.formateur === formateurNom);
   const fmtSigUrl = matchingStagiaire?.formateurSignatureUrl || f.formateurSignatureUrl;
@@ -217,7 +216,7 @@ export function genContratSousTraitanceV2(o: OrganismeInfo, f: FormationInfo, st
       <p><strong>4.1 – Qualité de la prestation :</strong></p>
       <ul>
         <li>Réaliser la formation dans le respect des objectifs pédagogiques définis conjointement avec le Donneur d'ordre</li>
-        <li>Mettre à disposition des formateurs qualifiés, compétents et expérimentés dans le domaine du FLE</li>
+        <li>Mettre à disposition des formateurs qualifiés, compétents et expérimentés dans le domaine de la formation « ${formationTitle} »</li>
         <li>Respecter le programme de formation validé par le Donneur d'ordre</li>
         <li>Adapter les méthodes pédagogiques au public cible</li>
       </ul>

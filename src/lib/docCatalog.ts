@@ -96,6 +96,9 @@ export function buildFullCatalog(
   // Détecte si au moins un formateur (assigné aux stagiaires ou à la formation) est différent du dirigeant.
   const normalizeName = (s: string) => (s || "").trim().toLowerCase().replace(/\s+/g, " ");
   const dirigeantKey = normalizeName(dirigeantNom || "");
+  // An external quality referent is a third party: never the director (a mandate would bind the director to himself).
+  const referentQualiteExterne = /externe|fd\s*certif/i.test(referentQualiteNom || "")
+    && normalizeName((referentQualiteNom || "").replace(/\(.*?\)/g, "")) !== dirigeantKey;
   const formateurNames = new Set<string>();
   stagiaires.forEach(s => { if (s.formateur) formateurNames.add(normalizeName(s.formateur)); });
   formations.forEach(f => { if (f.formateur) formateurNames.add(normalizeName(f.formateur)); });
@@ -475,7 +478,7 @@ export function buildFullCatalog(
       });
       add("af_c6i27_charte_qualite_formateur", "CT6 - IND 27 CHARTE QUALITÉ FORMATEUR EXTERNE", 6, 27, "charte_qualite_formateur_externe");
     }
-    if (/externe|fd\s*certif/i.test(referentQualiteNom || "")) {
+    if (referentQualiteExterne) {
       add("af_c6i27_mandat_qualiopi", /fd\s*certif/i.test(referentQualiteNom || "") ? "CT6 - IND 27 CONTRAT DE PRESTATION DE CONSEIL QUALITÉ ET MANDAT DE REPRÉSENTATION – FD CERTIF EXPERT" : "CT6 - IND 27 MANDAT DU RÉFÉRENT QUALITÉ EXTERNE", 6, 27, "mandat_qualiopi", { actionType: "actions-formation" });
     }
 
@@ -1228,7 +1231,7 @@ export function buildFullCatalog(
     add("cfa_c6i27_partenaires", "CT6 - IND 27 LES PARTENAIRES", 6, 27, "liste_partenaires");
     if (hasExternalFormateur) add("cfa_c6i27_contrat_sous_traitance", "CT6 - IND 27 CONTRAT DE SOUS-TRAITANCE DE FORMATEUR", 6, 27, "contrat_sous_traitance_v2");
     add("cfa_c6i27_charte_qualite_formateur", "CT6 - IND 27 CHARTE QUALITÉ FORMATEUR EXTERNE", 6, 27, "charte_qualite_formateur_externe");
-    add("cfa_c6i27_mandat_qualiopi", /fd\s*certif/i.test(referentQualiteNom || "") ? "CT6 - IND 27 CONTRAT DE PRESTATION DE CONSEIL QUALITÉ ET MANDAT DE REPRÉSENTATION – FD CERTIF EXPERT" : "CT6 - IND 27 MANDAT DE PRÉSENTATION ET DE GESTION QUALIOPI", 6, 27, "mandat_qualiopi", { actionType: "apprentissage" });
+    if (referentQualiteExterne) add("cfa_c6i27_mandat_qualiopi", /fd\s*certif/i.test(referentQualiteNom || "") ? "CT6 - IND 27 CONTRAT DE PRESTATION DE CONSEIL QUALITÉ ET MANDAT DE REPRÉSENTATION – FD CERTIF EXPERT" : "CT6 - IND 27 MANDAT DE PRÉSENTATION ET DE GESTION QUALIOPI", 6, 27, "mandat_qualiopi", { actionType: "apprentissage" });
     add("cfa_c6i27_pdf_guide_qualiopi", "CT6 - IND 27 V9 GUIDE DE LECTURE QUALIOPI", 6, 27, "pdf_static", { pdfFile: "v9_guide_lecture_qualiopi.pdf" });
     // Checklist formateur — un fichier par session (groupé par dates)
     {

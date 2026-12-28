@@ -144,7 +144,9 @@ export function partHeuresPermanentsCFA(o: OrganismeInfo, f: FormationInfo, stag
   const declaree = saisie ? Number(saisie.replace(",", ".")) : undefined;
   const valide = declaree !== undefined && Number.isFinite(declaree) && declaree >= 0 && declaree <= 100;
   const automatique = intervenants.length && intervenants.every(p => p.statut === "permanent") ? 100 : intervenants.length && intervenants.every(p => p.statut === "externe") ? 0 : undefined;
-  return { intervenants, part: saisie ? (valide ? declaree : undefined) : automatique, declaree: valide, invalide: !!saisie && !valide };
+  // A declared share contradicting the trainers' status (e.g. 100 % « permanents » with only external trainers) is ignored.
+  const contredite = valide && automatique !== undefined && declaree !== automatique;
+  return { intervenants, part: saisie && !contredite ? (valide ? declaree : undefined) : automatique, declaree: valide && !contredite, invalide: !!saisie && !valide };
 }
 
 export function genPartHeuresPermanentsCFA(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[]) {
