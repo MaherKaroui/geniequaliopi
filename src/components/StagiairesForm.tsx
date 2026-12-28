@@ -323,6 +323,22 @@ const StagiairesForm = ({ data, onChange, formation, typesActions, organisme }: 
               <Input value={stagiaire.nationalite || ""} onChange={e => updateStagiaire(index, 'nationalite', e.target.value)} placeholder="Française" />
             </div>
             <div>
+              <Label>Pièce d'identité au dossier</Label>
+              <Input value={stagiaire.pieceIdentite || ""} onChange={e => updateStagiaire(index, 'pieceIdentite', e.target.value)} placeholder="Titre de séjour, carte d'identité…" />
+            </div>
+            <div>
+              <Label>Langue maternelle (déclarée)</Label>
+              <Input value={stagiaire.langueMaternelle || ""} onChange={e => updateStagiaire(index, 'langueMaternelle', e.target.value)} placeholder="Bengali, arabe…" />
+            </div>
+            <div>
+              <Label>Niveau CECRL de départ (test)</Label>
+              <Input value={stagiaire.niveauCECRL || ""} onChange={e => updateStagiaire(index, 'niveauCECRL', e.target.value)} placeholder="A2" />
+            </div>
+            <div>
+              <Label>Source du niveau CECRL</Label>
+              <Input value={stagiaire.sourceNiveauCECRL || ""} onChange={e => updateStagiaire(index, 'sourceNiveauCECRL', e.target.value)} placeholder="Test de positionnement du …" />
+            </div>
+            <div>
               <Label>NIR (n° sécu) — clé calculée automatiquement</Label>
               <Input
                 value={stagiaire.nir || ""}

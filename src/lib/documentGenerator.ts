@@ -9323,13 +9323,15 @@ function verificationPrerequis(item: string, s: StagiaireInfo, f: FormationInfo,
   const presentiel = !/distanciel|distance|foad|e-learning/i.test(f.modalites || "");
   const objectifCourt = (objectif || "").replace(/\s+/g, " ").trim().replace(/[.!]+$/, "");
   if (/a2|cecrl|langue maternelle/.test(t)) {
-    const alpha = /analphab/.test(t) ? " Lecture et écriture acquises : pas de situation d'analphabétisme." : "";
-    return pick([
-      `${nom} se présente, parle de son parcours et répond aux questions sur des sujets familiers en ${langue}, sans difficulté de compréhension. Niveau A2 déclaré, confirmé par le test de positionnement envoyé à l'issue de l'appel.${alpha}`,
-      `Questions de mise en situation posées en ${langue} (présentation, quotidien, consignes simples) : réponses compréhensibles et structurées, compatibles avec le niveau A2, à confirmer par le test de positionnement.${alpha}`,
-      `${nom} utilise le ${langue} pour des échanges courants${poste ? ` dans son poste de ${poste}` : ""}. Compréhension correcte, quelques hésitations à l'oral : niveau A2 atteint, à confirmer par le test de positionnement.${alpha}`,
-      `Auto-évaluation : à l'aise à l'oral sur des situations simples, moins à l'écrit. Les réponses données pendant l'appel correspondent au niveau A2 ; le test de positionnement le confirmera.${alpha}`,
-    ]);
+    // Uniquement les données saisies (test de positionnement, déclaration) : aucun niveau supposé.
+    const niveau = (s.niveauCECRL || "").trim();
+    const source = (s.sourceNiveauCECRL || "").trim();
+    const langueMat = (s.langueMaternelle || "").trim();
+    const parts = [
+      niveau ? `Niveau CECRL de départ : ${niveau}${source ? ` (${source})` : ""}.` : "Niveau CECRL de départ : à compléter avec le résultat du test de positionnement.",
+      ...(langueMat ? [`Langue maternelle déclarée : ${langueMat}.`] : []),
+    ];
+    return parts.join(" ");
   }
   if (/métier|secteur|exercer|viser/.test(t)) {
     if (poste || entreprise) return pick([
@@ -9369,6 +9371,31 @@ function verificationPrerequis(item: string, s: StagiaireInfo, f: FormationInfo,
   ]);
 }
 
+/** Profil linguistique du stagiaire (formations de langue) : seules les données saisies, sinon « à compléter ».
+ *  RS6674 s'adresse à un public allophone : la pièce d'identité, la nationalité et le lieu de naissance sont repris. */
+function blocProfilLinguistique(s: StagiaireInfo, f: FormationInfo): { heading: string; content: string } | null {
+  const code = `${f.codeRNCP || ""} ${f.intitule || ""}`;
+  const langue = /RS6674|RS7013|RS6905|fran[çc]ais|anglais|english|cecrl/i.test(code);
+  if (!langue) return null;
+  const allophone = /RS6674/i.test(code);
+  const v = (x?: string, defaut = "à compléter") => (x || "").trim() || `<em>${defaut}</em>`;
+  const lieu = [s.communeNaissance, s.departementNaissance].map((x) => (x || "").trim()).filter(Boolean).join(", ");
+  const rows: string[][] = [
+    ...(allophone ? [
+      ["Pièce d'identité au dossier", v(s.pieceIdentite, "non fournie")],
+      ["Nationalité", v(s.nationalite)],
+      ["Lieu de naissance", v(lieu)],
+    ] : []),
+    ["Langue maternelle (déclarée)", v(s.langueMaternelle)],
+    ["Niveau CECRL de départ", v(s.niveauCECRL, "à compléter avec le résultat du test de positionnement")],
+    ["Source du niveau", v(s.sourceNiveauCECRL)],
+  ];
+  return {
+    heading: allophone ? "Public allophone et niveau de départ" : "Niveau de langue de départ",
+    content: tableHTML(["Élément", "Constat"], rows),
+  };
+}
+
 function genCompteRenduEchangeTelephonique(o: OrganismeInfo, f: FormationInfo, stagiaires: StagiaireInfo[], si: number, isAlternanceOPCO: boolean, releves?: { apprenant?: ReleveBesoin[]; entreprise?: ReleveBesoin[] }, opts?: { handicapNon?: boolean }) {
   const s = stagiaires[si] || stagiaires[0];
   // Mêmes réponses que la trame d'évaluation des besoins du stagiaire (même date, même contenu).
@@ -9381,7 +9408,9 @@ function genCompteRenduEchangeTelephonique(o: OrganismeInfo, f: FormationInfo, s
   const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}h${String(m % 60).padStart(2, "0")}`;
   const interlocuteur = o.responsablePedagogique || o.dirigeant;
   const civ = answers.civilite;
-  const lignes = parsePrerequisItems(f.prerequis).map((p, pi) => [p, verificationPrerequis(p, s, f, h(10 + pi), answers.objectif), "☒ Validé"]);
+  const niveauSaisi = !!(s.niveauCECRL || "").trim();
+  const lignes = parsePrerequisItems(f.prerequis).map((p, pi) => [p, verificationPrerequis(p, s, f, h(10 + pi), answers.objectif), /a2|cecrl|langue maternelle/i.test(p) && !niveauSaisi ? "☐ À compléter" : "☒ Validé"]);
+  const blocLinguistique = blocProfilLinguistique(s, f);
   const suites = [
     "Envoi du test de positionnement et du questionnaire d'évaluation des besoins par mail le jour même.",
     "Envoi par mail du questionnaire d'évaluation des besoins et du test de positionnement, avec le programme détaillé.",
@@ -9407,11 +9436,12 @@ function genCompteRenduEchangeTelephonique(o: OrganismeInfo, f: FormationInfo, s
     subtitle: `Échange préalable à l'entrée en formation – ${s.prenom} ${s.nom}`,
     sections: [
       { heading: "Objet de l'appel", content: `${coord}<p style="margin-top:10px">Échange avec ${civ} ${s.nom} avant l'entrée en formation : vérification des prérequis, recueil du projet et des besoins, information sur l'organisation. Il a lieu le même jour que l'évaluation des besoins (${dateAnalyse}).</p>` },
+      ...(blocLinguistique ? [{ heading: blocLinguistique.heading, content: blocLinguistique.content }] : []),
       { heading: "Vérification des prérequis", content: tableHTML(["Prérequis de la formation", "Vérification pendant l'appel", "Résultat"], lignes) },
       { heading: "Parcours et projet", content: `<p><strong>Dernier diplôme ou titre :</strong> ${answers.diplome}</p><p><strong>Objectif exprimé :</strong> ${answers.objectif}</p><p><strong>Apport attendu de la formation :</strong> ${answers.projetPro}</p>` },
       { heading: "Contraintes et besoins particuliers", content: `<p><strong>Disponibilités :</strong> ${(answers as any).disponibilites || getDisponibilitesAnswer(s, f)}</p><p><strong>Situation de handicap / adaptations :</strong> ${answers.handicap}</p><p><strong>Financement :</strong> ${answers.budget}</p>` },
       { heading: "Informations données au bénéficiaire", content: `<p>${rappels[h(3) % rappels.length]}</p>` },
-      { heading: "Conclusion et suite donnée", variant: "green", content: `<p>Les ${lignes.length > 1 ? `${lignes.length} prérequis de la formation sont validés` : "prérequis de la formation est validé"} : la candidature de ${civ} ${s.nom} est retenue pour la session du ${formatDate(getStagiaireDateDebut(s, f))}. Les réponses recueillies pendant l'appel sont reportées dans la trame d'évaluation des besoins datée du ${dateAnalyse}, signée par le référent pédagogique.</p><p>${suites[h(4) % suites.length]}</p>` },
+      { heading: "Conclusion et suite donnée", variant: "green", content: `<p>${lignes.some((l) => l[2] !== "☒ Validé") ? "Prérequis linguistique à confirmer par le résultat du test de positionnement ; sous cette réserve, la candidature" : `Les ${lignes.length > 1 ? `${lignes.length} prérequis de la formation sont validés` : "prérequis de la formation est validé"} : la candidature`} de ${civ} ${s.nom} est retenue pour la session du ${formatDate(getStagiaireDateDebut(s, f))}. Les réponses recueillies pendant l'appel sont reportées dans la trame d'évaluation des besoins datée du ${dateAnalyse}, signée par le référent pédagogique.</p><p>${suites[h(4) % suites.length]}</p>` },
     ],
     signatures: { type: "1", labels: ["Cachet de l'organisme"], names: [o.nom], dates: [dateAnalyse] },
   });

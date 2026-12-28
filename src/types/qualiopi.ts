@@ -132,6 +132,14 @@ export interface StagiaireInfo {
   codePostal?: string;
   commune?: string;
   nationalite?: string;
+  /** Pièce d'identité versée au dossier (ex. « Titre de séjour », « Carte nationale d'identité »). */
+  pieceIdentite?: string;
+  /** Langue maternelle déclarée par le stagiaire. */
+  langueMaternelle?: string;
+  /** Niveau CECRL de départ établi par le test de positionnement (ex. « A2 »). */
+  niveauCECRL?: string;
+  /** Source du niveau CECRL (ex. « Test de positionnement du 05/05/2026 »). */
+  sourceNiveauCECRL?: string;
   nir?: string;
   departementNaissance?: string;
   communeNaissance?: string;
