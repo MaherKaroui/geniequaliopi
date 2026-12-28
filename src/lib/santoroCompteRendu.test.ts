@@ -13,19 +13,23 @@ const base = { nom: "HOSEN", prenom: "Walid", civilite: "M.", email: "", telepho
 const gen = (s: StagiaireInfo) => generateDocumentById("af_c2i4_compte_rendu_telephone_0", "compte_rendu_echange_telephonique", { stagiaireIdx: 0 }, org, formation, [s]);
 
 describe("SANTORO BAT – compte rendu téléphonique RS6674", () => {
+  it("n'affiche pas de bloc vide quand rien n'est saisi", () => {
+    expect(gen(base)).not.toContain("Public allophone et niveau de départ");
+  });
   it("reprend la pièce d'identité et n'invente aucun niveau CECRL", () => {
     const html = gen({ ...base, pieceIdentite: "Titre de séjour", nationalite: "Bangladaise", communeNaissance: "Shariatpur (Bangladesh)" } as StagiaireInfo);
     expect(html).toContain("Public allophone et niveau de départ");
     expect(html).toContain("Titre de séjour");
     expect(html).toContain("Shariatpur (Bangladesh)");
-    expect(html).toContain("à compléter avec le résultat du test de positionnement");
+    expect(html).toContain("non consigné au dossier");
+    expect(html).not.toContain("à compléter");
     expect(html).not.toMatch(/Niveau A2 (déclaré|atteint)/);
-    expect(html).toContain("☐ À compléter");
+    expect(html).toContain("Non consigné");
   });
   it("affiche le niveau saisi et valide le prérequis", () => {
     const html = gen({ ...base, niveauCECRL: "A2", sourceNiveauCECRL: "Test du 01/06/2026", langueMaternelle: "Bengali" } as StagiaireInfo);
     expect(html).toContain("Niveau CECRL de départ : A2 (Test du 01/06/2026)");
     expect(html).toContain("Bengali");
-    expect(html).not.toContain("☐ À compléter");
+    expect(html).not.toContain("Non consigné");
   });
 });
