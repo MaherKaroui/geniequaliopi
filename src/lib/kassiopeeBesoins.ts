@@ -116,7 +116,7 @@ export function questionsFicheKassiopee(o: OrganismeInfo, f: FormationInfo): { c
   const parcours = parcoursKassiopee(o, f);
   if (!parcours) return [];
   return questionsKassiopee(parcours, f)
-    .filter(q => !q.proposition && !["diplome", "financement", "metier", "dureeFrance"].includes(q.champ || ""))
+    .filter(q => !q.proposition && !["diplome", "financement", "dureeFrance"].includes(q.champ || ""))
     .map(q => ({ cle: norm(q.titre), titre: q.titre, choix: q.choix, multi: MULTI.test(norm(q.titre)) }));
 }
 

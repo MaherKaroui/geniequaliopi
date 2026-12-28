@@ -115,6 +115,14 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     expect(bloc(html, "Vos objectifs prioritaires")).toContain("Objectifs proposés.");
     expect(bloc(genBesoinsKassiopee(o, f, s, 0)!, "Votre niveau en marketing digital")).not.toContain("☒");
   });
+  it("FLE : le métier actuel ou visé se coche dans la fiche du stagiaire", () => {
+    const fle = { ...f, intitule: "Communiquer en français dans les secteurs du social et du médico-social (niveau B1)", codeRNCP: "RS6674" };
+    const metier = questionsFicheKassiopee(o, fle).find(x => x.titre === "Votre métier actuel ou visé")!;
+    expect(metier.multi).toBe(false);
+    const html = genBesoinsKassiopee(o, fle, { ...s, poste: "", besoinsReponses: { [metier.cle]: ["Auxiliaire / assistant(e) de vie"] } }, 0)!;
+    expect(bloc(html, "Votre métier actuel ou visé")).toContain("☒ Auxiliaire / assistant(e) de vie");
+    expect(bloc(html, "Votre métier actuel ou visé")).not.toContain("☒ Autre");
+  });
   it("RS6702 et le Bloc 2 NTC ont leur évaluation des besoins à cocher", () => {
     const rs6702 = { ...f, codeRNCP: "RS6702" };
     expect(parcoursKassiopee(o, rs6702)).toBe("marketing");
