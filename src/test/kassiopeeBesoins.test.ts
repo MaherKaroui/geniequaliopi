@@ -37,7 +37,6 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     expect(bloc(html, "Votre dernier diplôme")).not.toContain("☒");
     expect(bloc(html, "Votre situation actuelle")).not.toContain("☒");
     expect(bloc(html, "Êtes-vous en situation de handicap")).not.toContain("☒");
-    expect(html).not.toContain("☒ Prérequis vérifiés");
     expect(genBesoinsKassiopee(o, f, { ...s, rqth: "oui" }, 0)).not.toContain("☒ Non");
   });
   it("les réponses enregistrées priment sur les objectifs proposés et le diplôme", () => {
@@ -115,5 +114,27 @@ describe("Besoins KASSIOPEE — questionnaires réservés à l'organisme", () =>
     expect(bloc(html, "Vos objectifs prioritaires")).toContain("☐ Construire mon image de marque");
     expect(bloc(html, "Vos objectifs prioritaires")).toContain("Objectifs proposés.");
     expect(bloc(genBesoinsKassiopee(o, f, s, 0)!, "Votre niveau en marketing digital")).not.toContain("☒");
+  });
+  it("RS6702 et le Bloc 2 NTC ont leur évaluation des besoins à cocher", () => {
+    const rs6702 = { ...f, codeRNCP: "RS6702" };
+    expect(parcoursKassiopee(o, rs6702)).toBe("marketing");
+    const html6702 = genBesoinsKassiopee(o, rs6702, s, 0)!;
+    expect(html6702).toContain("Préparer la certification RS6702");
+    expect(html6702).not.toContain("RS7692");
+    const bloc2 = { ...f, intitule: "KASSIOPEE FORMATION – Négocier une solution technique et commerciale et consolider l'expérience client – Bloc 2 du TP Négociateur technico-commercial (RNCP39063)", codeRNCP: "RNCP39063" };
+    expect(parcoursKassiopee(o, bloc2)).toBe("ntc2");
+    for (const template of ["trame_eval_besoins_stagiaire", "trame_eval_besoins_combine"]) {
+      const html = generateDocumentById("test", template, { stagiaireIdx: 0 }, o, bloc2, [s]);
+      expect(html).toContain("Avez-vous déjà mené une négociation commerciale");
+      expect(html).toContain("☒ CPF (Mon Compte Formation)");
+    }
+  });
+  it("analyse de la référente : deux cases cochées, cachet, sans signature du stagiaire", () => {
+    const html = genBesoinsKassiopee({ ...o, tamponUrl: "https://x/tampon.png" }, f, s, 0, [{ question: "Analyse de la référente pédagogique", reponse: "Réorientation proposée vers" }])!;
+    expect(html).toContain("☒ Prérequis vérifiés, entrée en formation validée");
+    expect(html).toContain("☒ Entrée validée avec adaptations");
+    expect(html).toContain("☐ Réorientation proposée vers");
+    expect(html).toContain("tampon.png");
+    expect(html).not.toContain("Signature du / de la stagiaire");
   });
 });

@@ -1,8 +1,8 @@
 import type { FormationInfo, OrganismeInfo, StagiaireInfo } from "@/types/qualiopi";
-import { buildDocument, formatDate, getDateAnalyseBesoins, getStagiaireDateDebut, getStagiaireDateFin, getDisplayDuree, hasDistanciel } from "./docBuilder";
+import { buildDocument, cachetDirigeantHtml, formatDate, getDateAnalyseBesoins, getStagiaireDateDebut, getStagiaireDateFin, getDisplayDuree, hasDistanciel } from "./docBuilder";
 import { normaliserFinanceur } from "./financement";
 
-type Parcours = "marketing" | "ntc" | "fle";
+type Parcours = "marketing" | "ntc" | "ntc2" | "fle";
 export interface ReponseKassiopee { question?: string; reponse?: string | null }
 interface Question { titre: string; choix: string[]; champ?: "diplome" | "financement" | "handicap" | "metier" | "niveauFrancais" | "dureeFrance" | "disponibilites" | "equipement"; proposition?: boolean }
 const norm = (s = "") => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
@@ -19,8 +19,10 @@ export function parcoursKassiopee(o: OrganismeInfo, f: FormationInfo): Parcours 
   const code = (f.codeRNCP || "").toUpperCase();
   const titre = norm(f.intitule);
   if (/\bRS7692\b/.test(code)) return "marketing";
+  if (/\bRS6702\b/.test(code)) return "marketing";
   if (/\bRS6674\b/.test(code)) return "fle";
   if (/\bRNCP39063\b/.test(code) && (/\bbloc 1\b/.test(titre) || titre.startsWith("elaborer une strategie de prospection et la mettre en oeuvre"))) return "ntc";
+  if (/\bRNCP39063\b/.test(code) && (/\bbloc 2\b/.test(titre) || titre.startsWith("negocier une solution technique et commerciale"))) return "ntc2";
   if (!code && titre === "developper son activite professionnelle grace au marketing de contenus et aux reseaux sociaux") return "marketing";
   if (!code && titre.startsWith("communiquer en francais dans les secteurs du social et du medico social")) return "fle";
   return null;
@@ -52,6 +54,14 @@ const specifiques: Record<Parcours, Question[]> = {
     { titre: "Outils déjà utilisés", choix: ["Tableur (Excel…)", "CRM", "LinkedIn / réseaux professionnels", "Aucun"] },
     { titre: "Votre projet après la formation", choix: ["Valider le bloc 1 puis le titre complet", "Valider uniquement le bloc 1", "Trouver un emploi de technico-commercial", "Évoluer dans mon entreprise"] },
     { titre: "Vos objectifs prioritaires (plusieurs choix possibles)", choix: ["Assurer une veille commerciale", "Construire un plan d'actions commerciales", "Prospecter un secteur", "Analyser mes performances et corriger mes actions", "Préparer les épreuves du bloc 1"], proposition: true },
+  ],
+  ntc2: [
+    { titre: "Votre expérience commerciale", choix: ["Aucune", "Moins de 2 ans", "2 à 5 ans", "Plus de 5 ans"] },
+    { titre: "Type de vente pratiquée ou visée", choix: ["B to B", "B to C", "Produits techniques", "Services", "Je ne sais pas encore"] },
+    { titre: "Avez-vous déjà mené une négociation commerciale ?", choix: ["Jamais", "Occasionnellement", "Régulièrement"] },
+    { titre: "Outils déjà utilisés", choix: ["Tableur (Excel…)", "CRM", "Logiciel de devis / facturation", "Aucun"] },
+    { titre: "Votre projet après la formation", choix: ["Valider le bloc 2 puis le titre complet", "Valider uniquement le bloc 2", "Trouver un emploi de technico-commercial", "Évoluer dans mon entreprise"] },
+    { titre: "Vos objectifs prioritaires (plusieurs choix possibles)", choix: ["Analyser le besoin technique du client", "Construire une offre technique et commerciale", "Négocier et conclure la vente", "Assurer le suivi et consolider l'expérience client", "Préparer les épreuves du bloc 2"], proposition: true },
   ],
   fle: [
     { titre: "Votre métier actuel ou visé", choix: ["Secrétaire médical(e)", "Assistant(e) médico-administratif(ve)", "Auxiliaire / assistant(e) de vie", "Agent(e) à domicile", "Garde d'enfants", "Autre"], champ: "metier" },
@@ -96,8 +106,10 @@ function sessionEnSemaine(debut: string, fin: string): boolean {
 const MULTI = /plusieurs choix|reseaux sociaux|outils deja|disponibilites|equipement|type de vente/;
 /** Key under which a learner's ticked answers are stored in the fiche (StagiaireInfo.besoinsReponses). */
 export const cleQuestionKassiopee = (titre: string) => norm(titre);
+/** The marketing pathway serves RS7692 and RS6702: the certification objective names the formation's own code. */
+const certif = (f: FormationInfo) => (c: string) => /\bRS6702\b/i.test(f.codeRNCP || "") ? c.replace("RS7692", "RS6702") : c;
 function questionsKassiopee(parcours: Parcours, f: FormationInfo): Question[] {
-  return [...commun, ...specifiques[parcours], financement, handicap, disponibilites, ...(hasDistanciel(f) ? [equipement, numerique] : [])];
+  return [...commun, ...specifiques[parcours].map(q => ({ ...q, choix: q.choix.map(certif(f)) })), financement, handicap, disponibilites, ...(hasDistanciel(f) ? [equipement, numerique] : [])];
 }
 /** Questions the owner ticks in the learner's fiche: those with no dedicated field elsewhere in the fiche. */
 export function questionsFicheKassiopee(o: OrganismeInfo, f: FormationInfo): { cle: string; titre: string; choix: string[]; multi: boolean }[] {
@@ -153,7 +165,7 @@ export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: Stagi
     } else if (q.proposition) {
       // Proposals stored on the fiche (e.g. imported from the owner's own proposal files) replace the rank-based ones; still labelled as proposals.
       const stockes = (s.objectifsProposes || []).filter(v => q.choix.includes(v));
-      selections = stockes.length ? stockes : objectifsProposesKassiopee(parcours, rang); propositions = true;
+      selections = stockes.length ? stockes : objectifsProposesKassiopee(parcours, rang).map(certif(f)); propositions = true;
     }
     const propose = q.proposition && !enregistree && !fiche.length;
     return `<div style="page-break-inside:avoid;margin:14px 0"><p style="margin:0 0 6px;color:#252457"><strong>${i + 1}. ${esc(q.titre)}</strong></p>${propose ? '<p style="margin:4px 0;font-size:11px"><em>Objectifs proposés.</em></p>' : ""}${q.choix.map(c => `<p style="margin:3px 0 3px 18px">${selections.includes(c) ? "☒" : "☐"} ${esc(c)}</p>`).join("")}${texte && !q.choix.some(c => norm(c) === norm(texte)) ? `<p style="margin:6px 0 0 18px">${esc(texte)}</p>` : ""}</div>`;
@@ -162,6 +174,8 @@ export function genBesoinsKassiopee(o: OrganismeInfo, f: FormationInfo, s: Stagi
   const date = dateLongue(getDateAnalyseBesoins(debut));
   const remarques = reponses.find(r => /autres attentes|remarques/i.test(r.question || ""))?.reponse?.trim();
   const analyse = reponses.find(r => norm(r.question).startsWith("analyse de la referente pedagogique"))?.reponse?.trim();
+  // Owner rule for KASSIOPEE: the pedagogical referent's analysis always validates entry, with adaptations.
+  const analyseCochee = ["Prérequis vérifiés, entrée en formation validée", "Entrée validée avec adaptations"];
   const identite = `<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%"><tr><td>Nom et prénom</td><td>${esc(`${s.nom} ${s.prenom}`.trim())}</td></tr>${s.telephone?.trim() || s.email?.trim() ? `<tr><td>${s.telephone?.trim() ? "Téléphone / e-mail" : "E-mail"}</td><td>${esc([s.telephone?.trim(), s.email?.trim()].filter(Boolean).join(" / "))}</td></tr>` : ""}<tr><td>Dates de la session</td><td>${debut ? `Du ${dateLongue(debut)}` : ""}${fin ? ` au ${dateLongue(fin)}` : ""}</td></tr><tr><td>Date de préparation</td><td>${date}</td></tr></table>`;
-  return buildDocument({ org: o, title: "ÉVALUATION DES BESOINS", subtitle: `${f.intitule}${f.codeRNCP && !f.intitule.includes(f.codeRNCP) ? ` (${f.codeRNCP})` : ""}`, extraHtml: `<p style="text-align:center;font-style:italic">${esc(getDisplayDuree(f, [s]))} – ${esc(f.modalites)}</p><p>À compléter par le / la stagiaire avant l'entrée en formation. Cochez la ou les cases qui vous correspondent.</p>${propositions ? '<p><strong>Objectifs proposés :</strong> les objectifs cochés sont des propositions, pas des réponses recueillies. Les autres cases reprennent uniquement les données déclarées et les réponses enregistrées.</p>' : ""}${identite}${blocs.slice(0, 4).join("")}<div style="page-break-before:always"></div>${blocs.slice(4, parcours === "fle" ? 10 : 11).join("")}<div style="page-break-before:always"></div>${blocs.slice(parcours === "fle" ? 10 : 11).join("")}<h3>${questions.length + 1}. Autres attentes ou remarques</h3><p>${esc(remarques || "")}</p><h3>Analyse de la référente pédagogique${o.responsablePedagogique ? ` (${esc(o.responsablePedagogique)})` : ""}</h3>${["Prérequis vérifiés, entrée en formation validée", "Entrée validée avec adaptations", "Réorientation proposée vers"].map(c => `<p>${norm(analyse) === norm(c) ? "☒" : "☐"} ${esc(c)}</p>`).join("")}${analyse ? `<p>${esc(analyse)}</p>` : ""}<p>Fait à ${esc(o.ville)}, le ${date}</p><p><strong>Signature du / de la stagiaire :</strong> ${esc(`${s.prenom} ${s.nom}`.trim())}</p><p><strong>Signature de la référente pédagogique :</strong> ${esc(o.responsablePedagogique)}</p>` });
+  return buildDocument({ org: o, title: "ÉVALUATION DES BESOINS", subtitle: `${f.intitule}${f.codeRNCP && !f.intitule.includes(f.codeRNCP) ? ` (${f.codeRNCP})` : ""}`, extraHtml: `<p style="text-align:center;font-style:italic">${esc(getDisplayDuree(f, [s]))} – ${esc(f.modalites)}</p><p>À compléter par le / la stagiaire avant l'entrée en formation. Cochez la ou les cases qui vous correspondent.</p>${propositions ? '<p><strong>Objectifs proposés :</strong> les objectifs cochés sont des propositions, pas des réponses recueillies. Les autres cases reprennent uniquement les données déclarées et les réponses enregistrées.</p>' : ""}${identite}${blocs.slice(0, 4).join("")}<div style="page-break-before:always"></div>${blocs.slice(4, parcours === "fle" ? 10 : 11).join("")}<div style="page-break-before:always"></div>${blocs.slice(parcours === "fle" ? 10 : 11).join("")}<h3>${questions.length + 1}. Autres attentes ou remarques</h3><p>${esc(remarques || "")}</p><h3>Analyse de la référente pédagogique${o.responsablePedagogique ? ` (${esc(o.responsablePedagogique)})` : ""}</h3>${["Prérequis vérifiés, entrée en formation validée", "Entrée validée avec adaptations", "Réorientation proposée vers"].map(c => `<p>${analyseCochee.includes(c) ? "☒" : "☐"} ${esc(c)}</p>`).join("")}${analyse && !/^(prerequis verifies|entree validee|reorientation proposee)/.test(norm(analyse)) ? `<p>${esc(analyse)}</p>` : ""}<p>Fait à ${esc(o.ville)}, le ${date}</p><p><strong>Signature et cachet de la référente pédagogique :</strong> ${esc(o.responsablePedagogique)}</p>${cachetDirigeantHtml(o)}` });
 }
