@@ -33,6 +33,8 @@ import { isVTC48Formation } from "@/lib/vtc48hHumanized";
 import { seedVTC48AICaches } from "@/lib/vtc48hPreset";
 import { isECO21Formation } from "@/lib/ecommerce21hHumanized";
 import { seedECO21AICaches } from "@/lib/ecommerce21hPreset";
+import { isMCR21Formation } from "@/lib/marketingContenus21hHumanized";
+import { seedMCR21AICaches } from "@/lib/marketingContenus21hPreset";
 import { isREC30Formation } from "@/lib/recrutement30hHumanized";
 import { seedREC30AICaches } from "@/lib/recrutement30hPreset";
 import { isCIL21Formation } from "@/lib/cils21hHumanized";
@@ -285,6 +287,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
     // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : même rechargement des packs du preset.
     if (d.formation && isECO21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedECO21AICaches(d.formation);
+    }
+    // Marketing de contenus et réseaux sociaux (KASSIOPEE, 21 h) : même rechargement des packs du preset.
+    if (d.formation && isMCR21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedMCR21AICaches(d.formation);
     }
     // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : même rechargement des packs du preset.
     if (d.formation && isREC30Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {

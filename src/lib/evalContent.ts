@@ -51,6 +51,8 @@ import { VTC48_EXERCICES_COMPLETS, VTC48_QCM_DEBUT, VTC48_QCM_FIN } from "./vtc4
 import { isVTC48Formation, getVTC48AutoAnswers, VTC48_QUESTIONS_OUVERTES } from "./vtc48hHumanized";
 import { ECO21_EXERCICES_COMPLETS, ECO21_QCM_DEBUT, ECO21_QCM_FIN } from "./ecommerce21hPreset";
 import { isECO21Formation, getECO21AutoAnswers, ECO21_QUESTIONS_OUVERTES } from "./ecommerce21hHumanized";
+import { MCR21_EXERCICES_COMPLETS, MCR21_QCM_DEBUT, MCR21_QCM_FIN } from "./marketingContenus21hPreset";
+import { isMCR21Formation, getMCR21AutoAnswers, MCR21_QUESTIONS_OUVERTES } from "./marketingContenus21hHumanized";
 import { REC30_EXERCICES_COMPLETS, REC30_QCM_DEBUT, REC30_QCM_FIN } from "./recrutement30hPreset";
 import { isREC30Formation, getREC30AutoAnswers, REC30_QUESTIONS_OUVERTES } from "./recrutement30hHumanized";
 import { CIL21_EXERCICES_COMPLETS, CIL21_QCM_DEBUT, CIL21_QCM_FIN } from "./cils21hPreset";
@@ -1682,6 +1684,28 @@ EVAL_CONTENT["ECO21"] = {
   ],
 };
 
+// ===== Développer son activité professionnelle grâce au marketing de contenus et aux réseaux sociaux (KASSIOPEE, 21 h, C1 à C5) =====
+// Mélange de mises en situation corrigées et de QCM : deux mises en situation puis le QCM d'une compétence, cinq fois.
+EVAL_CONTENT["MCR21"] = {
+  qcmPositionnement: MCR21_QCM_DEBUT,
+  qcmFinal: MCR21_QCM_FIN,
+  exercices: MCR21_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Analyser son marché et la concurrence avec des outils classiques et d'IA, puis définir son positionnement",
+    "C2 – Construire une image de marque cohérente et une stratégie de communication digitale, en s'appuyant sur l'IA générative",
+    "C3 – Créer des contenus multiformats accessibles et concevoir une communication responsable, inclusive et durable",
+    "C4 – Utiliser les algorithmes pour faire grandir sa communauté et mesurer ses résultats avec les KPI pour réajuster sa stratégie",
+    "C5 – Transformer sa communauté en clients dans le respect du RGPD et concevoir une campagne d'influence ou de publicité éthique",
+  ],
+  appreciations: [
+    "Analyse du marché et de la concurrence structurée, informations vérifiées ; le positionnement gagnerait à s'appuyer davantage sur les preuves clients.",
+    "Image de marque cohérente et ligne éditoriale claire ; le calendrier de publication est à tenir dans la durée.",
+    "Contenus soignés et accessibles (textes alternatifs, sous-titres) ; la déclinaison multiformat est à systématiser.",
+    "Bonne compréhension des algorithmes et calculs des KPI justes ; les réajustements doivent s'appuyer sur plusieurs mois de données.",
+    "Parcours de conversion et formulaire conformes au RGPD ; la campagne d'influence respecte la mention de la collaboration commerciale.",
+  ],
+};
+
 // ===== Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h (C1 à C6) =====
 // 10 QCM d'entraînement (à la place des exercices pratiques) puis un QCM de 10 questions par compétence.
 EVAL_CONTENT["REC30"] = {
@@ -2090,6 +2114,9 @@ function getContentKey(intitule: string): string {
   if (isSST14Formation(lower)) return "SST14";
   // Préparation à l'examen VTC (RS5637) – 140 h — avant la règle « vtc » générique
   if (isVTC48Formation(lower)) return "VTC48";
+  // Développer son activité professionnelle grâce au marketing de contenus et aux réseaux sociaux (KASSIOPEE, 21 h) —
+  // par l'intitulé seul, avant toute règle « marketing », « digital », « réseaux sociaux »
+  if (isMCR21Formation(lower)) return "MCR21";
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h — avant toute règle « e-commerce », « commerce », « web »
   if (isECO21Formation(lower)) return "ECO21";
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h — avant toute règle « recrutement », « RH », « management »
@@ -2319,6 +2346,8 @@ export function hasEvalContentDedie(formationIntitule: string): boolean {
   if (isSST14Formation(formationIntitule)) return true;
   // Préparation à l'examen VTC (RS5637) – 140 h : reconnue aussi sous ses variantes d'intitulé (« VTC », « voiture de transport avec chauffeur »)
   if (isVTC48Formation(formationIntitule)) return true;
+  // Marketing de contenus et réseaux sociaux (KASSIOPEE, 21 h) : reconnue par l'intitulé, jamais par le code seul
+  if (isMCR21Formation(formationIntitule)) return true;
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : reconnue aussi sous ses variantes d'intitulé (« e-boutique … 21 h », « RS6475 »)
   if (isECO21Formation(formationIntitule)) return true;
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : reconnue aussi sous ses variantes d'intitulé (« RS6168 », « … CP-FFP »)
@@ -2352,6 +2381,8 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   if (isSST14Formation(formationIntitule)) return EVAL_CONTENT["SST14"];
   // Préparation à l'examen VTC (RS5637) – 140 h : reconnue aussi sous ses variantes d'intitulé
   if (isVTC48Formation(formationIntitule)) return EVAL_CONTENT["VTC48"];
+  // Marketing de contenus et réseaux sociaux (KASSIOPEE, 21 h) : reconnue par l'intitulé, jamais par le code seul
+  if (isMCR21Formation(formationIntitule)) return EVAL_CONTENT["MCR21"];
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : reconnue aussi sous ses variantes d'intitulé
   if (isECO21Formation(formationIntitule)) return EVAL_CONTENT["ECO21"];
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : reconnue aussi sous ses variantes d'intitulé
@@ -2973,6 +3004,9 @@ QUESTIONS_OUVERTES["VTC48"] = VTC48_QUESTIONS_OUVERTES;
 // Créer et développer une e-boutique professionnelle (RS6475) – 21 h — 10 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["ECO21"] = ECO21_QUESTIONS_OUVERTES;
 
+// Marketing de contenus et réseaux sociaux (KASSIOPEE, 21 h) — 10 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["MCR21"] = MCR21_QUESTIONS_OUVERTES;
+
 // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h — 10 questions début / fin dans l'ordre des QCM d'entraînement.
 QUESTIONS_OUVERTES["REC30"] = REC30_QUESTIONS_OUVERTES;
 
@@ -3352,7 +3386,9 @@ export function getQuestionsOuvertes(
   try {
     const pack = getCachedContentPack({ intitule: formationIntitule } as any);
     if (pack?.exercises?.length) {
-      const exs = pack.exercises.slice(0, 10);
+      // Les QCM de compétence alternés avec les mises en situation (MCR21, FLE6674…) ne deviennent pas des questions ouvertes.
+      const situations = pack.exercises.filter((e: any) => !/^\s*QCM\b/i.test(e?.titre || ""));
+      const exs = (situations.length ? situations : pack.exercises).slice(0, 10);
       aiDebut = exs.map((e: any) => ({
         question: `Avant la formation, que savez-vous sur : ${e.titre} ?`,
         reponseAttendue: e.reponseAttendue,
@@ -3562,6 +3598,18 @@ export function generateStagiaireOpenAnswers(
       Math.max(1, questions.length),
     );
     return toAnswers(autoVtc.reponses, autoVtc.scores);
+  }
+
+  // Marketing de contenus et réseaux sociaux (KASSIOPEE, 21 h) : moteur humanisé (une copie différente par stagiaire).
+  if (isMCR21Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoMcr = getMCR21AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoMcr.reponses, autoMcr.scores);
   }
 
   // Créer et développer une e-boutique professionnelle (RS6475) – 21 h : moteur humanisé (une copie différente par stagiaire).
