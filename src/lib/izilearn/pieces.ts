@@ -120,12 +120,28 @@ export function planPieces(cx: Contexte): Piece[] {
   return finaliser(dedie ? piecesGenerateur(cx, dedie) : piecesActionFormation(cx), cx);
 }
 
-/** VAE / bilan de compétences : pièces des générateurs dédiés, par apprenant. */
+/** VAE / bilan de compétences : pièces des générateurs dédiés, par apprenant. En VAE, la feuille d'émargement
+ *  de l'action de formation (créneaux et signatures IZILearn) s'ajoute pour chaque candidat. */
 function piecesGenerateur(cx: Contexte, g: "vae" | "bdc"): Piece[] {
-  return cx.stagiaires.flatMap((s, i) => documentsGenerateur(cx, i, g).map((d) => ({
-    id: `${g}_${i}_${d.id}`, categorie: g, titre: `${d.titre} — ${`${s.prenom} ${s.nom}`.trim()}`, apprenantIdx: i,
-    source: "document" as const, fichier: d.fichier, rendre: d.rendre, tablesFluides: d.tablesFluides,
-  })));
+  return cx.stagiaires.flatMap((s, i) => {
+    const out: Piece[] = documentsGenerateur(cx, i, g).map((d) => ({
+      id: `${g}_${i}_${d.id}`, categorie: g, titre: `${d.titre} — ${`${s.prenom} ${s.nom}`.trim()}`, apprenantIdx: i,
+      source: "document" as const, fichier: d.fichier, rendre: d.rendre, tablesFluides: d.tablesFluides,
+    }));
+    if (g === "vae") out.push(pieceEmargement(cx, i));
+    return out;
+  });
+}
+
+/** Feuille d'émargement d'un apprenant : même document que pour les actions de formation. */
+export function pieceEmargement(cx: Contexte, i: number): Piece {
+  const { p, o, f, stagiaires } = cx;
+  const s = stagiaires[i], a = p.apprenants[i];
+  return {
+    id: `emargement_${i}`, categorie: "emargement", titre: `Feuille d'émargement — ${`${s.prenom} ${s.nom}`.trim()}`, apprenantIdx: i,
+    source: a.signatures.length ? "izilearn" : "document", fichier: `EMARGEMENT_${dossierApprenant(s)}`,
+    rendre: () => T.emargement({ p, o, f, s, a }).html,
+  };
 }
 
 /** Évaluation des besoins IZILearn (EDOF) : financement CPF automatique, hors CFA (OPCO de l'apprentissage). */

@@ -29,7 +29,7 @@ import { champsManquants } from "@/lib/izilearn/mapping";
 import { alertesGenerateur, generateurDedie, versBdcData, versVAEData } from "@/lib/izilearn/generateurs";
 import VAEPage from "@/pages/VAE";
 import BilanCompetences from "@/pages/BilanCompetences";
-import { CATEGORIES, contexte, dossierApprenant, planPieces, type CategorieKey, type Contexte, type Piece } from "@/lib/izilearn/pieces";
+import { CATEGORIES, contexte, dossierApprenant, pieceEmargement, planPieces, type CategorieKey, type Contexte, type Piece } from "@/lib/izilearn/pieces";
 import { corpsTexte, lienMailto } from "@/lib/izilearn/mails";
 import type { IzFichierRetour } from "@/lib/izilearn/types";
 import IzilearnMailPreview from "@/components/IzilearnMailPreview";
@@ -345,7 +345,23 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
           )}
         </header>
         {!a ? <p className="text-sm text-muted-foreground text-center py-12">Aucun apprenant inscrit à cette session.</p>
-          : dedie === "vae" ? <VAEPage key={cle} embedded initial={versVAEData(cx, i)} draftKey={`vae_${cle}`} historyKey={`vae_history_${app}_${p.source.orgId}`} />
+          : dedie === "vae" ? <>
+            <div className="max-w-5xl mx-auto px-4 pt-4">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+                <span className="font-medium">Feuille d'émargement — {stagiaires[i].prenom} {stagiaires[i].nom}</span>
+                <span className="text-xs text-muted-foreground">demi-journées et signatures de la session {nomApp}</span>
+                <span className="flex-1" />
+                {(["pdf", "word"] as Format[]).map((fmt) => (
+                  <Button key={fmt} size="sm" variant="outline" disabled={!!travail} onClick={async () => {
+                    const piece = pieceEmargement(cx, i);
+                    try { setTravail({ label: piece.titre, fait: 0, total: 1 }); const x = await fichier(piece, fmt); telecharger(x.blob, x.nom); }
+                    catch (e) { toast.error(`Génération impossible : ${(e as Error).message}`); } finally { setTravail(null); }
+                  }}>{fmt === "pdf" ? "PDF" : "Word"}</Button>
+                ))}
+              </div>
+            </div>
+            <VAEPage key={cle} embedded initial={versVAEData(cx, i)} draftKey={`vae_${cle}`} historyKey={`vae_history_${app}_${p.source.orgId}`} />
+          </>
           : <BilanCompetences key={cle} embedded initial={versBdcData(cx, i)} draftKey={`bdc_${cle}`} historyKey={`bdc_history_${app}_${p.source.orgId}`} />}
       </div>
     );
