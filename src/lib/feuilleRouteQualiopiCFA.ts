@@ -1,5 +1,5 @@
 // Feuille de route Qualiopi CFA (Excel) — format Dreamers Team
-// 7 colonnes : Critère · N° · Indicateur · Niveau attendu V9 · Ce qu'il faut dire ·
+// 7 colonnes : Critère · N° · Indicateur · Niveau attendu (guide V10) · Ce qu'il faut dire ·
 // Documents à présenter · Vigilance. Les 8 indicateurs CFA spécifiques (13,14,15,16,20,27,28,32)
 // sont marqués en orange. Mention nouvel entrant / pondération incluse.
 

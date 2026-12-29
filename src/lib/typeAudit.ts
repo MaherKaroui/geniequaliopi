@@ -19,7 +19,7 @@ export const INDICATEURS_NOUVEL_ENTRANT = [2, 3, 11, 13, 14, 19, 22, 24, 25, 26,
 /** Guide de lecture V10 (novembre 2026) : les indicateurs 22 et 32 sortent de la liste, ils sont audités dès l'audit initial. */
 export const INDICATEURS_NOUVEL_ENTRANT_V10 = [2, 3, 11, 13, 14, 19, 24, 25, 26];
 
-export const indicateursNouvelEntrant = (version: VersionReferentiel = "V9") =>
+export const indicateursNouvelEntrant = (version: VersionReferentiel = "V10") =>
   version === "V10" ? INDICATEURS_NOUVEL_ENTRANT_V10 : INDICATEURS_NOUVEL_ENTRANT;
 
 export const LIBELLES_AUDIT: Record<TypeAudit, string> = {
@@ -65,25 +65,17 @@ export const sansRealisation = (t: TypeAudit) => t === "initial" || t === "compl
 
 export const estNouvelEntrant = (o?: Partial<OrganismeInfo> | null, today?: Date) => sansRealisation(typeAuditEffectif(o, today));
 
-export const LIBELLES_REFERENTIEL: Record<VersionReferentiel, string> = {
-  V9: "Guide de lecture V9 (8 janvier 2024)",
-  V10: "Guide de lecture V10 (novembre 2026)",
-};
-
 /**
- * Version du guide de lecture appliquée au dossier :
- * - valeur saisie si elle n'est pas « auto » ;
- * - nouvel entrant (audit initial ou complémentaire) : V10 ;
- * - surveillance ou renouvellement : V9 (audit possible dans les conditions au 31/10/2026 jusqu'au 31/12/2026).
+ * Version du guide de lecture appliquée au dossier : V10 pour tous les organismes, quel que soit
+ * le type d'audit (arrêté du 28/10/2026 : à compter du 1er janvier 2027, tous les audits suivent
+ * le nouveau référentiel ; appliqué dès maintenant).
  */
-export function versionReferentiel(o?: Partial<OrganismeInfo> | null, today?: Date): VersionReferentiel {
-  const saisi = o?.referentielQualiopi || "auto";
-  if (saisi !== "auto") return saisi;
-  return estNouvelEntrant(o, today) ? "V10" : "V9";
+export function versionReferentiel(_o?: Partial<OrganismeInfo> | null, _today?: Date): VersionReferentiel {
+  return "V10";
 }
 
 /** Niveau de preuve attendu selon le type d'audit (phrase courte, guide V9 ou V10). */
-export function attenduSelonAudit(type: TypeAudit, indicateur: number, version: VersionReferentiel = "V9"): string {
+export function attenduSelonAudit(type: TypeAudit, indicateur: number, version: VersionReferentiel = "V10"): string {
   const ne = indicateursNouvelEntrant(version).includes(indicateur);
   if (sansRealisation(type)) {
     if (ne) return `${type === "complementaire" ? "Extension de périmètre (nouvelle catégorie auditée comme un nouvel entrant)" : "Nouvel entrant"} : l'auditeur vérifie la formalisation du processus (procédures, outils, trames) ; la mise en œuvre sera vérifiée à l'audit de surveillance.`;

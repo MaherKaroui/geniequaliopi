@@ -7,12 +7,11 @@ import { ORG_TEST, FORMATIONS_TEST, STAGIAIRES_TEST } from "./dossierAudit.harne
 const texte = (h: string) => h.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("référentiel Qualiopi V9 / V10", () => {
-  it("auto : V10 pour un nouvel entrant, V9 en surveillance ; choix manuel prioritaire", () => {
-    expect(versionReferentiel({ typeAudit: "initial" })).toBe("V10");
-    expect(versionReferentiel({ typeAudit: "surveillance" })).toBe("V9");
-    expect(versionReferentiel({ typeAudit: "renouvellement" })).toBe("V9");
-    expect(versionReferentiel({ typeAudit: "initial", referentielQualiopi: "V9" })).toBe("V9");
-    expect(versionReferentiel({ typeAudit: "surveillance", referentielQualiopi: "V10" })).toBe("V10");
+  it("V10 pour tous les organismes, quel que soit le type d'audit", () => {
+    for (const typeAudit of ["auto", "initial", "complementaire", "surveillance", "renouvellement"] as const) {
+      expect(versionReferentiel({ typeAudit })).toBe("V10");
+    }
+    expect(versionReferentiel({ numeroCertificatQualiopi: "X", dateObtentionQualiopi: "2023-01-01" })).toBe("V10");
   });
 
   it("V10 : les indicateurs 22 et 32 sont audités dès l'audit initial", () => {
@@ -23,21 +22,21 @@ describe("référentiel Qualiopi V9 / V10", () => {
     expect(attenduSelonAudit("initial", 32, "V10")).toMatch(/dès l'audit initial/);
   });
 
-  it("références : guide V10 et arrêté du 28/10/2026 seulement en V10", () => {
-    expect(referencesReglementaires({ typeAudit: "surveillance" }).some((r) => /V10/.test(r.texte))).toBe(false);
-    const v10 = referencesReglementaires({ typeAudit: "initial" });
-    expect(v10.some((r) => /Guide de lecture/.test(r.texte))).toBe(false);
-    expect(v10.some((r) => /28 octobre 2026/.test(r.texte))).toBe(true);
+  it("références : arrêté du 28/10/2026 à la place du guide V9, y compris en surveillance", () => {
+    for (const typeAudit of ["initial", "surveillance"] as const) {
+      const refs = referencesReglementaires({ typeAudit });
+      expect(refs.some((r) => /Guide de lecture/.test(r.texte))).toBe(false);
+      expect(refs.some((r) => /28 octobre 2026/.test(r.texte))).toBe(true);
+    }
   });
 
   for (const t of ["actions-formation", "apprentissage", "vae", "bilans-competences"] as const) {
     it(`catalogue et pièces V10 — ${t}`, () => {
       const f = FORMATIONS_TEST[t];
       const ne = { ...ORG_TEST, typesActions: [t], typeAudit: "initial" as const };
-      const surv = { ...ne, referentielQualiopi: "V9" as const };
+      const surv = { ...ne, typeAudit: "surveillance" as const };
       const catV10 = getFullCatalog(ne, f, STAGIAIRES_TEST);
-      const catV9 = getFullCatalog(surv, f, STAGIAIRES_TEST);
-      expect(catV9.some((d) => d.template.startsWith("v10_"))).toBe(false);
+      expect(getFullCatalog(surv, f, STAGIAIRES_TEST).some((d) => d.template === "v10_procedure_violences")).toBe(true);
       for (const tpl of ["v10_procedure_violences", "v10_registre_signalements", "v10_note_veille", "v10_audit_interne", "v10_suivi_heures"]) {
         const d = catV10.find((x) => x.template === tpl);
         expect(d, tpl).toBeTruthy();
@@ -83,21 +82,18 @@ describe("date des pièces V10", () => {
 describe("génération rapide : programme et règlement intérieur V10", () => {
   const f = FORMATIONS_TEST["actions-formation"];
   const ne = { ...ORG_TEST, typesActions: ["actions-formation" as const], typeAudit: "initial" as const };
-  const surv = { ...ne, referentielQualiopi: "V9" as const };
+  const surv = { ...ne, typeAudit: "surveillance" as const };
 
-  it("programme : reconnaissance, financements, méthode de calcul et RHF seulement en V10", () => {
-    const prog = (o: typeof ne) => texte(generateDocumentById("programme", "programme_formation", { fi: 0 }, o, { ...f, tauxSatisfaction: "95" }, STAGIAIRES_TEST));
-    const v10 = prog(ne), v9 = prog(surv);
-    expect(v10).toMatch(/Type de reconnaissance/);
-    expect(v10).toMatch(/Modalités de financement/);
-    expect(v10).toMatch(/Méthode de calcul/);
-    expect(v10).toMatch(/Ressource Handicap Formation/);
-    for (const m of [/Type de reconnaissance/, /Modalités de financement/, /Méthode de calcul/, /Ressource Handicap Formation/]) expect(v9).not.toMatch(m);
+  it("programme : reconnaissance, financements, méthode de calcul et RHF, nouvel entrant comme surveillance", () => {
+    const prog = (o: typeof ne | typeof surv) => texte(generateDocumentById("programme", "programme_formation", { fi: 0 }, o, { ...f, tauxSatisfaction: "95" }, STAGIAIRES_TEST));
+    for (const h of [prog(ne), prog(surv)]) {
+      for (const m of [/Type de reconnaissance/, /Modalités de financement/, /Méthode de calcul/, /Ressource Handicap Formation/]) expect(h).toMatch(m);
+    }
   });
 
-  it("règlement intérieur : rappel de la procédure IND 12 seulement en V10", () => {
-    const ri = (o: typeof ne) => texte(generateDocumentById("ri", "reglement_interieur_stagiaire", { stagiaireIdx: 0 }, o, f, STAGIAIRES_TEST));
+  it("règlement intérieur : rappel de la procédure IND 12, nouvel entrant comme surveillance", () => {
+    const ri = (o: typeof ne | typeof surv) => texte(generateDocumentById("ri", "reglement_interieur_stagiaire", { stagiaireIdx: 0 }, o, f, STAGIAIRES_TEST));
     expect(ri(ne)).toMatch(/référente? chargée? des signalements/);
-    expect(ri(surv)).not.toMatch(/des signalements/);
+    expect(ri(surv)).toMatch(/référente? chargée? des signalements/);
   });
 });

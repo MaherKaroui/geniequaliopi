@@ -295,7 +295,7 @@ export function getFullCatalog(org: OrganismeInfo, userFormation: FormationInfo,
   const base = mails.length ? catalogue.filter((d) => !REMPLACES.has(d.template)) : catalogue;
   // Pièces dépendant du type d'audit (nouvel entrant / surveillance / renouvellement).
   const audit = entreesCatalogueTypeAudit(mergeOrganisme(org)) as DocEntry[];
-  // Guide de lecture V10 (nouvel entrant par défaut) : pièces IND 12, 23 et 32 ajoutées, PDF du guide V9 retiré.
+  // Guide de lecture V10 (tous les organismes) : pièces IND 12, 23 et 32 ajoutées, PDF du guide V9 retiré.
   const v10 = entreesCatalogueReferentiel(mergeOrganisme(org)) as DocEntry[];
   const complet = retirePiecesV9(mergeOrganisme(org), [...base, ...fcEntrees, ...audit, ...v10]);
   if (estSantoroBat(org) && (types.length === 0 || types.includes("actions-formation"))) {

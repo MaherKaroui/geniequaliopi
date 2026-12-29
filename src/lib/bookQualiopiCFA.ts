@@ -1,6 +1,6 @@
 // Book Qualiopi CFA — version spécialisée du Book pour les CFA (audit initial nouvel entrant).
 // Fiche mémo + guide de préparation : 33 indicateurs, 7 critères (décret n° 2026-728),
-// avec pour chacun le niveau attendu V9, le script "ce qu'il faut dire", les preuves
+// avec pour chacun le niveau attendu (guide V10), le script "ce qu'il faut dire", les preuves
 // (croisées avec les documents générés par l'application), et les vigilances éventuelles.
 
 import { typeAuditEffectif, versionReferentiel, indicateursNouvelEntrant, sansRealisation } from "./typeAudit";

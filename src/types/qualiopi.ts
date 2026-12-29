@@ -79,11 +79,6 @@ export interface OrganismeInfo {
   dateFinValiditeQualiopi?: string;
   /** Type d'audit préparé : « auto » (défaut) = déduit du certificat Qualiopi. */
   typeAudit?: "auto" | "initial" | "complementaire" | "surveillance" | "renouvellement";
-  /**
-   * Version du guide de lecture appliquée : « auto » (défaut) = V10 pour un nouvel entrant
-   * (audit initial), V9 pour la surveillance et le renouvellement (période transitoire).
-   */
-  referentielQualiopi?: "auto" | "V9" | "V10";
   /** Signature du référent qualité lorsqu'il n'est pas le dirigeant (guide V10). */
   referentQualiteSignatureUrl?: string;
   /**

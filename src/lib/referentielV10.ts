@@ -1,6 +1,6 @@
 /**
  * Pièces propres au guide de lecture V10 du référentiel national qualité (novembre 2026),
- * ajoutées au dossier lorsque versionReferentiel(o) === "V10" (par défaut : nouvel entrant).
+ * ajoutées au dossier lorsque versionReferentiel(o) === "V10" (tous les organismes).
  *
  * - IND 12 : prévention et traitement des violences, dont sexistes et sexuelles, du harcèlement
  *   et des discriminations (procédure connue de tous, référent, traçabilité) ;
