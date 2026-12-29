@@ -351,6 +351,13 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
                 <span className="font-medium">Feuille d'émargement — {stagiaires[i].prenom} {stagiaires[i].nom}</span>
                 <span className="text-xs text-muted-foreground">demi-journées et signatures de la session {nomApp}</span>
                 <span className="flex-1" />
+                {/* comme pour les actions de formation : signature du stagiaire et du formateur reprises sur la feuille */}
+                <Button size="sm" variant="outline" disabled={!!travail} aria-label={`Signature de ${stagiaires[i].prenom} ${stagiaires[i].nom}`} onClick={() => setSignatureTarget({ index: i, role: "stagiaire" })}>
+                  {stagiaires[i].signatureUrl ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <PenLine className="w-3 h-3 mr-1" />}Signature stagiaire
+                </Button>
+                <Button size="sm" variant="outline" disabled={!!travail || !p.session.formateur?.trim()} title={p.session.formateur?.trim() ? undefined : `Aucun formateur sur la session ${nomApp}`} aria-label={`Signature du formateur ${p.session.formateur ?? ""}`} onClick={() => setSignatureTarget({ index: -1, role: "formateur" })}>
+                  {f.formateurSignatureUrl ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <PenLine className="w-3 h-3 mr-1" />}Signature formateur
+                </Button>
                 {(["pdf", "word"] as Format[]).map((fmt) => (
                   <Button key={fmt} size="sm" variant="outline" disabled={!!travail} onClick={async () => {
                     const piece = pieceEmargement(cx, i);
@@ -363,6 +370,7 @@ export default function EspaceIzilearn({ app = "izilearn" }: { app?: AppSource }
             <VAEPage key={cle} embedded initial={versVAEData(cx, i)} draftKey={`vae_${cle}`} historyKey={`vae_history_${app}_${p.source.orgId}`} />
           </>
           : <BilanCompetences key={cle} embedded initial={versBdcData(cx, i)} draftKey={`bdc_${cle}`} historyKey={`bdc_history_${app}_${p.source.orgId}`} />}
+        <IzilearnSignatureDialog open={!!signatureTarget && (signatureTarget.role === "formateur" ? !!payload?.session.formateur?.trim() : !!aSigner)} role={signatureTarget?.role} name={signatureTarget?.role === "formateur" ? payload?.session.formateur ?? "" : `${aSigner?.prenom ?? ""} ${aSigner?.nom ?? ""}`.trim()} onClose={() => setSignatureTarget(null)} onSave={enregistrerSignature} onRemove={signatureTarget && payload && signatures[signatureKey(payload, signatureTarget.index, signatureTarget.role) ?? ""] ? retirerSignature : undefined} />
       </div>
     );
   }
