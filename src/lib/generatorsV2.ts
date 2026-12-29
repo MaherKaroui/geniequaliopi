@@ -68,6 +68,7 @@ import { pickECO21ExerciceAnswer, isECO21Formation, eco21NoteExercice } from "./
 import { pickMCR21ExerciceAnswer, isMCR21Formation, mcr21NoteExercice } from "./marketingContenus21hHumanized";
 import { isREC30Formation, rec30NoteExercice } from "./recrutement30hHumanized";
 import { pickCIL21ExerciceAnswer, isCIL21Formation, cil21NoteExercice } from "./cils21hHumanized";
+import { pickLIS13ExerciceAnswer, isLIS13Formation, lis13NoteExercice } from "./lissage13hHumanized";
 import { pickCIL30ExerciceAnswer, isCIL30Formation, cil30NoteExercice } from "./cils30hHumanized";
 import { pickFLE6674ExerciceAnswer, isFLE6674Formation, fle6674NoteExercice } from "./fle6674Humanized";
 import { pickCIL45ExerciceAnswer, isCIL45Formation, cil45NoteExercice } from "./cils45hHumanized";
@@ -1370,6 +1371,8 @@ D) Drive faster to finish the ride.`,
         ? Math.min(qcm.questions.length, eco21NoteExercice(stagiaireIdx, ei, true))
         : isREC30Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, rec30NoteExercice(stagiaireIdx, ei, true))
+        : isLIS13Formation(f.intitule, f.codeRNCP)
+        ? Math.min(qcm.questions.length, lis13NoteExercice(stagiaireIdx, ei, true))
         : isCIL21Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, cil21NoteExercice(stagiaireIdx, ei, true))
         : isFLE6674Formation(f.intitule, f.codeRNCP)
@@ -1489,6 +1492,8 @@ D) Drive faster to finish the ride.`,
       ? eco21NoteExercice(stagiaireIdx, ei, false)
       : isREC30Formation(f.intitule, f.codeRNCP)
       ? rec30NoteExercice(stagiaireIdx, ei, false)
+      : isLIS13Formation(f.intitule, f.codeRNCP)
+      ? lis13NoteExercice(stagiaireIdx, ei, false)
       : isCIL21Formation(f.intitule, f.codeRNCP)
       ? cil21NoteExercice(stagiaireIdx, ei, false)
       : isFLE6674Formation(f.intitule, f.codeRNCP)
@@ -1583,6 +1588,7 @@ D) Drive faster to finish the ride.`,
       || selonModalite(f.modalites, pickVTC48ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre))
       || pickMCR21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickECO21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
+      || pickLIS13ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickCIL21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickFLE6674ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickCIL30ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)

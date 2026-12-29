@@ -38,6 +38,8 @@ import { seedMCR21AICaches } from "@/lib/marketingContenus21hPreset";
 import { isREC30Formation } from "@/lib/recrutement30hHumanized";
 import { seedREC30AICaches } from "@/lib/recrutement30hPreset";
 import { isCIL21Formation } from "@/lib/cils21hHumanized";
+import { isLIS13Formation } from "@/lib/lissage13hHumanized";
+import { seedLIS13AICaches } from "@/lib/lissage13hPreset";
 import { isFLE6674Formation } from "@/lib/fle6674Humanized";
 import { seedFLE6674AICaches } from "@/lib/fle6674Preset";
 import { isCIL30Formation } from "@/lib/cils30hHumanized";
@@ -297,6 +299,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
       seedREC30AICaches(d.formation);
     }
     // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : même rechargement des packs du preset.
+    // Réaliser un lissage brésilien – 13 h : même rechargement des packs du preset.
+    if (d.formation && isLIS13Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedLIS13AICaches(d.formation);
+    }
     if (d.formation && isCIL21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedCIL21AICaches(d.formation);
     }

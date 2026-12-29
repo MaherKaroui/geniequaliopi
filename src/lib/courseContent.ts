@@ -364,6 +364,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : vidéos du preset, avant les banques « recrutement » / « RH » / « management »
   if (isREC30Formation(formationIntitule)) return REC30_VIDEOS;
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : vidéos du preset, avant les banques « esthétique » / « beauté »
+  // Réaliser un lissage brésilien – 13 h (non certifiante, présentiel) : vidéos du preset, avant les banques « coiffure » / « beauté »
+  if (isLIS13Formation(formationIntitule)) return LIS13_VIDEOS;
   if (isCIL21Formation(formationIntitule)) return CIL21_VIDEOS;
   // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 : vidéos du preset, avant la banque « FLE »
   if (isFLE6674Formation(formationIntitule)) return FLE6674_VIDEOS;
@@ -572,6 +574,9 @@ import { getRecrutement30hChapters } from "./courseContentRecrutement30h";
 import { isREC30Formation } from "./recrutement30hHumanized";
 import { REC30_VIDEOS } from "./recrutement30hPreset";
 import { getCils21hChapters } from "./courseContentCils21h";
+import { getLissage13hChapters } from "./courseContentLissage13h";
+import { isLIS13Formation } from "./lissage13hHumanized";
+import { LIS13_VIDEOS } from "./lissage13hPreset";
 import { getFLE6674Chapters } from "./courseContentFLE6674";
 import { isFLE6674Formation } from "./fle6674Humanized";
 import { FLE6674_VIDEOS } from "./fle6674Preset";
@@ -684,6 +689,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : support propre, avant les règles « recrutement » / « RH » / « management »
   if (isREC30Formation(formationIntitule)) return getRecrutement30hChapters();
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h (présentiel) : support propre, avant les règles « esthétique » / « maquillage » / « beauté »
+  // Réaliser un lissage brésilien – 13 h (non certifiante, présentiel) : support propre (4 chapitres), avant les règles « coiffure » / « beauté »
+  if (isLIS13Formation(formationIntitule)) return getLissage13hChapters();
   if (isCIL21Formation(formationIntitule)) return getCils21hChapters();
   // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674, 21 h : support propre (5 chapitres), avant la règle « français » / « médico-social »
   if (isFLE6674Formation(formationIntitule)) return getFLE6674Chapters();
