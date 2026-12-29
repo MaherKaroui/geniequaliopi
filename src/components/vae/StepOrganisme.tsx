@@ -2,6 +2,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import type { VAEOrganisme } from "@/lib/vae/vaeTypes";
+import SignatureChamp from "@/components/SignatureChamp";
 
 interface Props { data: VAEOrganisme; onChange: (v: VAEOrganisme) => void; }
 
@@ -46,7 +47,9 @@ export default function StepOrganisme({ data, onChange }: Props) {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
         <ImgField label="Logo de l'organisme" value={data.logo} onChange={v => onChange({ ...data, logo: v })} />
-        <ImgField label="Signature du dirigeant" value={data.signature} onChange={v => onChange({ ...data, signature: v })} />
+        {/* accompagnateur / formateur : signer directement à l'écran, ou importer une image */}
+        <div className="space-y-2"><Label>Signature du formateur / accompagnateur (dirigeant)</Label>
+          <SignatureChamp libelle="Signature du formateur / accompagnateur" valeur={data.signature || undefined} onChange={(v) => onChange({ ...data, signature: v ?? "" })} /></div>
         <ImgField label="Tampon de l'organisme" value={data.tampon} onChange={v => onChange({ ...data, tampon: v })} />
       </div>
     </div>

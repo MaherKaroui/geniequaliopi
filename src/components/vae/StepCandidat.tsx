@@ -10,6 +10,7 @@ import type { VAECandidat, VAECertification } from "@/lib/vae/vaeTypes";
 import { downloadCVWord } from "@/lib/vae/vaeGenerator";
 import FakeStagiairesToolbar from "@/components/FakeStagiairesToolbar";
 import { Badge } from "@/components/ui/badge";
+import SignatureChamp from "@/components/SignatureChamp";
 import type { FormationInfo, StagiaireInfo } from "@/types/qualiopi";
 
 interface Props { data: VAECandidat; onChange: (v: VAECandidat) => void; certification: VAECertification; }
@@ -158,9 +159,9 @@ export default function StepCandidat({ data, onChange, certification }: Props) {
 
       <div className="pt-2">
         <div className="border rounded p-3 space-y-2 md:max-w-md">
-          <Label>Signature du candidat (image PNG/JPG)</Label>
-          <input type="file" accept="image/*" onChange={async e => { const f = e.target.files?.[0]; if (f) onChange({ ...data, signature: await fileToDataUrl(f) }); }} />
-          {data.signature && <div className="flex items-center gap-2"><img src={data.signature} alt="signature" className="max-h-16 border rounded bg-white p-1" /><Button size="sm" variant="ghost" onClick={() => onChange({ ...data, signature: "" })}>Retirer</Button></div>}
+          <Label>Signature du candidat</Label>
+          {/* signer directement à l'écran, ou importer une image PNG / JPG */}
+          <SignatureChamp libelle="Signature du candidat" valeur={data.signature || undefined} onChange={(v) => onChange({ ...data, signature: v ?? "" })} />
         </div>
       </div>
 
