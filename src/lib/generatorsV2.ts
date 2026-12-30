@@ -69,6 +69,7 @@ import { pickMCR21ExerciceAnswer, isMCR21Formation, mcr21NoteExercice } from "./
 import { isREC30Formation, rec30NoteExercice } from "./recrutement30hHumanized";
 import { pickCIL21ExerciceAnswer, isCIL21Formation, cil21NoteExercice } from "./cils21hHumanized";
 import { pickLIS13ExerciceAnswer, isLIS13Formation, lis13NoteExercice } from "./lissage13hHumanized";
+import { pickIAMC21ExerciceAnswer, isIAMC21Formation, iamc21NoteExercice } from "./iaMarketing21hHumanized";
 import { pickCIL30ExerciceAnswer, isCIL30Formation, cil30NoteExercice } from "./cils30hHumanized";
 import { pickFLE6674ExerciceAnswer, isFLE6674Formation, fle6674NoteExercice } from "./fle6674Humanized";
 import { pickCIL45ExerciceAnswer, isCIL45Formation, cil45NoteExercice } from "./cils45hHumanized";
@@ -1011,7 +1012,7 @@ export function genExercicesStagiaire(o: OrganismeInfo, f: FormationInfo, stagia
   // IA générative (RS6776) : QCM complets générés directement depuis la banque
   // intégrée (pas de dépendance au cache), même si la formation n'est pas terminée.
   const _tIA = (f.intitule || "").toLowerCase();
-  const _isIAGen = !isIAP21Formation(f.intitule, f.codeRNCP) && !isIAE67Formation(f.intitule, f.codeRNCP) && _tIA.includes("intelligence artificielle") || _tIA.includes("ia générative") || (f.codeRNCP || "").toUpperCase() === "RS6776";
+  const _isIAGen = !isIAP21Formation(f.intitule, f.codeRNCP) && !isIAE67Formation(f.intitule, f.codeRNCP) && !isIAMC21Formation(f.intitule, f.codeRNCP) && _tIA.includes("intelligence artificielle") || _tIA.includes("ia générative") || (f.codeRNCP || "").toUpperCase() === "RS6776";
   const evalPackIA = _isIAGen ? IA_GENERATIVE_EVAL_PACK : null;
   const termine = isStagiaireFormationTerminee(s, f) || !!evalPackIA;
   if (!termine) {
@@ -1371,6 +1372,8 @@ D) Drive faster to finish the ride.`,
         ? Math.min(qcm.questions.length, eco21NoteExercice(stagiaireIdx, ei, true))
         : isREC30Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, rec30NoteExercice(stagiaireIdx, ei, true))
+        : isIAMC21Formation(f.intitule, f.codeRNCP)
+        ? Math.min(qcm.questions.length, iamc21NoteExercice(stagiaireIdx, ei, true))
         : isLIS13Formation(f.intitule, f.codeRNCP)
         ? Math.min(qcm.questions.length, lis13NoteExercice(stagiaireIdx, ei, true))
         : isCIL21Formation(f.intitule, f.codeRNCP)
@@ -1492,6 +1495,8 @@ D) Drive faster to finish the ride.`,
       ? eco21NoteExercice(stagiaireIdx, ei, false)
       : isREC30Formation(f.intitule, f.codeRNCP)
       ? rec30NoteExercice(stagiaireIdx, ei, false)
+      : isIAMC21Formation(f.intitule, f.codeRNCP)
+      ? iamc21NoteExercice(stagiaireIdx, ei, false)
       : isLIS13Formation(f.intitule, f.codeRNCP)
       ? lis13NoteExercice(stagiaireIdx, ei, false)
       : isCIL21Formation(f.intitule, f.codeRNCP)
@@ -1588,6 +1593,7 @@ D) Drive faster to finish the ride.`,
       || selonModalite(f.modalites, pickVTC48ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre))
       || pickMCR21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickECO21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
+      || pickIAMC21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickLIS13ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickCIL21ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)
       || pickFLE6674ExerciceAnswer(f.intitule || "", f.codeRNCP, ei, stagiaireIdx, s, ex.titre)

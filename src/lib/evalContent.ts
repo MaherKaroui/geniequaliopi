@@ -58,6 +58,8 @@ import { isREC30Formation, getREC30AutoAnswers, REC30_QUESTIONS_OUVERTES } from 
 import { CIL21_EXERCICES_COMPLETS, CIL21_QCM_DEBUT, CIL21_QCM_FIN } from "./cils21hPreset";
 import { LIS13_EXERCICES_COMPLETS, LIS13_QCM_DEBUT, LIS13_QCM_FIN } from "./lissage13hPreset";
 import { isLIS13Formation, getLIS13AutoAnswers, LIS13_QUESTIONS_OUVERTES } from "./lissage13hHumanized";
+import { IAMC21_EXERCICES_COMPLETS, IAMC21_QCM_DEBUT, IAMC21_QCM_FIN } from "./iaMarketing21hPreset";
+import { isIAMC21Formation, getIAMC21AutoAnswers, IAMC21_QUESTIONS_OUVERTES } from "./iaMarketing21hHumanized";
 import { FLE6674_EXERCICES_COMPLETS, FLE6674_QCM_DEBUT, FLE6674_QCM_FIN } from "./fle6674Preset";
 import { isFLE6674Formation, getFLE6674AutoAnswers, FLE6674_QUESTIONS_OUVERTES } from "./fle6674Humanized";
 import { CIL30_EXERCICES_COMPLETS, CIL30_QCM_DEBUT, CIL30_QCM_FIN } from "./cils30hPreset";
@@ -1784,6 +1786,30 @@ EVAL_CONTENT["CIL45"] = {
 
 // ===== Mettre en valeur le regard par la pose d'extensions et le rehaussement de cils (RS7650) – 21 h (présentiel, C1 à C6) =====
 // Évaluations alternées : mise en situation, QCM, mise en situation… (jamais deux QCM à la suite).
+// ===== Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus – RS7439, 21 h (à distance, C1 à C6, ACADEMIA) =====
+// Évaluations alternées : deux mises en situation puis un QCM, six fois (jamais deux QCM à la suite).
+EVAL_CONTENT["IAMC21"] = {
+  qcmPositionnement: IAMC21_QCM_DEBUT,
+  qcmFinal: IAMC21_QCM_FIN,
+  exercices: IAMC21_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Analyser son environnement digital et concurrentiel à l'aide de l'IA afin de positionner son activité professionnelle dans une stratégie de marketing de contenu",
+    "C2 – Produire des contenus digitaux engageants (texte, visuel, vidéo) et inclusifs à l'aide d'outils d'IA en respectant les règles éthiques et les algorithmes des plateformes sociales",
+    "C3 – Garantir le respect des normes de protection des données et d'éthique en vérifiant la conformité des mesures envisagées par rapport au cadre réglementaire national, européen et international",
+    "C4 – Animer sa communauté à l'aide de l'IA, en créant un calendrier de publication, en recyclant des contenus et en stimulant l'interaction",
+    "C5 – Mettre en place une stratégie d'acquisition de prospects via sa communauté en ligne à l'aide d'outils IA, en respectant les spécificités algorithmiques des réseaux sociaux",
+    "C6 – Piloter l'amélioration continue de sa stratégie de contenus à l'aide de l'IA, en analysant les indicateurs de performance et en réalisant une veille active",
+  ],
+  appreciations: [
+    "Analyse de l'environnement structurée et prompts précis ; les informations produites par l'IA sont à sourcer plus systématiquement.",
+    "Contenus engageants et accessibles (textes alternatifs, sous-titres) ; la mention des contenus générés par l'IA est à systématiser.",
+    "Bonne connaissance du RGPD et des règles de transparence ; la check-list de conformité gagnerait à être datée à chaque campagne.",
+    "Calendrier éditorial réaliste et réponses aux avis professionnelles ; le recyclage des contenus est à exploiter davantage.",
+    "Parcours d'acquisition cohérent et formulaire conforme ; la séquence de relance peut être davantage personnalisée.",
+    "Tableau de bord relié aux objectifs et calculs justes ; la veille doit déboucher sur des actions datées.",
+  ],
+};
+
 // ===== Réaliser un lissage brésilien – 13 h (non certifiante, présentiel, C1 à C4, SYA HAIR) =====
 // Évaluations mêlées : mise en situation, QCM, mises en situation… (jamais deux QCM à la suite).
 EVAL_CONTENT["LIS13"] = {
@@ -2145,6 +2171,8 @@ function getContentKey(intitule: string): string {
   if (isREC30Formation(lower)) return "REC30";
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h — avant toute règle « esthétique », « maquillage », « beauté »
   // Réaliser un lissage brésilien – 13 h — avant toute règle « coiffure », « esthétique », « beauté »
+  // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) — avant toute règle « intelligence artificielle », « marketing », « digital »
+  if (isIAMC21Formation(lower)) return "IAMC21";
   if (isLIS13Formation(lower)) return "LIS13";
   if (isCIL21Formation(lower)) return "CIL21";
   // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 — avant la règle « français » / « médico-social »
@@ -2377,6 +2405,7 @@ export function hasEvalContentDedie(formationIntitule: string): boolean {
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : reconnue aussi sous ses variantes d'intitulé (« RS6168 », « … CP-FFP »)
   if (isREC30Formation(formationIntitule)) return true;
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé (« RS7814 »)
+  if (isIAMC21Formation(formationIntitule)) return true;
   if (isLIS13Formation(formationIntitule)) return true;
   if (isCIL21Formation(formationIntitule)) return true;
   if (isFLE6674Formation(formationIntitule)) return true;
@@ -2413,6 +2442,8 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   // Recruter et intégrer ses collaborateurs (CP-FFP) – RS6168, 30 h : reconnue aussi sous ses variantes d'intitulé
   if (isREC30Formation(formationIntitule)) return EVAL_CONTENT["REC30"];
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé
+  // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) – 21 h
+  if (isIAMC21Formation(formationIntitule)) return EVAL_CONTENT["IAMC21"];
   if (isLIS13Formation(formationIntitule)) return EVAL_CONTENT["LIS13"];
   if (isCIL21Formation(formationIntitule)) return EVAL_CONTENT["CIL21"];
   if (isFLE6674Formation(formationIntitule)) return EVAL_CONTENT["FLE6674"];
@@ -3037,6 +3068,8 @@ QUESTIONS_OUVERTES["MCR21"] = MCR21_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["REC30"] = REC30_QUESTIONS_OUVERTES;
 
 // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h — 10 questions début / fin dans l'ordre des mises en situation.
+// Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) — 12 questions début / fin dans l'ordre des mises en situation.
+QUESTIONS_OUVERTES["IAMC21"] = IAMC21_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["LIS13"] = LIS13_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["CIL21"] = CIL21_QUESTIONS_OUVERTES;
 // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 — 10 questions début / fin dans l'ordre des mises en situation.
@@ -3665,6 +3698,17 @@ export function generateStagiaireOpenAnswers(
 
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : moteur humanisé (une copie différente par stagiaire).
   // Réaliser un lissage brésilien – 13 h : moteur humanisé (une copie différente par stagiaire).
+  // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) : moteur humanisé.
+  if (isIAMC21Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoIamc = getIAMC21AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoIamc.reponses, autoIamc.scores);
+  }
   if (isLIS13Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
     const autoLis = getLIS13AutoAnswers(
       stagiaireInfo?.nom,

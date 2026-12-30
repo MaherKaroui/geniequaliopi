@@ -233,6 +233,8 @@ import { FORMATION_CIL21 } from "./cils21hPreset";
 export { FORMATION_CIL21, seedCIL21AICaches } from "./cils21hPreset";
 import { FORMATION_LIS13 } from "./lissage13hPreset";
 export { FORMATION_LIS13, seedLIS13AICaches } from "./lissage13hPreset";
+import { FORMATION_IAMC21 } from "./iaMarketing21hPreset";
+export { FORMATION_IAMC21, seedIAMC21AICaches } from "./iaMarketing21hPreset";
 import { FORMATION_FLE6674 } from "./fle6674Preset";
 export { FORMATION_FLE6674, seedFLE6674AICaches } from "./fle6674Preset";
 import { FORMATION_CIL30 } from "./cils30hPreset";
@@ -631,6 +633,8 @@ export const SAMPLE_FORMATIONS: FormationInfo[] = [
   FORMATION_CIL21,
   // Réaliser un lissage brésilien – 13 h (non certifiante, présentiel, 2 jours de 6 h 30, C1 à C4, SYA HAIR) : contenus pré-remplis (lissage13hPreset), aucun stagiaire importé
   FORMATION_LIS13,
+  // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus – RS7439, 21 h (certifiante, 100 % à distance, 3 jours de 7 h, C1 à C6, ACADEMIA) : contenus pré-remplis (iaMarketing21hPreset), aucun stagiaire importé
+  FORMATION_IAMC21,
   // Intelligence artificielle en entreprise : déployer les usages de l'IA dans les métiers – 67 h (non certifiante, 100 % à distance, 10 jours : 9 × 7 h + 1 × 4 h, C1 à C6) : contenus pré-remplis (iaEntreprise67hPreset), aucun stagiaire importé
   FORMATION_IAE67,
   // Projecteurs automatiques et pupitre grandMA – 70 h (non certifiante, 10 jours, C1 à C6) : contenus pré-remplis (projecteursGrandMA70hPreset), aucun stagiaire importé
