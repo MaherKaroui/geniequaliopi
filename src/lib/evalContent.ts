@@ -58,6 +58,8 @@ import { isREC30Formation, getREC30AutoAnswers, REC30_QUESTIONS_OUVERTES } from 
 import { CIL21_EXERCICES_COMPLETS, CIL21_QCM_DEBUT, CIL21_QCM_FIN } from "./cils21hPreset";
 import { LIS13_EXERCICES_COMPLETS, LIS13_QCM_DEBUT, LIS13_QCM_FIN } from "./lissage13hPreset";
 import { isLIS13Formation, getLIS13AutoAnswers, LIS13_QUESTIONS_OUVERTES } from "./lissage13hHumanized";
+import { CDUI68_EXERCICES_COMPLETS, CDUI68_QCM_DEBUT, CDUI68_QCM_FIN } from "./cdui68Preset";
+import { isCDUI68Formation, getCDUI68AutoAnswers, CDUI68_QUESTIONS_OUVERTES } from "./cdui68Humanized";
 import { IAMC21_EXERCICES_COMPLETS, IAMC21_QCM_DEBUT, IAMC21_QCM_FIN } from "./iaMarketing21hPreset";
 import { isIAMC21Formation, getIAMC21AutoAnswers, IAMC21_QUESTIONS_OUVERTES } from "./iaMarketing21hHumanized";
 import { FLE6674_EXERCICES_COMPLETS, FLE6674_QCM_DEBUT, FLE6674_QCM_FIN } from "./fle6674Preset";
@@ -1812,6 +1814,36 @@ EVAL_CONTENT["IAMC21"] = {
 
 // ===== Réaliser un lissage brésilien – 13 h (non certifiante, présentiel, C1 à C4, SYA HAIR) =====
 // Évaluations mêlées : mise en situation, QCM, mises en situation… (jamais deux QCM à la suite).
+// ===== TP Concepteur designer UI – RNCP42140 – 68 h (titre professionnel niveau 6, présentiel, C1 à C9, ALLYS) =====
+// Évaluations alternées : mise en situation, QCM, mise en situation… (jamais deux QCM à la suite).
+EVAL_CONTENT["CDUI68"] = {
+  qcmPositionnement: CDUI68_QCM_DEBUT,
+  qcmFinal: CDUI68_QCM_FIN,
+  exercices: CDUI68_EXERCICES_COMPLETS.map(e => ({ titre: e.titre, consigne: e.consigne, reponseAttendue: e.reponseAttendue })),
+  competences: [
+    "C1 – Réaliser des illustrations, des graphismes et des visuels",
+    "C2 – Concevoir des interfaces graphiques et des prototypes",
+    "C3 – Réaliser une animation pour différents supports de diffusion",
+    "C4 – Créer des supports de communication",
+    "C5 – Mettre en œuvre une stratégie webmarketing",
+    "C6 – Assurer une veille professionnelle et développer les compétences collectives de son équipe",
+    "C7 – Intégrer des pages web",
+    "C8 – Adapter des systèmes de gestion de contenus",
+    "C9 – Optimiser en continu un site web ou une interface",
+  ],
+  appreciations: [
+    "Visuels cohérents avec la charte et formats bien choisis ; la traçabilité des licences d'images est à systématiser.",
+    "Parcours et prototype clairs, testés avec des utilisateurs ; les contrôles de contraste sont à faire plus tôt dans la maquette.",
+    "Animation bien rythmée et au bon format ; les sous-titres gagneraient à être relus avec plus de soin.",
+    "Fichiers d'impression conformes et bon à tirer obtenu ; la version numérique accessible est à compléter.",
+    "Objectifs SMART et indicateurs pertinents ; la conformité du consentement est à vérifier pour chaque canal.",
+    "Veille organisée sur des sources fiables ; le partage avec l'équipe peut être plus régulier.",
+    "HTML sémantique et mise en page responsive maîtrisés ; les tests au clavier sont à systématiser.",
+    "Thème enfant et rôles bien configurés ; le plan de sauvegarde est à tester régulièrement.",
+    "Audit chiffré et priorités justifiées ; la mesure de l'effet des améliorations est à formaliser.",
+  ],
+};
+
 EVAL_CONTENT["LIS13"] = {
   qcmPositionnement: LIS13_QCM_DEBUT,
   qcmFinal: LIS13_QCM_FIN,
@@ -2173,6 +2205,8 @@ function getContentKey(intitule: string): string {
   // Réaliser un lissage brésilien – 13 h — avant toute règle « coiffure », « esthétique », « beauté »
   // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) — avant toute règle « intelligence artificielle », « marketing », « digital »
   if (isIAMC21Formation(lower)) return "IAMC21";
+  // TP Concepteur designer UI – RNCP42140 – 68 h — avant toute règle « infographie », « design », « web »
+  if (isCDUI68Formation(lower)) return "CDUI68";
   if (isLIS13Formation(lower)) return "LIS13";
   if (isCIL21Formation(lower)) return "CIL21";
   // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 — avant la règle « français » / « médico-social »
@@ -2406,6 +2440,7 @@ export function hasEvalContentDedie(formationIntitule: string): boolean {
   if (isREC30Formation(formationIntitule)) return true;
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé (« RS7814 »)
   if (isIAMC21Formation(formationIntitule)) return true;
+  if (isCDUI68Formation(formationIntitule)) return true;
   if (isLIS13Formation(formationIntitule)) return true;
   if (isCIL21Formation(formationIntitule)) return true;
   if (isFLE6674Formation(formationIntitule)) return true;
@@ -2444,6 +2479,7 @@ export function getEvalContent(formationIntitule: string): FormationEvalContent 
   // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h : reconnue aussi sous ses variantes d'intitulé
   // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) – 21 h
   if (isIAMC21Formation(formationIntitule)) return EVAL_CONTENT["IAMC21"];
+  if (isCDUI68Formation(formationIntitule)) return EVAL_CONTENT["CDUI68"];
   if (isLIS13Formation(formationIntitule)) return EVAL_CONTENT["LIS13"];
   if (isCIL21Formation(formationIntitule)) return EVAL_CONTENT["CIL21"];
   if (isFLE6674Formation(formationIntitule)) return EVAL_CONTENT["FLE6674"];
@@ -3070,6 +3106,7 @@ QUESTIONS_OUVERTES["REC30"] = REC30_QUESTIONS_OUVERTES;
 // Réaliser une extension de cils, un rehaussement de cils et de sourcils – RS7814, 45 h — 10 questions début / fin dans l'ordre des mises en situation.
 // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) — 12 questions début / fin dans l'ordre des mises en situation.
 QUESTIONS_OUVERTES["IAMC21"] = IAMC21_QUESTIONS_OUVERTES;
+QUESTIONS_OUVERTES["CDUI68"] = CDUI68_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["LIS13"] = LIS13_QUESTIONS_OUVERTES;
 QUESTIONS_OUVERTES["CIL21"] = CIL21_QUESTIONS_OUVERTES;
 // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 — 10 questions début / fin dans l'ordre des mises en situation.
@@ -3708,6 +3745,17 @@ export function generateStagiaireOpenAnswers(
       Math.max(1, questions.length),
     );
     return toAnswers(autoIamc.reponses, autoIamc.scores);
+  }
+  // TP Concepteur designer UI – RNCP42140 – 68 h : moteur humanisé (une copie différente par stagiaire).
+  if (isCDUI68Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
+    const autoCdui = getCDUI68AutoAnswers(
+      stagiaireInfo?.nom,
+      stagiaireInfo?.prenom,
+      stagiaireInfo?.civilite,
+      isDebut,
+      Math.max(1, questions.length),
+    );
+    return toAnswers(autoCdui.reponses, autoCdui.scores);
   }
   if (isLIS13Formation(formationInfo?.intitule, formationInfo?.codeRNCP)) {
     const autoLis = getLIS13AutoAnswers(

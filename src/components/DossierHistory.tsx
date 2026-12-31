@@ -39,6 +39,8 @@ import { isREC30Formation } from "@/lib/recrutement30hHumanized";
 import { seedREC30AICaches } from "@/lib/recrutement30hPreset";
 import { isCIL21Formation } from "@/lib/cils21hHumanized";
 import { isLIS13Formation } from "@/lib/lissage13hHumanized";
+import { isCDUI68Formation } from "@/lib/cdui68Humanized";
+import { seedCDUI68AICaches } from "@/lib/cdui68Preset";
 import { seedLIS13AICaches } from "@/lib/lissage13hPreset";
 import { isIAMC21Formation } from "@/lib/iaMarketing21hHumanized";
 import { seedIAMC21AICaches } from "@/lib/iaMarketing21hPreset";
@@ -305,6 +307,10 @@ const DossierHistory = ({ userId, organisme, formation, stagiaires, onLoad, ouvr
     // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) – 21 h : même rechargement des packs du preset.
     if (d.formation && isIAMC21Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedIAMC21AICaches(d.formation);
+    }
+    // TP Concepteur designer UI – RNCP42140 – 68 h : même rechargement des packs du preset.
+    if (d.formation && isCDUI68Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
+      seedCDUI68AICaches(d.formation);
     }
     if (d.formation && isLIS13Formation(d.formation.intitule, d.formation.codeRNCP) && !getCachedContentPack(d.formation)) {
       seedLIS13AICaches(d.formation);

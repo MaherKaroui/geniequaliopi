@@ -367,6 +367,8 @@ export function getYoutubeVideos(formationIntitule: string): CourseData['youtube
   // Réaliser un lissage brésilien – 13 h (non certifiante, présentiel) : vidéos du preset, avant les banques « coiffure » / « beauté »
   // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) – 21 h : vidéos du preset, avant les banques « IA » / « marketing »
   if (isIAMC21Formation(formationIntitule)) return IAMC21_VIDEOS;
+  // TP Concepteur designer UI – RNCP42140 – 68 h : vidéos du preset, avant les banques « infographie » / « design » / « web »
+  if (isCDUI68Formation(formationIntitule)) return CDUI68_VIDEOS;
   if (isLIS13Formation(formationIntitule)) return LIS13_VIDEOS;
   if (isCIL21Formation(formationIntitule)) return CIL21_VIDEOS;
   // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674 : vidéos du preset, avant la banque « FLE »
@@ -578,6 +580,9 @@ import { REC30_VIDEOS } from "./recrutement30hPreset";
 import { getCils21hChapters } from "./courseContentCils21h";
 import { getLissage13hChapters } from "./courseContentLissage13h";
 import { isLIS13Formation } from "./lissage13hHumanized";
+import { getCdui68Chapters } from "./courseContentCdui68";
+import { isCDUI68Formation } from "./cdui68Humanized";
+import { CDUI68_VIDEOS } from "./cdui68Preset";
 import { LIS13_VIDEOS } from "./lissage13hPreset";
 import { getIAMC21Chapters } from "./courseContentIAMC21";
 import { isIAMC21Formation } from "./iaMarketing21hHumanized";
@@ -697,6 +702,8 @@ export function getCourseChapters(formationIntitule: string, modalites?: string)
   // Réaliser un lissage brésilien – 13 h (non certifiante, présentiel) : support propre (4 chapitres), avant les règles « coiffure » / « beauté »
   // Développer son activité professionnelle avec l'intelligence artificielle dans son marketing de contenus (RS7439) – 21 h à distance : support propre (6 chapitres), avant les règles « IA » / « marketing »
   if (isIAMC21Formation(formationIntitule)) return getIAMC21Chapters();
+  // TP Concepteur designer UI – RNCP42140 – 68 h (présentiel) : support propre (3 chapitres, un par CCP), avant les règles « infographie » / « design » / « web »
+  if (isCDUI68Formation(formationIntitule)) return getCdui68Chapters();
   if (isLIS13Formation(formationIntitule)) return getLissage13hChapters();
   if (isCIL21Formation(formationIntitule)) return getCils21hChapters();
   // Communiquer en français dans les secteurs du social et du médico-social (niveau B1) – RS6674, 21 h : support propre (5 chapitres), avant la règle « français » / « médico-social »
